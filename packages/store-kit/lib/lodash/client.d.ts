@@ -11,7 +11,6 @@ import { AppFactory as _AppFactory, AppFactoryAppClientParams, AppFactoryResolve
 import { TransactionComposer, AppCallMethodCall, RawSimulateOptions, SkipSignaturesSimulateOptions } from '@algorandfoundation/algokit-utils/types/composer';
 import { SendParams, SendAtomicTransactionComposerResults } from '@algorandfoundation/algokit-utils/types/transaction';
 import { Address, modelsv2, OnApplicationComplete, Transaction, TransactionSigner } from 'algosdk';
-import SimulateResponse = modelsv2.SimulateResponse;
 export declare const APP_SPEC: Arc56Contract;
 /**
  * A state record containing binary data
@@ -364,7 +363,7 @@ export declare class LodashFactory {
                     localInts: number;
                     localByteSlices: number;
                 };
-                maxFee?: import("@algorandfoundation/algokit-utils/types/amount" /** The name of the app. */).AlgoAmount | undefined;
+                maxFee?: import("@algorandfoundation/algokit-utils/types/amount").AlgoAmount | undefined;
                 note?: string | Uint8Array | undefined;
                 args?: Uint8Array[] | undefined;
                 signer?: TransactionSigner | import("@algorandfoundation/algokit-utils/types/account").TransactionSignerAccount | undefined;
@@ -914,13 +913,13 @@ export type LodashComposer<TReturns extends [...any[]] = []> = {
      * Simulates the transaction group and returns the result
      */
     simulate(): Promise<LodashComposerResults<TReturns> & {
-        simulateResponse: SimulateResponse;
+        simulateResponse: modelsv2.SimulateResponse;
     }>;
     simulate(options: SkipSignaturesSimulateOptions): Promise<LodashComposerResults<TReturns> & {
-        simulateResponse: SimulateResponse;
+        simulateResponse: modelsv2.SimulateResponse;
     }>;
     simulate(options: RawSimulateOptions): Promise<LodashComposerResults<TReturns> & {
-        simulateResponse: SimulateResponse;
+        simulateResponse: modelsv2.SimulateResponse;
     }>;
     /**
      * Sends the transaction group to the network and returns the results

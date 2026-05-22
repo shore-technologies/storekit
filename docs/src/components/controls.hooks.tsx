@@ -10,6 +10,7 @@ import type { AlgoAmount } from "@algorandfoundation/algokit-utils/types/amount"
 import type { Address } from "algosdk";
 import { useNetwork, useWallet } from "@txnlab/use-wallet-react";
 import { deepMerge, toMBR } from "@awesome-algorand/store-kit/objects";
+import { useStoreMeta } from "@/hooks/use-store-meta.tsx";
 
 export type ControlState = {
   balance: bigint;
@@ -43,6 +44,7 @@ export function useControls() {
 
 export function UseControls({ children }: { children: ReactNode }) {
   const bears = useStore(bearStore);
+  const meta = useStoreMeta();
   const manager = useWallet();
   const [error, setError] = useState<Error | null>(null);
 
@@ -53,15 +55,18 @@ export function UseControls({ children }: { children: ReactNode }) {
   const { activeNetwork, activeNetworkConfig } = useNetwork();
 
   useEffect(() => {
-    if (!manager.isReady || !bearStore.appId) return;
-    if (bearStore.appId !== appId) {
-      setAppId(bearStore.appId);
+    if (!manager.isReady || !meta.appId) return;
+    if (meta.appId !== appId) {
+      setAppId(meta.appId);
     }
 
+    // Only refetch the app balance when the appId changes or after a
+    // lifecycle transition that may have moved funds (save / destroy /
+    // init). Depending on `bears` would refetch on every keystroke.
     bearStore.balance().then((b) => {
       setAppBalance(b);
     });
-  }, [manager.isReady, bearStore.appId, bears]);
+  }, [manager.isReady, meta.appId, meta.status]);
 
   useEffect(() => {
     if (!manager.isReady) return;
@@ -70,12 +75,20 @@ export function UseControls({ children }: { children: ReactNode }) {
 
   // Update MBR Data
   useEffect(() => {
-    if (!manager.activeAddress || !manager.isReady || !bearStore.client) return;
+    if (!manager.activeAddress || !manager.isReady || !meta.client) return;
     bearStore.assemble().then((boxData) => {
-      const result = toMBR(deepMerge(bears, boxData)).microAlgo();
+      // Clone `bears` before passing to `deepMerge` — `deepMerge` mutates
+      // its target in place, and `bears` is the live store state object.
+      // Mutating it here would clobber the user's pending local edits with
+      // remote box values and visually revert the form.
+      const merged = deepMerge(
+        JSON.parse(JSON.stringify(bears)),
+        boxData,
+      );
+      const result = toMBR(merged).microAlgo();
       setMBR(result);
     });
-  }, [bears]);
+  }, [bears, meta.client]);
 
   // Update Wallet
   useEffect(() => {
@@ -86,7 +99,9 @@ export function UseControls({ children }: { children: ReactNode }) {
       .then((r) => {
         setWalletBalance(r.amount);
       });
-  }, [manager]);
+    // `manager` is a fresh object every render; depend on the stable
+    // primitives instead to avoid refetching on every parent re-render.
+  }, [manager.activeAddress, manager.isReady, meta.status]);
 
   return (
     <ControlsContext.Provider
@@ -98,9 +113,9 @@ export function UseControls({ children }: { children: ReactNode }) {
           balance: walletBalance,
           network: activeNetwork,
           contract: {
-            appId: bearStore.appId,
+            appId: meta.appId,
             balance: appBalance,
-            address: bearStore.client?.appAddress || null,
+            address: meta.client?.appAddress || null,
             stats: {
               mbr: mbr,
               keys: bearStore.toChunks().flatMap((v) => v).length,

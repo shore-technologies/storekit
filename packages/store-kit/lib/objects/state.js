@@ -16,7 +16,7 @@ import { APPLICATION_ID_REQUIRED } from "./errors.js";
 export function assemble(kvs) {
     const data = {};
     for (const [key, value] of kvs) {
-        set(data, key.replace(PREFIX, ""), parseBigInt(value));
+        set(data, key.replace(PREFIX, ""), unpack(value));
     }
     return Object.keys(data)
         .sort()
@@ -24,6 +24,41 @@ export function assemble(kvs) {
         obj[key] = data[key];
         return obj;
     }, {});
+}
+/**
+ * Encode a value for on-chain box storage.
+ *
+ * Only the value itself is persisted — no timestamps or other metadata. The
+ * Algorand round in which the record was last submitted serves as the
+ * authoritative ordering signal and is recoverable from the chain when needed.
+ */
+export function pack(value) {
+    return JSON.stringify(value === undefined ? null : value);
+}
+/**
+ * Decode a value previously stored in a box.
+ *
+ * Accepts the new raw-JSON format and is backwards-compatible with the legacy
+ * `{v,t}` envelope and bare numeric strings.
+ */
+export function unpack(packed) {
+    try {
+        const parsed = JSON.parse(packed);
+        // Legacy envelope written by previous versions of store-kit.
+        if (parsed &&
+            typeof parsed === "object" &&
+            !Array.isArray(parsed) &&
+            "v" in parsed &&
+            "t" in parsed &&
+            Object.keys(parsed).length === 2) {
+            return parsed.v;
+        }
+        return parsed;
+    }
+    catch {
+        // Not JSON — fall through to legacy bare numeric/string handling.
+    }
+    return parseBigInt(packed);
 }
 export function parseBigInt(valueString) {
     let value;
@@ -43,6 +78,14 @@ export function parseBigInt(valueString) {
  * @throws {TypeError} If the provided `appId` is not of type `bigint`.
  */
 export async function fromBoxes(algorand, appId) {
+    const data = await fromBoxesRaw(algorand, appId);
+    const kvs = Object.entries(data).map(([k, v]) => [
+        `${PREFIX}${k}`,
+        pack(v),
+    ]);
+    return assemble(kvs);
+}
+export async function fromBoxesRaw(algorand, appId) {
     if (!(algorand instanceof AlgorandClient)) {
         throw new TypeError(ALGORAND_CLIENT_REQUIRED);
     }
@@ -55,15 +98,11 @@ export async function fromBoxes(algorand, appId) {
     const decoder = new TextDecoder();
     for (let idx = 0; idx < names.length; idx++) {
         const bName = names[idx];
+        const key = bName.name.replace(PREFIX, "");
         const valueString = decoder.decode(values[idx]);
-        set(data, bName.name.replace(PREFIX, ""), parseBigInt(valueString));
+        data[key] = unpack(valueString);
     }
-    return Object.keys(data)
-        .sort()
-        .reduce((obj, key) => {
-        obj[key] = data[key];
-        return obj;
-    }, {});
+    return data;
 }
 /**
  * Compares two objects and returns an array of key-value pairs that represent the differences
@@ -96,18 +135,33 @@ export function diff(a, b) {
  * @return The merged target object.
  */
 export function deepMerge(target, source) {
+    // Pure: never mutates `target` or `source`. Returns a new object.
+    if (target === null ||
+        source === null ||
+        typeof target !== "object" ||
+        typeof source !== "object" ||
+        Array.isArray(target) ||
+        Array.isArray(source)) {
+        // For primitives/arrays/null fall back to source-wins semantics.
+        return source;
+    }
+    const out = { ...target };
     for (const key in source) {
         const currentTarget = target[key];
         const currentSource = source[key];
-        if (typeof currentTarget === "object" &&
-            typeof currentSource === "object") {
-            target[key] = deepMerge(currentTarget, currentSource);
+        if (currentTarget !== null &&
+            currentSource !== null &&
+            typeof currentTarget === "object" &&
+            typeof currentSource === "object" &&
+            !Array.isArray(currentTarget) &&
+            !Array.isArray(currentSource)) {
+            out[key] = deepMerge(currentTarget, currentSource);
         }
         else {
-            target[key] = source[key];
+            out[key] = currentSource;
         }
     }
-    return target;
+    return out;
 }
 /**
  *

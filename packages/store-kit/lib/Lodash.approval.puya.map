@@ -1,1395 +1,1967 @@
 {
   "version": 3,
   "sources": [
-    "/home/zero/Projects/store-kit/contracts/lodash.py"
+    "/home/zero/IdeaProjects/store-kit/contracts/lodash.py"
   ],
-  "mappings": "AAMA;;AAAA;;;AAAA;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;;;AAAA;;;;;;;;;;;;AAAA;;AA6CK;;AAAA;AAAA;AAAA;;AAAA;AA7CL;;;AAAA;AA6CK;;;AAAA;;AARA;;AAAA;AAAA;AAAA;;AAAA;AArCL;;;AAAA;;;AAAA;;;AAAA;;;AAqCK;;;AAAA;;AARA;;AAAA;AAAA;AAAA;;AAAA;AA7BL;;;AAAA;;;AA6BK;;;AAAA;;AAPA;;AAAA;AAAA;AAAA;;AAAA;AAtBL;;;AAAA;;;AAsBK;;;AAAA;AAAA;AAAA;AAAA;;;AAAA;AAAA;AAAA;;;;;;AAAA;AAAA;AAAA;AAAA;;AANA;;AAAA;AAAA;AAAA;;AAAA;AAhBL;;;AAAA;;;AAAA;;;AAAA;;;AAgBK;;;AAAA;;AAhBL;;AAAA;AAAA;;AAAA;;;;;;AAAA;;;;;;;;;AAWK;;AAAA;AAAA;;;AAAA;;AAEU;;AAAc;;AAAd;AAAP;AACO;AAAP;;AAER;;;AAEe;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACA;AAAA;;AAAA;AAAA;AAAA;;AAAA;;AAAA;;AAER;;;AAEe;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACe;AAAR;;AAAA;AAAA;AAAA;AAAA;;AAAP;AACO;AAAA;AAAP;AAER;;;AAEe;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;AAAJ;AACe;AAAR;;AAAA;AAAA;AAAA;;AAAP;AAEO;;AAAA;AAAP;;AAER;;;AAGe;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACe;AAAR;;AAAA;AAAA;AAAA;AAAA;;AAAP;AACoB;AAAA;AAAA;AAAA;;AAAA;AAApB;;AAAA;;AAAA;;AAER;;;AAEe;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;AAAJ;AACA;AAAoB;;AAA6C;;;;;;;;;;AAAjE;;;AAA4G;;;AAA5G;",
+  "mappings": "AAMA;;AAAA;;;AAAA;;AAAA;AAAA;AAAA;;AAAA;AAAA;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAA;;;AAAA;;;;;;;;;;;;AAAA;AAAA;AAAA;;AAAA;;AAAA;;;;;;AAAA;AAWK;;AAAA;AAEU;;AAAc;;AAAd;AAAP;AACO;AAAP;AAHH;AAAA;;;;;AAKA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAAA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAEU;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACA;AAAA;;AAAA;AAAA;AAAA;;AAAA;AAAA;AAJH;AAAA;AAMA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAEU;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACe;AAAR;AAAA;AAAA;AAAA;AAAA;;AAAP;AACO;AAAA;AALV;AAAA;AAAA;AAAA;;;AAAA;AAAA;AAAA;;;;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAOA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAEU;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;AAAJ;AACW;AAAR;AAAA;AAAA;AAAA;AAAA;;AAAX;;;AACY;AAAA;;AALP;AAAA;AAOA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAAA;;;AAAA;AAAA;AAAA;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAAA;;;AAGU;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;;;;;;;;;;;AAAJ;AACe;AAAR;;AAAA;AAAA;AAAA;AAAA;;AAAP;AACoB;AAAA;AAAA;AAAA;;AAAA;AAApB;;AAAA;;AAAA;AANH;AAAA;AAQA;;;AAAA;AAAA;AAAA;;AAAA;AAAA;AAAA;AAEU;;AAAc;;AAAd;AAAP;AACI;;;;;;;;;;;;;;;;AAAJ;AACA;AAAoB;;AAA6C;;;;;;;;;;AAAjE;;;AAA4G;;;AAA5G;AAJH;AAAA",
   "op_pc_offset": 2,
   "pc_events": {
     "0": {
       "op": "txn NumAppArgs",
       "defined_out": [
-        "tmp%0#2"
+        "tmp%0#1"
       ],
       "stack_out": [
-        "tmp%0#2"
+        "tmp%0#1"
       ]
     },
     "2": {
-      "op": "bz main_bare_routing@10",
+      "op": "bz main_bare_routing@14",
       "stack_out": []
     },
     "5": {
-      "op": "pushbytess 0xa8617ccd 0xc0850aee 0x8e8900b9 0x53013bdb 0x4eff516d // method \"set(string,string)void\", method \"get(string)string\", method \"remove(string)void\", method \"concat(string,string)void\", method \"reclaim(uint64)void\""
-    },
-    "32": {
-      "op": "txna ApplicationArgs 0"
-    },
-    "35": {
-      "op": "match main_set_route@5 main_get_route@6 main_remove_route@7 main_concat_route@8 main_reclaim_route@9"
-    },
-    "47": {
-      "block": "main_after_if_else@13",
-      "stack_in": [],
-      "op": "intc_1 // 0",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "48": {
-      "op": "return"
-    },
-    "49": {
-      "block": "main_reclaim_route@9",
-      "stack_in": [],
       "op": "txn OnCompletion",
       "defined_out": [
-        "tmp%32#0"
+        "tmp%2#0"
       ],
       "stack_out": [
-        "tmp%32#0"
+        "tmp%2#0"
       ]
     },
-    "51": {
+    "7": {
       "op": "!",
       "defined_out": [
-        "tmp%33#0"
+        "tmp%3#0"
       ],
       "stack_out": [
-        "tmp%33#0"
+        "tmp%3#0"
       ]
     },
-    "52": {
-      "error": "OnCompletion is not NoOp",
-      "op": "assert // OnCompletion is not NoOp",
+    "8": {
+      "op": "assert",
       "stack_out": []
     },
-    "53": {
+    "9": {
       "op": "txn ApplicationID",
       "defined_out": [
-        "tmp%34#0"
+        "tmp%4#0"
       ],
       "stack_out": [
-        "tmp%34#0"
+        "tmp%4#0"
       ]
     },
-    "55": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
+    "11": {
+      "op": "assert",
       "stack_out": []
     },
-    "56": {
-      "op": "txna ApplicationArgs 1",
+    "12": {
+      "op": "pushbytess 0xa8617ccd 0xc0850aee 0x8e8900b9 0x53013bdb 0x4eff516d // method \"set(string,string)void\", method \"get(string)string\", method \"remove(string)void\", method \"concat(string,string)void\", method \"reclaim(uint64)void\"",
       "defined_out": [
-        "reinterpret_bytes[8]%0#0"
+        "Method(concat(string,string)void)",
+        "Method(get(string)string)",
+        "Method(reclaim(uint64)void)",
+        "Method(remove(string)void)",
+        "Method(set(string,string)void)"
       ],
       "stack_out": [
-        "reinterpret_bytes[8]%0#0"
+        "Method(set(string,string)void)",
+        "Method(get(string)string)",
+        "Method(remove(string)void)",
+        "Method(concat(string,string)void)",
+        "Method(reclaim(uint64)void)"
       ]
     },
-    "59": {
-      "op": "btoi",
+    "39": {
+      "op": "txna ApplicationArgs 0",
       "defined_out": [
-        "tmp%36#0"
+        "Method(concat(string,string)void)",
+        "Method(get(string)string)",
+        "Method(reclaim(uint64)void)",
+        "Method(remove(string)void)",
+        "Method(set(string,string)void)",
+        "tmp%6#0"
       ],
       "stack_out": [
-        "tmp%36#0"
+        "Method(set(string,string)void)",
+        "Method(get(string)string)",
+        "Method(remove(string)void)",
+        "Method(concat(string,string)void)",
+        "Method(reclaim(uint64)void)",
+        "tmp%6#0"
+      ]
+    },
+    "42": {
+      "op": "match set get remove concat reclaim",
+      "stack_out": []
+    },
+    "54": {
+      "op": "err"
+    },
+    "55": {
+      "block": "main_bare_routing@14",
+      "stack_in": [],
+      "op": "intc_0 // NoOp",
+      "defined_out": [
+        "NoOp"
+      ],
+      "stack_out": [
+        "NoOp"
+      ]
+    },
+    "56": {
+      "op": "pushint 5 // DeleteApplication",
+      "defined_out": [
+        "DeleteApplication",
+        "NoOp"
+      ],
+      "stack_out": [
+        "NoOp",
+        "DeleteApplication"
+      ]
+    },
+    "58": {
+      "op": "txn OnCompletion",
+      "defined_out": [
+        "DeleteApplication",
+        "NoOp",
+        "tmp%7#0"
+      ],
+      "stack_out": [
+        "NoOp",
+        "DeleteApplication",
+        "tmp%7#0"
       ]
     },
     "60": {
-      "callsub": "contracts.lodash.Lodash.reclaim",
-      "op": "callsub reclaim",
+      "op": "match main___algopy_default_create@15 main_on_delete@16",
       "stack_out": []
     },
-    "63": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "64": {
-      "op": "return"
-    },
-    "65": {
-      "block": "main_concat_route@8",
-      "stack_in": [],
-      "op": "txn OnCompletion",
-      "defined_out": [
-        "tmp%24#0"
-      ],
-      "stack_out": [
-        "tmp%24#0"
-      ]
+    "66": {
+      "op": "err"
     },
     "67": {
-      "op": "!",
-      "defined_out": [
-        "tmp%25#0"
-      ],
-      "stack_out": [
-        "tmp%25#0"
-      ]
-    },
-    "68": {
-      "error": "OnCompletion is not NoOp",
-      "op": "assert // OnCompletion is not NoOp",
-      "stack_out": []
-    },
-    "69": {
-      "op": "txn ApplicationID",
-      "defined_out": [
-        "tmp%26#0"
-      ],
-      "stack_out": [
-        "tmp%26#0"
-      ]
-    },
-    "71": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
-      "stack_out": []
-    },
-    "72": {
-      "op": "txna ApplicationArgs 1",
-      "defined_out": [
-        "tmp%28#0"
-      ],
-      "stack_out": [
-        "tmp%28#0"
-      ]
-    },
-    "75": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%29#0"
-      ],
-      "stack_out": [
-        "tmp%29#0"
-      ]
-    },
-    "78": {
-      "op": "txna ApplicationArgs 2",
-      "defined_out": [
-        "tmp%29#0",
-        "tmp%30#0"
-      ],
-      "stack_out": [
-        "tmp%29#0",
-        "tmp%30#0"
-      ]
-    },
-    "81": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%29#0",
-        "tmp%31#0"
-      ],
-      "stack_out": [
-        "tmp%29#0",
-        "tmp%31#0"
-      ]
-    },
-    "84": {
-      "callsub": "contracts.lodash.Lodash.concat",
-      "op": "callsub concat",
-      "stack_out": []
-    },
-    "87": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "88": {
-      "op": "return"
-    },
-    "89": {
-      "block": "main_remove_route@7",
+      "block": "main_on_delete@16",
       "stack_in": [],
-      "op": "txn OnCompletion",
-      "defined_out": [
-        "tmp%18#0"
-      ],
-      "stack_out": [
-        "tmp%18#0"
-      ]
-    },
-    "91": {
-      "op": "!",
-      "defined_out": [
-        "tmp%19#0"
-      ],
-      "stack_out": [
-        "tmp%19#0"
-      ]
-    },
-    "92": {
-      "error": "OnCompletion is not NoOp",
-      "op": "assert // OnCompletion is not NoOp",
-      "stack_out": []
-    },
-    "93": {
       "op": "txn ApplicationID",
       "defined_out": [
-        "tmp%20#0"
+        "tmp%10#0"
       ],
       "stack_out": [
-        "tmp%20#0"
-      ]
-    },
-    "95": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
-      "stack_out": []
-    },
-    "96": {
-      "op": "txna ApplicationArgs 1",
-      "defined_out": [
-        "tmp%22#0"
-      ],
-      "stack_out": [
-        "tmp%22#0"
-      ]
-    },
-    "99": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%23#0"
-      ],
-      "stack_out": [
-        "tmp%23#0"
-      ]
-    },
-    "102": {
-      "callsub": "contracts.lodash.Lodash.remove",
-      "op": "callsub remove",
-      "stack_out": []
-    },
-    "105": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "106": {
-      "op": "return"
-    },
-    "107": {
-      "block": "main_get_route@6",
-      "stack_in": [],
-      "op": "txn OnCompletion",
-      "defined_out": [
-        "tmp%11#0"
-      ],
-      "stack_out": [
-        "tmp%11#0"
-      ]
-    },
-    "109": {
-      "op": "!",
-      "defined_out": [
-        "tmp%12#0"
-      ],
-      "stack_out": [
-        "tmp%12#0"
-      ]
-    },
-    "110": {
-      "error": "OnCompletion is not NoOp",
-      "op": "assert // OnCompletion is not NoOp",
-      "stack_out": []
-    },
-    "111": {
-      "op": "txn ApplicationID",
-      "defined_out": [
-        "tmp%13#0"
-      ],
-      "stack_out": [
-        "tmp%13#0"
-      ]
-    },
-    "113": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
-      "stack_out": []
-    },
-    "114": {
-      "op": "txna ApplicationArgs 1",
-      "defined_out": [
-        "tmp%15#0"
-      ],
-      "stack_out": [
-        "tmp%15#0"
-      ]
-    },
-    "117": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%16#0"
-      ],
-      "stack_out": [
-        "tmp%16#0"
-      ]
-    },
-    "120": {
-      "callsub": "contracts.lodash.Lodash.get",
-      "op": "callsub get",
-      "defined_out": [
-        "to_encode%0#0"
-      ],
-      "stack_out": [
-        "to_encode%0#0"
-      ]
-    },
-    "123": {
-      "op": "dup",
-      "defined_out": [
-        "to_encode%0#0",
-        "to_encode%0#0 (copy)"
-      ],
-      "stack_out": [
-        "to_encode%0#0",
-        "to_encode%0#0 (copy)"
-      ]
-    },
-    "124": {
-      "op": "len",
-      "defined_out": [
-        "length%0#0",
-        "to_encode%0#0"
-      ],
-      "stack_out": [
-        "to_encode%0#0",
-        "length%0#0"
-      ]
-    },
-    "125": {
-      "op": "itob",
-      "defined_out": [
-        "as_bytes%0#0",
-        "to_encode%0#0"
-      ],
-      "stack_out": [
-        "to_encode%0#0",
-        "as_bytes%0#0"
-      ]
-    },
-    "126": {
-      "op": "extract 6 2",
-      "defined_out": [
-        "length_uint16%0#0",
-        "to_encode%0#0"
-      ],
-      "stack_out": [
-        "to_encode%0#0",
-        "length_uint16%0#0"
-      ]
-    },
-    "129": {
-      "op": "swap",
-      "stack_out": [
-        "length_uint16%0#0",
-        "to_encode%0#0"
-      ]
-    },
-    "130": {
-      "op": "concat",
-      "defined_out": [
-        "encoded_value%0#0"
-      ],
-      "stack_out": [
-        "encoded_value%0#0"
-      ]
-    },
-    "131": {
-      "op": "pushbytes 0x151f7c75",
-      "defined_out": [
-        "0x151f7c75",
-        "encoded_value%0#0"
-      ],
-      "stack_out": [
-        "encoded_value%0#0",
-        "0x151f7c75"
-      ]
-    },
-    "137": {
-      "op": "swap",
-      "stack_out": [
-        "0x151f7c75",
-        "encoded_value%0#0"
-      ]
-    },
-    "138": {
-      "op": "concat",
-      "defined_out": [
-        "tmp%17#0"
-      ],
-      "stack_out": [
-        "tmp%17#0"
-      ]
-    },
-    "139": {
-      "op": "log",
-      "stack_out": []
-    },
-    "140": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "141": {
-      "op": "return"
-    },
-    "142": {
-      "block": "main_set_route@5",
-      "stack_in": [],
-      "op": "txn OnCompletion",
-      "defined_out": [
-        "tmp%3#0"
-      ],
-      "stack_out": [
-        "tmp%3#0"
-      ]
-    },
-    "144": {
-      "op": "!",
-      "defined_out": [
-        "tmp%4#0"
-      ],
-      "stack_out": [
-        "tmp%4#0"
-      ]
-    },
-    "145": {
-      "error": "OnCompletion is not NoOp",
-      "op": "assert // OnCompletion is not NoOp",
-      "stack_out": []
-    },
-    "146": {
-      "op": "txn ApplicationID",
-      "defined_out": [
-        "tmp%5#0"
-      ],
-      "stack_out": [
-        "tmp%5#0"
-      ]
-    },
-    "148": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
-      "stack_out": []
-    },
-    "149": {
-      "op": "txna ApplicationArgs 1",
-      "defined_out": [
-        "tmp%7#0"
-      ],
-      "stack_out": [
-        "tmp%7#0"
-      ]
-    },
-    "152": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%8#0"
-      ],
-      "stack_out": [
-        "tmp%8#0"
-      ]
-    },
-    "155": {
-      "op": "txna ApplicationArgs 2",
-      "defined_out": [
-        "tmp%8#0",
-        "tmp%9#0"
-      ],
-      "stack_out": [
-        "tmp%8#0",
-        "tmp%9#0"
-      ]
-    },
-    "158": {
-      "op": "extract 2 0",
-      "defined_out": [
-        "tmp%10#0",
-        "tmp%8#0"
-      ],
-      "stack_out": [
-        "tmp%8#0",
         "tmp%10#0"
       ]
     },
-    "161": {
-      "callsub": "contracts.lodash.Lodash.set",
-      "op": "callsub set",
+    "69": {
+      "op": "assert",
       "stack_out": []
     },
-    "164": {
-      "op": "intc_0 // 1",
+    "70": {
+      "op": "txn Sender",
       "defined_out": [
-        "tmp%0#1"
+        "tmp%0#2"
       ],
       "stack_out": [
-        "tmp%0#1"
+        "tmp%0#2"
       ]
     },
-    "165": {
-      "op": "return"
-    },
-    "166": {
-      "block": "main_bare_routing@10",
-      "stack_in": [],
-      "op": "pushint 5 // 5"
-    },
-    "168": {
-      "op": "intc_1 // 0"
-    },
-    "169": {
-      "op": "txn OnCompletion",
+    "72": {
+      "op": "global CreatorAddress",
       "defined_out": [
-        "0",
-        "5",
-        "tmp%37#0"
+        "tmp%0#2",
+        "tmp%1#2"
       ],
       "stack_out": [
-        "5",
-        "0",
-        "tmp%37#0"
+        "tmp%0#2",
+        "tmp%1#2"
       ]
     },
-    "171": {
-      "op": "match main_on_delete@11 main___algopy_default_create@12",
+    "74": {
+      "op": "==",
+      "defined_out": [
+        "tmp%2#1"
+      ],
+      "stack_out": [
+        "tmp%2#1"
+      ]
+    },
+    "75": {
+      "op": "assert",
       "stack_out": []
     },
-    "177": {
-      "op": "b main_after_if_else@13"
+    "76": {
+      "op": "intc_3 // TMPL_DELETABLE",
+      "defined_out": [
+        "TMPL_DELETABLE"
+      ],
+      "stack_out": [
+        "TMPL_DELETABLE"
+      ]
     },
-    "180": {
-      "block": "main___algopy_default_create@12",
+    "77": {
+      "op": "assert",
+      "stack_out": []
+    },
+    "78": {
+      "op": "intc_1 // 1",
+      "defined_out": [
+        "1"
+      ],
+      "stack_out": [
+        "1"
+      ]
+    },
+    "79": {
+      "op": "return",
+      "stack_out": []
+    },
+    "80": {
+      "block": "main___algopy_default_create@15",
       "stack_in": [],
       "op": "txn ApplicationID",
       "defined_out": [
-        "tmp%40#0"
+        "tmp%8#0"
       ],
       "stack_out": [
-        "tmp%40#0"
+        "tmp%8#0"
       ]
     },
-    "182": {
+    "82": {
       "op": "!",
       "defined_out": [
-        "tmp%41#0"
+        "tmp%9#0"
       ],
       "stack_out": [
-        "tmp%41#0"
+        "tmp%9#0"
       ]
     },
-    "183": {
-      "error": "can only call when creating",
-      "op": "assert // can only call when creating",
+    "83": {
+      "op": "return",
+      "defined_out": [],
       "stack_out": []
     },
-    "184": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "185": {
-      "op": "return"
-    },
-    "186": {
-      "block": "main_on_delete@11",
-      "stack_in": [],
-      "op": "txn ApplicationID",
-      "defined_out": [
-        "tmp%38#0"
-      ],
-      "stack_out": [
-        "tmp%38#0"
-      ]
-    },
-    "188": {
-      "error": "can only call when not creating",
-      "op": "assert // can only call when not creating",
-      "stack_out": []
-    },
-    "189": {
-      "callsub": "contracts.lodash.Lodash.on_delete",
-      "op": "callsub on_delete"
-    },
-    "192": {
-      "op": "intc_0 // 1",
-      "defined_out": [
-        "tmp%0#1"
-      ],
-      "stack_out": [
-        "tmp%0#1"
-      ]
-    },
-    "193": {
-      "op": "return"
-    },
-    "194": {
-      "subroutine": "contracts.lodash.Lodash.on_delete",
+    "84": {
+      "subroutine": "contracts.lodash.Lodash.set[routing]",
       "params": {},
-      "block": "on_delete",
-      "stack_in": [],
-      "op": "txn Sender"
-    },
-    "196": {
-      "op": "global CreatorAddress",
-      "defined_out": [
-        "tmp%0#0",
-        "tmp%1#0"
-      ],
-      "stack_out": [
-        "tmp%0#0",
-        "tmp%1#0"
-      ]
-    },
-    "198": {
-      "op": "==",
-      "defined_out": [
-        "tmp%2#0"
-      ],
-      "stack_out": [
-        "tmp%2#0"
-      ]
-    },
-    "199": {
-      "op": "assert",
-      "stack_out": []
-    },
-    "200": {
-      "op": "intc_2 // TMPL_DELETABLE",
-      "defined_out": [
-        "TMPL_DELETABLE"
-      ],
-      "stack_out": [
-        "TMPL_DELETABLE"
-      ]
-    },
-    "201": {
-      "op": "assert",
-      "stack_out": []
-    },
-    "202": {
-      "retsub": true,
-      "op": "retsub"
-    },
-    "203": {
-      "subroutine": "contracts.lodash.Lodash.set",
-      "params": {
-        "path#0": "bytes",
-        "value#0": "bytes"
-      },
       "block": "set",
       "stack_in": [],
-      "op": "proto 2 0"
-    },
-    "206": {
-      "op": "txn Sender"
-    },
-    "208": {
-      "op": "global CreatorAddress",
+      "op": "txna ApplicationArgs 1",
       "defined_out": [
-        "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0"
       ],
       "stack_out": [
-        "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0"
       ]
     },
-    "210": {
-      "op": "==",
-      "defined_out": [
-        "tmp%2#0"
-      ],
-      "stack_out": [
-        "tmp%2#0"
-      ]
-    },
-    "211": {
-      "op": "assert",
-      "stack_out": []
-    },
-    "212": {
-      "op": "pushbytes 0x53657474696e67207b706174687d20746f207b76616c75657d",
-      "defined_out": [
-        "0x53657474696e67207b706174687d20746f207b76616c75657d"
-      ],
-      "stack_out": [
-        "0x53657474696e67207b706174687d20746f207b76616c75657d"
-      ]
-    },
-    "239": {
-      "op": "log",
-      "stack_out": []
-    },
-    "240": {
-      "op": "bytec_0 // 0x6f726d5f",
-      "defined_out": [
-        "0x6f726d5f"
-      ],
-      "stack_out": [
-        "0x6f726d5f"
-      ]
-    },
-    "241": {
-      "op": "frame_dig -2",
-      "defined_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
-      ],
-      "stack_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
-      ]
-    },
-    "243": {
-      "op": "concat",
-      "defined_out": [
-        "tmp%3#0"
-      ],
-      "stack_out": [
-        "tmp%3#0"
-      ]
-    },
-    "244": {
+    "87": {
       "op": "dup",
       "defined_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
       ]
     },
-    "245": {
+    "88": {
+      "op": "intc_0 // 0",
+      "defined_out": [
+        "0",
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)",
+        "0"
+      ]
+    },
+    "89": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0"
+      ]
+    },
+    "90": {
+      "op": "intc_2 // 2",
+      "defined_out": [
+        "2",
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0",
+        "2"
+      ]
+    },
+    "91": {
+      "op": "+",
+      "defined_out": [
+        "add%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0"
+      ]
+    },
+    "92": {
+      "op": "dig 1",
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "94": {
+      "op": "len",
+      "defined_out": [
+        "add%0#0",
+        "len%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "len%0#0"
+      ]
+    },
+    "95": {
+      "op": "==",
+      "defined_out": [
+        "eq%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "eq%0#0"
+      ]
+    },
+    "96": {
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "stack_out": [
+        "tmp%0#0"
+      ]
+    },
+    "97": {
+      "op": "extract 2 0",
+      "defined_out": [
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "100": {
+      "op": "txna ApplicationArgs 2",
+      "defined_out": [
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0"
+      ]
+    },
+    "103": {
+      "op": "dup",
+      "defined_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)"
+      ]
+    },
+    "104": {
+      "op": "intc_0 // 0",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)",
+        "0"
+      ]
+    },
+    "105": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "aggregate%array_length%1#0"
+      ]
+    },
+    "106": {
+      "op": "intc_2 // 2",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "aggregate%array_length%1#0",
+        "2"
+      ]
+    },
+    "107": {
+      "op": "+",
+      "defined_out": [
+        "add%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0"
+      ]
+    },
+    "108": {
+      "op": "dig 1",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0",
+        "tmp%2#0 (copy)"
+      ]
+    },
+    "110": {
+      "op": "len",
+      "defined_out": [
+        "add%1#0",
+        "len%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0",
+        "len%1#0"
+      ]
+    },
+    "111": {
+      "op": "==",
+      "defined_out": [
+        "eq%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "eq%1#0"
+      ]
+    },
+    "112": {
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0"
+      ]
+    },
+    "113": {
+      "op": "extract 2 0",
+      "defined_out": [
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0"
+      ]
+    },
+    "116": {
+      "op": "txn Sender",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "tmp%0#1"
+      ]
+    },
+    "118": {
+      "op": "global CreatorAddress",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ]
+    },
+    "120": {
+      "op": "==",
+      "defined_out": [
+        "path#0",
+        "tmp%2#1",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "tmp%2#1"
+      ]
+    },
+    "121": {
+      "op": "assert",
+      "stack_out": [
+        "path#0",
+        "value#0"
+      ]
+    },
+    "122": {
+      "op": "pushbytes 0x53657474696e67207b706174687d20746f207b76616c75657d",
+      "defined_out": [
+        "0x53657474696e67207b706174687d20746f207b76616c75657d",
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "0x53657474696e67207b706174687d20746f207b76616c75657d"
+      ]
+    },
+    "149": {
+      "op": "log",
+      "stack_out": [
+        "path#0",
+        "value#0"
+      ]
+    },
+    "150": {
+      "op": "bytec_0 // 0x6f726d5f",
+      "defined_out": [
+        "0x6f726d5f",
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "0x6f726d5f"
+      ]
+    },
+    "151": {
+      "op": "uncover 2",
+      "stack_out": [
+        "value#0",
+        "0x6f726d5f",
+        "path#0"
+      ]
+    },
+    "153": {
+      "op": "concat",
+      "defined_out": [
+        "map_prefixed_key%0#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "154": {
+      "op": "dup",
+      "defined_out": [
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)",
+        "value#0"
+      ],
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)"
+      ]
+    },
+    "155": {
       "op": "box_del",
       "defined_out": [
-        "tmp%3#0",
+        "map_prefixed_key%0#0",
+        "value#0",
         "{box_del}"
       ],
       "stack_out": [
-        "tmp%3#0",
+        "value#0",
+        "map_prefixed_key%0#0",
         "{box_del}"
       ]
     },
-    "246": {
+    "156": {
       "op": "pop",
       "stack_out": [
-        "tmp%3#0"
+        "value#0",
+        "map_prefixed_key%0#0"
       ]
     },
-    "247": {
-      "op": "frame_dig -1",
-      "defined_out": [
-        "tmp%3#0",
-        "value#0 (copy)"
-      ],
+    "157": {
+      "op": "swap",
       "stack_out": [
-        "tmp%3#0",
-        "value#0 (copy)"
+        "map_prefixed_key%0#0",
+        "value#0"
       ]
     },
-    "249": {
+    "158": {
       "op": "box_put",
       "stack_out": []
     },
-    "250": {
-      "retsub": true,
-      "op": "retsub"
+    "159": {
+      "op": "intc_1 // 1",
+      "defined_out": [
+        "1"
+      ],
+      "stack_out": [
+        "1"
+      ]
     },
-    "251": {
-      "subroutine": "contracts.lodash.Lodash.get",
-      "params": {
-        "path#0": "bytes"
-      },
+    "160": {
+      "op": "return",
+      "stack_out": []
+    },
+    "161": {
+      "subroutine": "contracts.lodash.Lodash.get[routing]",
+      "params": {},
       "block": "get",
       "stack_in": [],
-      "op": "proto 1 1"
+      "op": "txna ApplicationArgs 1",
+      "defined_out": [
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0"
+      ]
     },
-    "254": {
-      "op": "txn Sender"
-    },
-    "256": {
-      "op": "global CreatorAddress",
+    "164": {
+      "op": "dup",
       "defined_out": [
         "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0 (copy)"
       ],
       "stack_out": [
         "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "165": {
+      "op": "intc_0 // 0",
+      "defined_out": [
+        "0",
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)",
+        "0"
+      ]
+    },
+    "166": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0"
+      ]
+    },
+    "167": {
+      "op": "intc_2 // 2",
+      "defined_out": [
+        "2",
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0",
+        "2"
+      ]
+    },
+    "168": {
+      "op": "+",
+      "defined_out": [
+        "add%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0"
+      ]
+    },
+    "169": {
+      "op": "dig 1",
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "171": {
+      "op": "len",
+      "defined_out": [
+        "add%0#0",
+        "len%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "len%0#0"
+      ]
+    },
+    "172": {
+      "op": "==",
+      "defined_out": [
+        "eq%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "eq%0#0"
+      ]
+    },
+    "173": {
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "stack_out": [
+        "tmp%0#0"
+      ]
+    },
+    "174": {
+      "op": "extract 2 0",
+      "defined_out": [
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "177": {
+      "op": "txn Sender",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%0#1"
+      ]
+    },
+    "179": {
+      "op": "global CreatorAddress",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ]
+    },
+    "181": {
+      "op": "==",
+      "defined_out": [
+        "path#0",
+        "tmp%2#1"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#1"
+      ]
+    },
+    "182": {
+      "op": "assert",
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "183": {
+      "op": "pushbytes 0x47657474696e67207b706174687d20746f207b76616c75657d",
+      "defined_out": [
+        "0x47657474696e67207b706174687d20746f207b76616c75657d",
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "0x47657474696e67207b706174687d20746f207b76616c75657d"
+      ]
+    },
+    "210": {
+      "op": "log",
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "211": {
+      "op": "bytec_0 // 0x6f726d5f",
+      "defined_out": [
+        "0x6f726d5f",
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "0x6f726d5f"
+      ]
+    },
+    "212": {
+      "op": "swap",
+      "stack_out": [
+        "0x6f726d5f",
+        "path#0"
+      ]
+    },
+    "213": {
+      "op": "concat",
+      "defined_out": [
+        "map_prefixed_key%0#0"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "214": {
+      "op": "dup",
+      "defined_out": [
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)"
+      ]
+    },
+    "215": {
+      "op": "box_len",
+      "defined_out": [
+        "_%0#0",
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "_%0#0",
+        "maybe_exists%0#0"
+      ]
+    },
+    "216": {
+      "op": "bury 1",
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0"
+      ]
+    },
+    "218": {
+      "op": "assert",
+      "stack_out": [
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "219": {
+      "op": "box_get",
+      "defined_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%1#0"
+      ],
+      "stack_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%1#0"
+      ]
+    },
+    "220": {
+      "op": "pop",
+      "stack_out": [
+        "aggregate%box_get%0#0"
+      ]
+    },
+    "221": {
+      "op": "dup",
+      "defined_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%0#0 (copy)"
+      ],
+      "stack_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%0#0 (copy)"
+      ]
+    },
+    "222": {
+      "op": "len",
+      "defined_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%length%0#0"
+      ],
+      "stack_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%length%0#0"
+      ]
+    },
+    "223": {
+      "op": "itob",
+      "defined_out": [
+        "aggregate%as_bytes%0#0",
+        "aggregate%box_get%0#0"
+      ],
+      "stack_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%as_bytes%0#0"
+      ]
+    },
+    "224": {
+      "op": "extract 6 2",
+      "defined_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%length_uint16%0#0"
+      ],
+      "stack_out": [
+        "aggregate%box_get%0#0",
+        "aggregate%length_uint16%0#0"
+      ]
+    },
+    "227": {
+      "op": "swap",
+      "stack_out": [
+        "aggregate%length_uint16%0#0",
+        "aggregate%box_get%0#0"
+      ]
+    },
+    "228": {
+      "op": "concat",
+      "defined_out": [
+        "aggregate%encoded_value%0#0"
+      ],
+      "stack_out": [
+        "aggregate%encoded_value%0#0"
+      ]
+    },
+    "229": {
+      "op": "pushbytes 0x151f7c75",
+      "defined_out": [
+        "0x151f7c75",
+        "aggregate%encoded_value%0#0"
+      ],
+      "stack_out": [
+        "aggregate%encoded_value%0#0",
+        "0x151f7c75"
+      ]
+    },
+    "235": {
+      "op": "swap",
+      "stack_out": [
+        "0x151f7c75",
+        "aggregate%encoded_value%0#0"
+      ]
+    },
+    "236": {
+      "op": "concat",
+      "defined_out": [
+        "tmp%4#0"
+      ],
+      "stack_out": [
+        "tmp%4#0"
+      ]
+    },
+    "237": {
+      "op": "log",
+      "stack_out": []
+    },
+    "238": {
+      "op": "intc_1 // 1",
+      "defined_out": [
+        "1"
+      ],
+      "stack_out": [
+        "1"
+      ]
+    },
+    "239": {
+      "op": "return",
+      "stack_out": []
+    },
+    "240": {
+      "subroutine": "contracts.lodash.Lodash.remove[routing]",
+      "params": {},
+      "block": "remove",
+      "stack_in": [],
+      "op": "txna ApplicationArgs 1",
+      "defined_out": [
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0"
+      ]
+    },
+    "243": {
+      "op": "dup",
+      "defined_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "244": {
+      "op": "intc_0 // 0",
+      "defined_out": [
+        "0",
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)",
+        "0"
+      ]
+    },
+    "245": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0"
+      ]
+    },
+    "246": {
+      "op": "intc_2 // 2",
+      "defined_out": [
+        "2",
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0",
+        "2"
+      ]
+    },
+    "247": {
+      "op": "+",
+      "defined_out": [
+        "add%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0"
+      ]
+    },
+    "248": {
+      "op": "dig 1",
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "250": {
+      "op": "len",
+      "defined_out": [
+        "add%0#0",
+        "len%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "len%0#0"
+      ]
+    },
+    "251": {
+      "op": "==",
+      "defined_out": [
+        "eq%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "eq%0#0"
+      ]
+    },
+    "252": {
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "stack_out": [
+        "tmp%0#0"
+      ]
+    },
+    "253": {
+      "op": "extract 2 0",
+      "defined_out": [
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "256": {
+      "op": "txn Sender",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%0#1"
       ]
     },
     "258": {
+      "op": "global CreatorAddress",
+      "defined_out": [
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ]
+    },
+    "260": {
       "op": "==",
       "defined_out": [
+        "path#0",
         "tmp%2#0"
       ],
       "stack_out": [
+        "path#0",
         "tmp%2#0"
       ]
     },
-    "259": {
+    "261": {
       "op": "assert",
-      "stack_out": []
+      "stack_out": [
+        "path#0"
+      ]
     },
-    "260": {
-      "op": "pushbytes 0x47657474696e67207b706174687d20746f207b76616c75657d",
+    "262": {
+      "op": "pushbytes 0x52656d6f76696e67207b706174687d",
       "defined_out": [
-        "0x47657474696e67207b706174687d20746f207b76616c75657d"
+        "0x52656d6f76696e67207b706174687d",
+        "path#0"
       ],
       "stack_out": [
-        "0x47657474696e67207b706174687d20746f207b76616c75657d"
+        "path#0",
+        "0x52656d6f76696e67207b706174687d"
+      ]
+    },
+    "279": {
+      "op": "log",
+      "stack_out": [
+        "path#0"
+      ]
+    },
+    "280": {
+      "op": "bytec_0 // 0x6f726d5f",
+      "defined_out": [
+        "0x6f726d5f",
+        "path#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "0x6f726d5f"
+      ]
+    },
+    "281": {
+      "op": "swap",
+      "stack_out": [
+        "0x6f726d5f",
+        "path#0"
+      ]
+    },
+    "282": {
+      "op": "concat",
+      "defined_out": [
+        "map_prefixed_key%0#0"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "283": {
+      "op": "dup",
+      "defined_out": [
+        "map_prefixed_key%0#0"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "284": {
+      "op": "box_len",
+      "defined_out": [
+        "_%0#0",
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0"
+      ],
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "_%0#0",
+        "maybe_exists%0#0"
+      ]
+    },
+    "285": {
+      "op": "bury 1",
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0"
       ]
     },
     "287": {
-      "op": "log",
-      "stack_out": []
-    },
-    "288": {
-      "op": "bytec_0 // 0x6f726d5f",
-      "defined_out": [
-        "0x6f726d5f"
-      ],
+      "op": "bz remove_after_if_else@3",
       "stack_out": [
-        "0x6f726d5f"
+        "map_prefixed_key%0#0"
       ]
     },
-    "289": {
-      "op": "frame_dig -1",
-      "defined_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
-      ],
+    "290": {
+      "op": "dup",
       "stack_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0"
       ]
     },
     "291": {
-      "op": "concat",
+      "op": "box_del",
       "defined_out": [
-        "tmp%3#0"
+        "map_prefixed_key%0#0",
+        "{box_del}"
       ],
       "stack_out": [
-        "tmp%3#0"
+        "map_prefixed_key%0#0",
+        "{box_del}"
       ]
     },
     "292": {
-      "op": "dup",
-      "defined_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
-      ],
+      "op": "pop",
       "stack_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "map_prefixed_key%0#0"
       ]
     },
     "293": {
-      "op": "box_len",
+      "block": "remove_after_if_else@3",
+      "stack_in": [
+        "map_prefixed_key%0#0"
+      ],
+      "op": "intc_1 // 1",
       "defined_out": [
-        "maybe_exists%0#0",
-        "maybe_value%0#0",
-        "tmp%3#0"
+        "1"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "maybe_value%0#0",
-        "maybe_exists%0#0"
+        "map_prefixed_key%0#0",
+        "1"
       ]
     },
     "294": {
-      "op": "bury 1",
+      "op": "return",
       "stack_out": [
-        "tmp%3#0",
-        "maybe_exists%0#0"
+        "map_prefixed_key%0#0"
       ]
     },
-    "296": {
-      "op": "assert",
-      "stack_out": [
-        "tmp%3#0"
-      ]
-    },
-    "297": {
-      "op": "box_get",
+    "295": {
+      "subroutine": "contracts.lodash.Lodash.concat[routing]",
+      "params": {},
+      "block": "concat",
+      "stack_in": [],
+      "op": "txna ApplicationArgs 1",
       "defined_out": [
-        "maybe_exists%1#0",
-        "maybe_value%1#0"
+        "tmp%0#0"
       ],
       "stack_out": [
-        "maybe_value%1#0",
-        "maybe_exists%1#0"
+        "tmp%0#0"
       ]
     },
     "298": {
-      "error": "check self.public entry exists",
-      "op": "assert // check self.public entry exists",
+      "op": "dup",
+      "defined_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
       "stack_out": [
-        "maybe_value%1#0"
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
       ]
     },
     "299": {
-      "retsub": true,
-      "op": "retsub"
-    },
-    "300": {
-      "subroutine": "contracts.lodash.Lodash.remove",
-      "params": {
-        "path#0": "bytes"
-      },
-      "block": "remove",
-      "stack_in": [],
-      "op": "proto 1 0"
-    },
-    "303": {
-      "op": "txn Sender"
-    },
-    "305": {
-      "op": "global CreatorAddress",
+      "op": "intc_0 // 0",
       "defined_out": [
+        "0",
         "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0 (copy)"
       ],
       "stack_out": [
         "tmp%0#0",
-        "tmp%1#0"
+        "tmp%0#0 (copy)",
+        "0"
+      ]
+    },
+    "300": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0"
+      ]
+    },
+    "301": {
+      "op": "intc_2 // 2",
+      "defined_out": [
+        "2",
+        "aggregate%array_length%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "aggregate%array_length%0#0",
+        "2"
+      ]
+    },
+    "302": {
+      "op": "+",
+      "defined_out": [
+        "add%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0"
+      ]
+    },
+    "303": {
+      "op": "dig 1",
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "tmp%0#0 (copy)"
+      ]
+    },
+    "305": {
+      "op": "len",
+      "defined_out": [
+        "add%0#0",
+        "len%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "add%0#0",
+        "len%0#0"
+      ]
+    },
+    "306": {
+      "op": "==",
+      "defined_out": [
+        "eq%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "eq%0#0"
       ]
     },
     "307": {
-      "op": "==",
-      "defined_out": [
-        "tmp%2#0"
-      ],
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
       "stack_out": [
-        "tmp%2#0"
+        "tmp%0#0"
       ]
     },
     "308": {
-      "op": "assert",
-      "stack_out": []
-    },
-    "309": {
-      "op": "pushbytes 0x52656d6f76696e67207b706174687d",
+      "op": "extract 2 0",
       "defined_out": [
-        "0x52656d6f76696e67207b706174687d"
+        "path#0"
       ],
       "stack_out": [
-        "0x52656d6f76696e67207b706174687d"
+        "path#0"
       ]
     },
-    "326": {
-      "op": "log",
-      "stack_out": []
+    "311": {
+      "op": "txna ApplicationArgs 2",
+      "defined_out": [
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0"
+      ]
+    },
+    "314": {
+      "op": "dup",
+      "defined_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)"
+      ]
+    },
+    "315": {
+      "op": "intc_0 // 0",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "tmp%2#0 (copy)",
+        "0"
+      ]
+    },
+    "316": {
+      "error": "invalid array length header",
+      "op": "extract_uint16 // on error: invalid array length header",
+      "defined_out": [
+        "aggregate%array_length%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "aggregate%array_length%1#0"
+      ]
+    },
+    "317": {
+      "op": "intc_2 // 2",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "aggregate%array_length%1#0",
+        "2"
+      ]
+    },
+    "318": {
+      "op": "+",
+      "defined_out": [
+        "add%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0"
+      ]
+    },
+    "319": {
+      "op": "dig 1",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0",
+        "tmp%2#0 (copy)"
+      ]
+    },
+    "321": {
+      "op": "len",
+      "defined_out": [
+        "add%1#0",
+        "len%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "add%1#0",
+        "len%1#0"
+      ]
+    },
+    "322": {
+      "op": "==",
+      "defined_out": [
+        "eq%1#0",
+        "path#0",
+        "tmp%2#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "tmp%2#0",
+        "eq%1#0"
+      ]
+    },
+    "323": {
+      "error": "invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "op": "assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>",
+      "stack_out": [
+        "path#0",
+        "tmp%2#0"
+      ]
+    },
+    "324": {
+      "op": "extract 2 0",
+      "defined_out": [
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0"
+      ]
     },
     "327": {
-      "op": "bytec_0 // 0x6f726d5f",
+      "op": "txn Sender",
       "defined_out": [
-        "0x6f726d5f"
+        "path#0",
+        "tmp%0#1",
+        "value#0"
       ],
       "stack_out": [
-        "0x6f726d5f"
+        "path#0",
+        "value#0",
+        "tmp%0#1"
       ]
     },
-    "328": {
-      "op": "frame_dig -1",
+    "329": {
+      "op": "global CreatorAddress",
       "defined_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
+        "path#0",
+        "tmp%0#1",
+        "tmp%1#1",
+        "value#0"
       ],
       "stack_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
-      ]
-    },
-    "330": {
-      "op": "concat",
-      "defined_out": [
-        "tmp%3#0"
-      ],
-      "stack_out": [
-        "tmp%3#0"
+        "path#0",
+        "value#0",
+        "tmp%0#1",
+        "tmp%1#1"
       ]
     },
     "331": {
-      "op": "box_len",
+      "op": "==",
       "defined_out": [
-        "maybe_exists%0#0",
-        "maybe_value%0#0"
+        "path#0",
+        "tmp%2#1",
+        "value#0"
       ],
       "stack_out": [
-        "maybe_value%0#0",
-        "maybe_exists%0#0"
+        "path#0",
+        "value#0",
+        "tmp%2#1"
       ]
     },
     "332": {
-      "op": "bury 1",
+      "op": "assert",
       "stack_out": [
+        "path#0",
+        "value#0"
+      ]
+    },
+    "333": {
+      "op": "pushbytes 0x416464696e67207b76616c75657d20746f207b706174687d",
+      "defined_out": [
+        "0x416464696e67207b76616c75657d20746f207b706174687d",
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "0x416464696e67207b76616c75657d20746f207b706174687d"
+      ]
+    },
+    "359": {
+      "op": "log",
+      "stack_out": [
+        "path#0",
+        "value#0"
+      ]
+    },
+    "360": {
+      "op": "bytec_0 // 0x6f726d5f",
+      "defined_out": [
+        "0x6f726d5f",
+        "path#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "path#0",
+        "value#0",
+        "0x6f726d5f"
+      ]
+    },
+    "361": {
+      "op": "uncover 2",
+      "stack_out": [
+        "value#0",
+        "0x6f726d5f",
+        "path#0"
+      ]
+    },
+    "363": {
+      "op": "concat",
+      "defined_out": [
+        "map_prefixed_key%0#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0"
+      ]
+    },
+    "364": {
+      "op": "dup",
+      "defined_out": [
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)",
+        "value#0"
+      ],
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)"
+      ]
+    },
+    "365": {
+      "op": "box_len",
+      "defined_out": [
+        "_%0#0",
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0",
+        "value#0"
+      ],
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0",
+        "_%0#0",
         "maybe_exists%0#0"
       ]
     },
-    "334": {
+    "366": {
+      "op": "bury 1",
+      "stack_out": [
+        "value#0",
+        "map_prefixed_key%0#0",
+        "maybe_exists%0#0"
+      ]
+    },
+    "368": {
       "op": "assert",
-      "stack_out": []
-    },
-    "335": {
-      "op": "frame_dig -1",
       "stack_out": [
-        "path#0 (copy)"
+        "value#0",
+        "map_prefixed_key%0#0"
       ]
     },
-    "337": {
-      "op": "box_del",
-      "defined_out": [
-        "tmp%4#0"
-      ],
+    "369": {
+      "op": "dup",
       "stack_out": [
-        "tmp%4#0"
+        "value#0",
+        "map_prefixed_key%0#0",
+        "map_prefixed_key%0#0 (copy)"
       ]
     },
-    "338": {
-      "op": "assert",
-      "stack_out": []
-    },
-    "339": {
-      "retsub": true,
-      "op": "retsub"
-    },
-    "340": {
-      "subroutine": "contracts.lodash.Lodash.concat",
-      "params": {
-        "path#0": "bytes",
-        "value#0": "bytes"
-      },
-      "block": "concat",
-      "stack_in": [],
-      "op": "proto 2 0"
-    },
-    "343": {
-      "op": "txn Sender"
-    },
-    "345": {
-      "op": "global CreatorAddress",
+    "370": {
+      "op": "box_get",
       "defined_out": [
-        "tmp%0#0",
-        "tmp%1#0"
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%1#0",
+        "map_prefixed_key%0#0",
+        "value#0"
       ],
       "stack_out": [
-        "tmp%0#0",
-        "tmp%1#0"
+        "value#0",
+        "map_prefixed_key%0#0",
+        "aggregate%box_get%0#0",
+        "aggregate%box_get%1#0"
       ]
     },
-    "347": {
-      "op": "==",
-      "defined_out": [
-        "tmp%2#0"
-      ],
+    "371": {
+      "op": "pop",
       "stack_out": [
-        "tmp%2#0"
+        "value#0",
+        "map_prefixed_key%0#0",
+        "aggregate%box_get%0#0"
       ]
     },
-    "348": {
-      "op": "assert",
-      "stack_out": []
+    "372": {
+      "op": "uncover 2",
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "aggregate%box_get%0#0",
+        "value#0"
+      ]
     },
-    "349": {
-      "op": "pushbytes 0x416464696e67207b76616c75657d20746f207b706174687d",
+    "374": {
+      "op": "concat",
       "defined_out": [
-        "0x416464696e67207b76616c75657d20746f207b706174687d"
+        "map_prefixed_key%0#0",
+        "tmp%3#1"
       ],
       "stack_out": [
-        "0x416464696e67207b76616c75657d20746f207b706174687d"
+        "map_prefixed_key%0#0",
+        "tmp%3#1"
       ]
     },
     "375": {
-      "op": "log",
-      "stack_out": []
-    },
-    "376": {
-      "op": "bytec_0 // 0x6f726d5f",
-      "defined_out": [
-        "0x6f726d5f"
-      ],
+      "op": "dig 1",
       "stack_out": [
-        "0x6f726d5f"
+        "map_prefixed_key%0#0",
+        "tmp%3#1",
+        "map_prefixed_key%0#0 (copy)"
       ]
     },
     "377": {
-      "op": "frame_dig -2",
+      "op": "box_del",
       "defined_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
+        "map_prefixed_key%0#0",
+        "tmp%3#1",
+        "{box_del}"
       ],
       "stack_out": [
-        "0x6f726d5f",
-        "path#0 (copy)"
+        "map_prefixed_key%0#0",
+        "tmp%3#1",
+        "{box_del}"
+      ]
+    },
+    "378": {
+      "op": "pop",
+      "stack_out": [
+        "map_prefixed_key%0#0",
+        "tmp%3#1"
       ]
     },
     "379": {
-      "op": "concat",
-      "defined_out": [
-        "tmp%3#0"
-      ],
-      "stack_out": [
-        "tmp%3#0"
-      ]
+      "op": "box_put",
+      "stack_out": []
     },
     "380": {
-      "op": "dup",
+      "op": "intc_1 // 1",
       "defined_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "1"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "1"
       ]
     },
     "381": {
-      "op": "box_len",
-      "defined_out": [
-        "maybe_exists%0#0",
-        "maybe_value%0#0",
-        "tmp%3#0"
-      ],
-      "stack_out": [
-        "tmp%3#0",
-        "maybe_value%0#0",
-        "maybe_exists%0#0"
-      ]
+      "op": "return",
+      "stack_out": []
     },
     "382": {
-      "op": "bury 1",
+      "subroutine": "contracts.lodash.Lodash.reclaim[routing]",
+      "params": {},
+      "block": "reclaim",
+      "stack_in": [],
+      "op": "txna ApplicationArgs 1",
+      "defined_out": [
+        "tmp%0#0"
+      ],
       "stack_out": [
-        "tmp%3#0",
-        "maybe_exists%0#0"
-      ]
-    },
-    "384": {
-      "op": "assert",
-      "stack_out": [
-        "tmp%3#0"
+        "tmp%0#0"
       ]
     },
     "385": {
       "op": "dup",
+      "defined_out": [
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
+      ],
       "stack_out": [
-        "tmp%3#0",
-        "tmp%3#0 (copy)"
+        "tmp%0#0",
+        "tmp%0#0 (copy)"
       ]
     },
     "386": {
-      "op": "box_get",
+      "op": "len",
       "defined_out": [
-        "maybe_exists%1#0",
-        "maybe_value%1#0",
-        "tmp%3#0"
+        "len%0#0",
+        "tmp%0#0"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "maybe_value%1#0",
-        "maybe_exists%1#0"
+        "tmp%0#0",
+        "len%0#0"
       ]
     },
     "387": {
-      "error": "check self.public entry exists",
-      "op": "assert // check self.public entry exists",
-      "stack_out": [
-        "tmp%3#0",
-        "maybe_value%1#0"
-      ]
-    },
-    "388": {
-      "op": "frame_dig -1",
+      "op": "pushint 8",
       "defined_out": [
-        "maybe_value%1#0",
-        "tmp%3#0",
-        "value#0 (copy)"
+        "8",
+        "len%0#0",
+        "tmp%0#0"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "maybe_value%1#0",
-        "value#0 (copy)"
+        "tmp%0#0",
+        "len%0#0",
+        "8"
+      ]
+    },
+    "389": {
+      "op": "==",
+      "defined_out": [
+        "eq%0#0",
+        "tmp%0#0"
+      ],
+      "stack_out": [
+        "tmp%0#0",
+        "eq%0#0"
       ]
     },
     "390": {
-      "op": "concat",
-      "defined_out": [
-        "new_box_value%0#0",
-        "tmp%3#0"
-      ],
+      "error": "invalid number of bytes for arc4.uint64",
+      "op": "assert // invalid number of bytes for arc4.uint64",
       "stack_out": [
-        "tmp%3#0",
-        "new_box_value%0#0"
+        "tmp%0#0"
       ]
     },
     "391": {
-      "op": "dig 1",
-      "stack_out": [
-        "tmp%3#0",
-        "new_box_value%0#0",
-        "tmp%3#0 (copy)"
-      ]
-    },
-    "393": {
-      "op": "box_del",
+      "op": "btoi",
       "defined_out": [
-        "new_box_value%0#0",
-        "tmp%3#0",
-        "{box_del}"
+        "amount#0"
       ],
       "stack_out": [
-        "tmp%3#0",
-        "new_box_value%0#0",
-        "{box_del}"
+        "amount#0"
+      ]
+    },
+    "392": {
+      "op": "txn Sender",
+      "defined_out": [
+        "amount#0",
+        "tmp%0#1"
+      ],
+      "stack_out": [
+        "amount#0",
+        "tmp%0#1"
       ]
     },
     "394": {
-      "op": "pop",
+      "op": "global CreatorAddress",
+      "defined_out": [
+        "amount#0",
+        "tmp%0#1",
+        "tmp%1#1"
+      ],
       "stack_out": [
-        "tmp%3#0",
-        "new_box_value%0#0"
+        "amount#0",
+        "tmp%0#1",
+        "tmp%1#1"
       ]
-    },
-    "395": {
-      "op": "box_put",
-      "stack_out": []
     },
     "396": {
-      "retsub": true,
-      "op": "retsub"
-    },
-    "397": {
-      "subroutine": "contracts.lodash.Lodash.reclaim",
-      "params": {
-        "amount#0": "uint64"
-      },
-      "block": "reclaim",
-      "stack_in": [],
-      "op": "proto 1 0"
-    },
-    "400": {
-      "op": "txn Sender"
-    },
-    "402": {
-      "op": "global CreatorAddress",
-      "defined_out": [
-        "tmp%0#0",
-        "tmp%1#0"
-      ],
-      "stack_out": [
-        "tmp%0#0",
-        "tmp%1#0"
-      ]
-    },
-    "404": {
       "op": "==",
       "defined_out": [
+        "amount#0",
         "tmp%2#0"
       ],
       "stack_out": [
+        "amount#0",
         "tmp%2#0"
       ]
     },
-    "405": {
+    "397": {
       "op": "assert",
-      "stack_out": []
+      "stack_out": [
+        "amount#0"
+      ]
     },
-    "406": {
+    "398": {
       "op": "pushbytes 0x5265636c61696d696e67204d4252",
       "defined_out": [
-        "0x5265636c61696d696e67204d4252"
+        "0x5265636c61696d696e67204d4252",
+        "amount#0"
       ],
       "stack_out": [
+        "amount#0",
         "0x5265636c61696d696e67204d4252"
       ]
     },
-    "422": {
+    "414": {
       "op": "log",
-      "stack_out": []
+      "stack_out": [
+        "amount#0"
+      ]
     },
-    "423": {
+    "415": {
       "op": "itxn_begin"
     },
-    "424": {
+    "416": {
       "op": "global CurrentApplicationAddress",
       "defined_out": [
+        "amount#0",
         "inner_txn_params%0%%param_Sender_idx_0#0"
       ],
       "stack_out": [
+        "amount#0",
         "inner_txn_params%0%%param_Sender_idx_0#0"
       ]
     },
-    "426": {
+    "418": {
       "op": "global CreatorAddress",
       "defined_out": [
+        "amount#0",
         "inner_txn_params%0%%param_Receiver_idx_0#0",
         "inner_txn_params%0%%param_Sender_idx_0#0"
       ],
       "stack_out": [
+        "amount#0",
         "inner_txn_params%0%%param_Sender_idx_0#0",
         "inner_txn_params%0%%param_Receiver_idx_0#0"
       ]
     },
-    "428": {
-      "op": "frame_dig -1",
-      "defined_out": [
-        "amount#0 (copy)",
-        "inner_txn_params%0%%param_Receiver_idx_0#0",
-        "inner_txn_params%0%%param_Sender_idx_0#0"
-      ],
+    "420": {
+      "op": "uncover 2",
       "stack_out": [
         "inner_txn_params%0%%param_Sender_idx_0#0",
         "inner_txn_params%0%%param_Receiver_idx_0#0",
-        "amount#0 (copy)"
+        "amount#0"
       ]
     },
-    "430": {
+    "422": {
       "op": "itxn_field Amount",
       "stack_out": [
         "inner_txn_params%0%%param_Sender_idx_0#0",
         "inner_txn_params%0%%param_Receiver_idx_0#0"
       ]
     },
-    "432": {
+    "424": {
       "op": "itxn_field Receiver",
       "stack_out": [
         "inner_txn_params%0%%param_Sender_idx_0#0"
       ]
     },
-    "434": {
+    "426": {
       "op": "itxn_field Sender",
       "stack_out": []
     },
-    "436": {
-      "op": "intc_0 // pay",
+    "428": {
+      "op": "intc_1 // pay",
       "defined_out": [
         "pay"
       ],
@@ -1397,12 +1969,12 @@
         "pay"
       ]
     },
-    "437": {
+    "429": {
       "op": "itxn_field TypeEnum",
       "stack_out": []
     },
-    "439": {
-      "op": "intc_1 // 0",
+    "431": {
+      "op": "intc_0 // 0",
       "defined_out": [
         "0"
       ],
@@ -1410,16 +1982,25 @@
         "0"
       ]
     },
-    "440": {
+    "432": {
       "op": "itxn_field Fee",
       "stack_out": []
     },
-    "442": {
+    "434": {
       "op": "itxn_submit"
     },
-    "443": {
-      "retsub": true,
-      "op": "retsub"
+    "435": {
+      "op": "intc_1 // 1",
+      "defined_out": [
+        "1"
+      ],
+      "stack_out": [
+        "1"
+      ]
+    },
+    "436": {
+      "op": "return",
+      "stack_out": []
     }
   }
 }

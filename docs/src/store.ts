@@ -69,5 +69,6 @@ export const bearStore = new StoreKit(DEFAULT_STATE, { sync: false })
   .setManager(walletManager);
 
 if (walletManager.activeAddress) {
-  bearStore.init();
+  // Discover existing app on load; don't auto-deploy
+  bearStore.init(undefined, false);
 }

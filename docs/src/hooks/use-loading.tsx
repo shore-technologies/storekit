@@ -1,19 +1,20 @@
 import {useWallet} from "@txnlab/use-wallet-react";
 import { useEffect, useState} from "react";
 import type {Wrapper} from "@/hooks/types.ts";
-import { bearStore } from "@/store";
-import {useStore} from "@tanstack/react-store";
+import { useStoreMeta } from "@/hooks/use-store-meta.tsx";
 export function useLoading() {
   const [isLoading, setIsLoading] = useState(true)
 
   const manager = useWallet();
-  const bears = useStore(bearStore)
+  const meta = useStoreMeta()
 
   useEffect(()=>{
-    if(manager.isReady){
+    if(manager.isReady && meta.status !== 'loading'){
       setIsLoading(false)
+    } else {
+      setIsLoading(true)
     }
-  }, [manager.isReady])
+  }, [manager.isReady, meta.status])
   return isLoading
 }
 
