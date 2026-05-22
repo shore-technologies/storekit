@@ -37,9 +37,8 @@ class Lodash(ARC4Contract):
     def remove(self, path: String) -> None:
         assert Txn.sender == Global.creator_address
         log(b"Removing {path}")
-        assert path in self.public
-        ref = BoxRef(key=path)
-        assert ref.delete()
+        if path in self.public:
+            del self.public[path]
 
     @abimethod()
     def concat(self, path: String, value: String) -> None:

@@ -22,8 +22,8 @@ export function toPaths(obj, parentKey) {
         result = [];
     }
     // Return the result array with the parent key appended
-    if (parentKey)
-        return [...result, parentKey];
+    if (parentKey && result.length === 0)
+        return [parentKey];
     else
         return result;
 }

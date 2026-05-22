@@ -14,6 +14,6 @@ export declare class Orm {
      * Experimental: Factory for the Lodash application.
      */
     protected factory: LodashFactory | null;
-    add<T>(appId: bigint, refs?: bigint[]): Promise<Store<T>>;
-    create<T>(name: string, initialState: T, refs?: bigint[]): Promise<Store<T>>;
+    add<T extends object>(appId: bigint, refs?: bigint[]): Promise<Store<T>>;
+    create<T extends object>(name: string, initialState: T, refs?: bigint[]): Promise<Store<T>>;
 }

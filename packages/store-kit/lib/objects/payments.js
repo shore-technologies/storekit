@@ -54,7 +54,13 @@ export function toMBR(obj, pathsCache) {
         if (keySize > MAX_KEY_SIZE) {
             throw new MaxSizeError(`Key size exceeds maximum of ${MAX_KEY_SIZE}`);
         }
-        const boxSize = BigInt(encoder.encode(get(obj, path || "")).length);
+        const value = get(obj, path || "");
+        const valueString = typeof value === "string"
+            ? value
+            : typeof value === "object" && value !== null
+                ? JSON.stringify(value)
+                : String(value);
+        const boxSize = BigInt(encoder.encode(valueString).length);
         if (boxSize > MAX_BOX_SIZE) {
             throw new MaxSizeError(`Box size exceeds maximum of ${MAX_BOX_SIZE}`);
         }

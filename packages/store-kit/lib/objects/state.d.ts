@@ -9,6 +9,21 @@ import type { KeyValue } from "./type";
  * @return A structured object of type T, assembled and sorted by keys.
  */
 export declare function assemble<T>(kvs: KeyValue[]): T;
+/**
+ * Encode a value for on-chain box storage.
+ *
+ * Only the value itself is persisted — no timestamps or other metadata. The
+ * Algorand round in which the record was last submitted serves as the
+ * authoritative ordering signal and is recoverable from the chain when needed.
+ */
+export declare function pack(value: any): string;
+/**
+ * Decode a value previously stored in a box.
+ *
+ * Accepts the new raw-JSON format and is backwards-compatible with the legacy
+ * `{v,t}` envelope and bare numeric strings.
+ */
+export declare function unpack(packed: string): any;
 export declare function parseBigInt(valueString: string): string | number;
 /**
  * Assembles data from an Algorand application by retrieving and processing box names and their values.
@@ -20,6 +35,7 @@ export declare function parseBigInt(valueString: string): string | number;
  * @throws {TypeError} If the provided `appId` is not of type `bigint`.
  */
 export declare function fromBoxes<T>(algorand: AlgorandClient, appId: bigint): Promise<T>;
+export declare function fromBoxesRaw(algorand: AlgorandClient, appId: bigint): Promise<Record<string, any>>;
 /**
  * Compares two objects and returns an array of key-value pairs that represent the differences
  * between the two objects.

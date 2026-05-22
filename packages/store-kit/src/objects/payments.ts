@@ -53,19 +53,27 @@ export function toMBR(
   }
   let paths;
   if (typeof pathsCache === "undefined") {
-    paths = toPaths(obj).filter((path) => typeof path !== "undefined");
+    paths = toPaths(obj as object).filter((path) => typeof path !== "undefined");
   } else {
     paths = pathsCache.filter((path) => typeof path !== "undefined");
   }
   const encoder = new TextEncoder();
   return paths.reduce((acc, path) => {
     // Key size is the length of the path plus bytes for the prefix
-    const keySize = BigInt(path.length) + BigInt(PREFIX.length);
+    const keySize = BigInt(path!.length) + BigInt(PREFIX.length);
     if (keySize > MAX_KEY_SIZE) {
       throw new MaxSizeError(`Key size exceeds maximum of ${MAX_KEY_SIZE}`);
     }
 
-    const boxSize = BigInt(encoder.encode(get(obj, path || "")).length);
+    const value = get(obj, path || "");
+    const valueString =
+      typeof value === "string"
+        ? value
+        : typeof value === "object" && value !== null
+          ? JSON.stringify(value)
+          : String(value);
+
+    const boxSize = BigInt(encoder.encode(valueString).length);
     if (boxSize > MAX_BOX_SIZE) {
       throw new MaxSizeError(`Box size exceeds maximum of ${MAX_BOX_SIZE}`);
     }

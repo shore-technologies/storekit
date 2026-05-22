@@ -4,7 +4,6 @@ import { useWallet, useNetwork } from "@txnlab/use-wallet-react";
 import { bearStore, DEFAULT_STATE, isModalOpen } from "@/store";
 import { UseWallet } from "@/hooks/use-wallet.tsx";
 import { List } from "./list.tsx";
-import { NetworkToggle } from "@/components/network/network-toggle.tsx";
 import { Button } from "../ui/button.tsx";
 import {
   Card,
@@ -16,65 +15,86 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils.ts";
 
+function shortAddr(addr?: string | null) {
+  if (!addr) return "";
+  return `${addr.slice(0, 6)}…${addr.slice(-6)}`;
+}
+
 function ReactModal() {
   const $isModalOpen = useStore(isModalOpen);
   const manager = useWallet();
   const { activeNetwork } = useNetwork();
+  const isConnected = !!manager.activeWallet?.isConnected;
+  const close = () => isModalOpen.setState(() => false);
   return (
     <div
-      className={`relative z-10 ${$isModalOpen ? "" : "hidden"}`}
+      className={cn("not-content relative z-10", !$isModalOpen && "hidden")}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`fixed inset-0 z-auto w-screen h-screen transition-opacity bg-stone-950 ${$isModalOpen ? "opacity-80" : "opacity-0"}`}
+        className={cn(
+          "fixed inset-0 z-auto w-screen h-screen transition-opacity",
+          $isModalOpen ? "opacity-70" : "opacity-0",
+        )}
+        style={{ background: "var(--sl-color-black, #000)" }}
         aria-hidden={!$isModalOpen}
-      ></div>
+        onClick={close}
+      />
       <div
         className={cn(
-          "fixed inset-0 z-10 w-screen flex min-h-full items-center justify-center",
-          `transition-opacity ${$isModalOpen ? "opacity-100" : "opacity-0"}`,
+          "fixed inset-0 z-10 w-screen flex min-h-full items-center justify-center p-4",
+          "transition-opacity",
+          $isModalOpen ? "opacity-100" : "opacity-0",
         )}
       >
         <Card
           style={{
-            minWidth: "400px",
+            minWidth: "min(420px, 100%)",
+            maxWidth: "480px",
           }}
         >
           <CardHeader>
-            <CardTitle>Configure Wallet</CardTitle>
-            <CardDescription>Network: {activeNetwork}</CardDescription>
+            <CardTitle>Wallet</CardTitle>
+            <CardDescription>
+              Network: <code>{activeNetwork}</code>
+              {isConnected && manager.activeAddress && (
+                <>
+                  <br />
+                  Connected:{" "}
+                  <code title={manager.activeAddress}>
+                    {shortAddr(manager.activeAddress)}
+                  </code>
+                </>
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <List
               onConnect={async () => {
                 await bearStore.init();
-                isModalOpen.setState(() => false);
+                close();
               }}
             />
           </CardContent>
-          <CardFooter className={cn("sm:flex sm:flex-row-reverse sm:px-6")}>
-            {manager.activeWallet?.isConnected && (
+          <CardFooter className="flex flex-row-reverse gap-2">
+            {isConnected && (
               <Button
                 variant="destructive"
+                size="sm"
                 onClick={() => {
                   manager.activeWallet?.disconnect().then(async () => {
-                    isModalOpen.setState(() => false);
+                    close();
                     await bearStore.destroy(DEFAULT_STATE);
                   });
                 }}
               >
-                Deactivate
+                Disconnect
               </Button>
             )}
-
-            <Button
-              variant="secondary"
-              onClick={() => isModalOpen.setState(() => false)}
-            >
+            <Button variant="secondary" size="sm" onClick={close}>
               Cancel
             </Button>
-            {/*<NetworkToggle />*/}
           </CardFooter>
         </Card>
       </div>

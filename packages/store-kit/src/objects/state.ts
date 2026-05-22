@@ -18,7 +18,7 @@ import type { KeyValue, KeyValueMap } from "./type";
 export function assemble<T>(kvs: KeyValue[]): T {
   const data: { [k: string]: unknown } = {};
   for (const [key, value] of kvs) {
-    set(data, key.replace(PREFIX, ""), parseBigInt(value as string));
+    set(data, key.replace(PREFIX, ""), unpack(value as string));
   }
   return Object.keys(data)
     .sort()
@@ -26,6 +26,44 @@ export function assemble<T>(kvs: KeyValue[]): T {
       obj[key] = data[key];
       return obj;
     }, {}) as T;
+}
+
+/**
+ * Encode a value for on-chain box storage.
+ *
+ * Only the value itself is persisted — no timestamps or other metadata. The
+ * Algorand round in which the record was last submitted serves as the
+ * authoritative ordering signal and is recoverable from the chain when needed.
+ */
+export function pack(value: any): string {
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+/**
+ * Decode a value previously stored in a box.
+ *
+ * Accepts the new raw-JSON format and is backwards-compatible with the legacy
+ * `{v,t}` envelope and bare numeric strings.
+ */
+export function unpack(packed: string): any {
+  try {
+    const parsed = JSON.parse(packed);
+    // Legacy envelope written by previous versions of store-kit.
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed) &&
+      "v" in parsed &&
+      "t" in parsed &&
+      Object.keys(parsed).length === 2
+    ) {
+      return parsed.v;
+    }
+    return parsed;
+  } catch {
+    // Not JSON — fall through to legacy bare numeric/string handling.
+  }
+  return parseBigInt(packed);
 }
 
 export function parseBigInt(valueString: string) {
@@ -47,6 +85,18 @@ export function parseBigInt(valueString: string) {
  * @throws {TypeError} If the provided `appId` is not of type `bigint`.
  */
 export async function fromBoxes<T>(algorand: AlgorandClient, appId: bigint) {
+  const data = await fromBoxesRaw(algorand, appId);
+  const kvs: KeyValue[] = Object.entries(data).map(([k, v]) => [
+    `${PREFIX}${k}`,
+    pack(v),
+  ]);
+  return assemble<T>(kvs);
+}
+
+export async function fromBoxesRaw(
+  algorand: AlgorandClient,
+  appId: bigint,
+): Promise<Record<string, any>> {
   if (!(algorand instanceof AlgorandClient)) {
     throw new TypeError(ALGORAND_CLIENT_REQUIRED);
   }
@@ -56,21 +106,16 @@ export async function fromBoxes<T>(algorand: AlgorandClient, appId: bigint) {
 
   const names = await algorand.app.getBoxNames(appId);
   const values = await algorand.app.getBoxValues(appId, names);
-  const data: KeyValueMap = {};
+  const data: Record<string, any> = {};
   const decoder = new TextDecoder();
 
   for (let idx = 0; idx < names.length; idx++) {
     const bName = names[idx];
+    const key = bName.name.replace(PREFIX, "");
     const valueString = decoder.decode(values[idx]);
-    set(data, bName.name.replace(PREFIX, ""), parseBigInt(valueString));
+    data[key] = unpack(valueString);
   }
-
-  return Object.keys(data)
-    .sort()
-    .reduce((obj, key) => {
-      obj[key] = data[key];
-      return obj;
-    }, {} as KeyValueMap) as T;
+  return data;
 }
 
 /**
@@ -104,20 +149,37 @@ export function diff<T>(a: T, b: T): KeyValue[] {
  * @param {any} source - The source object whose properties are to be merged into the target object.
  * @return The merged target object.
  */
-export function deepMerge<T>(target: T, source: T) {
+export function deepMerge<T>(target: T, source: T): T {
+  // Pure: never mutates `target` or `source`. Returns a new object.
+  if (
+    target === null ||
+    source === null ||
+    typeof target !== "object" ||
+    typeof source !== "object" ||
+    Array.isArray(target) ||
+    Array.isArray(source)
+  ) {
+    // For primitives/arrays/null fall back to source-wins semantics.
+    return source as T;
+  }
+  const out: any = { ...(target as any) };
   for (const key in source) {
-    const currentTarget = target[key];
-    const currentSource = source[key];
+    const currentTarget = (target as any)[key];
+    const currentSource = (source as any)[key];
     if (
+      currentTarget !== null &&
+      currentSource !== null &&
       typeof currentTarget === "object" &&
-      typeof currentSource === "object"
+      typeof currentSource === "object" &&
+      !Array.isArray(currentTarget) &&
+      !Array.isArray(currentSource)
     ) {
-      target[key] = deepMerge(currentTarget, currentSource);
+      out[key] = deepMerge(currentTarget, currentSource);
     } else {
-      target[key] = source[key];
+      out[key] = currentSource;
     }
   }
-  return target;
+  return out as T;
 }
 
 /**

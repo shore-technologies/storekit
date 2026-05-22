@@ -24,7 +24,7 @@ export class Orm {
    * Experimental: Factory for the Lodash application.
    */
   protected factory: LodashFactory | null = null;
-  async add<T>(appId: bigint, refs?: bigint[]): Promise<Store<T>> {
+  async add<T extends object>(appId: bigint, refs?: bigint[]): Promise<Store<T>> {
     if (this.stores.has(appId)) {
       throw new Error(`Store with appId ${appId} already exists`);
     }
@@ -38,7 +38,7 @@ export class Orm {
     return store;
   }
 
-  async create<T>(
+  async create<T extends object>(
     name: string,
     initialState: T,
     refs?: bigint[],

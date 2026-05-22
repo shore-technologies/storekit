@@ -25,7 +25,7 @@ import { WalletManager } from "@txnlab/use-wallet";
  * ```
  */
 export type Deployer = TransactionSignerAccount;
-export interface StoreInterface<TState> {
+export interface StoreInterface<TState extends object> {
     /**
      * Sets the manager for the store.
      *
@@ -39,6 +39,12 @@ export interface StoreInterface<TState> {
      * @return {StoreInterface<TState>} The store instance with the updated Algorand client.
      */
     setAlgorand(algorand: AlgorandClient | null): this;
+    /**
+     * Returns the Algorand client for the store.
+     *
+     * @return {AlgorandClient | null} The Algorand client instance.
+     */
+    getAlgorand(): AlgorandClient | null;
     /**
      * Sets the account for the given deployer and determines synchronization behavior.
      *
@@ -61,4 +67,61 @@ export interface StoreInterface<TState> {
      * @return {TState} The resulting state after the assembly process is completed.
      */
     assemble(): Promise<TState>;
+    /**
+     * Synchronizes the local state with the on-chain box state.
+     */
+    sync(): Promise<void>;
+}
+/**
+ * Strategy applied when a remote update collides with a pending local delta
+ * whose baseline has diverged from the new remote value.
+ *
+ * - `manual`          — record a `Conflict` for the path; local value remains
+ *                       in place until the user explicitly resolves it via
+ *                       `Store.resolveConflict(path, choice)`.
+ * - `local-wins`      — silently keep the local delta; drop the remote update
+ *                       for this path.
+ * - `remote-wins`     — discard the local delta and apply the remote value.
+ * - `last-write-wins` — compare the delta timestamp with the remote
+ *                       observation timestamp; newer wins.
+ */
+export type ConflictStrategy = "manual" | "local-wins" | "remote-wins" | "last-write-wins";
+/**
+ * Description of an unresolved per-path collision between a pending local
+ * delta and a divergent remote value. Surfaced via `Store.conflicts` when
+ * the strategy for the path is `manual`.
+ */
+export interface Conflict {
+    /** Box path (without `PREFIX`). */
+    path: string;
+    /** Local value retained while the conflict is unresolved. */
+    localValue: any;
+    /** Most recently observed remote value. */
+    remoteValue: any;
+    /** `Date.now()` when the remote value was observed. */
+    remoteSeenAt: number;
+    /** Adapter / source identifier that produced the remote update. */
+    source?: string;
+}
+/**
+ * Forward reference for use in `RemoteAdapter` typings — concrete `Store`
+ * implementation lives in `./Store.ts` and re-exports this type.
+ */
+export type AnyStore = import("./Store.js").Store<any>;
+/**
+ * Pluggable remote update source.
+ *
+ * Adapters observe an external data feed (Algorand block stream, REST poll,
+ * WebSocket subscription, indexer push, etc.) and funnel updates through
+ * `Store.applyRemote()` so that the same per-path merge / conflict rules
+ * apply regardless of the origin. The on-chain `ChainAdapter` remains the
+ * canonical anchor.
+ */
+export interface RemoteAdapter {
+    /** Short human-readable identifier used in logs and meta. */
+    readonly name: string;
+    /** Begin observing. Called by `Store.init()` and on `addAdapter` post-init. */
+    start(store: AnyStore): Promise<void> | void;
+    /** Stop observing and release resources. Called by `Store.dispose()`. */
+    stop(): Promise<void> | void;
 }
