@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@algosdk/localnet": "0.4.0",
-    "@faker-js/faker": "^9.5.0",
+    "@faker-js/faker": "^10.6.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
