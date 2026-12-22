@@ -48,7 +48,7 @@ const locations = (xml) =>
 for (const [path, text] of [
   ["/", "Reactive state, stored on chain"],
   ["/get-started/", "Show it in your user interface"],
-  ["/justification/", "Minimum balance of a record"],
+  ["/justification/", "Total cost comparison"],
   ["/roadmap/", "Roadmap"],
   ["/arc-87/", "ARC-87"],
   ["/api/readme/", "API reference"],
