@@ -1,8 +1,17 @@
 # Discovery
 
-This document is for learning more about the vision and the state of this project.
+This document records current boundaries and open research, distinguishing
+shipped canary behavior from future design ideas.
 
 > Create Objects in our preferred languages that can reflect their state on-chain in an addressable manner.
+
+## Current project boundary
+
+- `@store-kit/objects` provides ARC-87 paths, state codecs, and optional schema utilities.
+- `@store-kit/core` supplies the reactive Store and its chain/wallet adapters.
+- `@store-kit/contracts` contains compiled artifacts; typed clients are generated in their consumers.
+- `@store-kit/history` reconstructs past state; `@store-kit/registry` is experimental.
+- The docs demo is a reference surface, not a production-ready application.
 
 ## Conceptual State Flows
 
@@ -26,7 +35,7 @@ sequenceDiagram
 
 ### Indexer
 
-We can subset the history based on the schema definitions and preform range based queries
+Future indexers may subset history based on schema definitions and perform range-based queries.
 
 ```mermaid
 sequenceDiagram
@@ -42,18 +51,19 @@ sequenceDiagram
 
 ### Challenges/Thoughts:
 
-This document is left open to discussion, it has been KISS to derive the best solution.
-The demo solution works as it is but is not production grade or highly optimized.
+This document remains open to discussion. The implementation is intentionally
+small while the project learns which abstractions are worth stabilizing. The
+demo is not production grade or highly optimized.
 
 #### Encoding/Decoding [TBD]
 
-Packing the data will be a fundamental requirement to preserve space on-chain, 
-optimizations will have downstream access/indexing effects. 
+Packing the data will be a fundamental requirement to preserve space on-chain,
+optimizations will have downstream access/indexing effects.
 
-- [ARC4](https://dev.algorand.co/arc-standards/arc-0004/#encoding) — ABI Standard
-- ~~[ARC32](https://dev.algorand.co/arc-standards/arc-0032/)~~ — Deprecated by ARC56
-- [ARC56](https://dev.algorand.co/arc-standards/arc-0056/) — Application Specification Extension
-- ARC? — Extend the specification to include addressable/public content for consumption and indexing
+- [ARC4](https://dev.algorand.co/arc-standards/arc-0004/#encoding): ABI Standard
+- ~~[ARC32](https://dev.algorand.co/arc-standards/arc-0032/)~~: Deprecated by ARC56
+- [ARC56](https://dev.algorand.co/arc-standards/arc-0056/): Application Specification Extension
+- ARC?: Extend the specification to include addressable/public content for consumption and indexing
 
 #### Data Access [WIP]
 
@@ -65,7 +75,7 @@ Rely on ARC?? for object mutations and observation (update)
 
 #### Validation [TBD]
 
-Object validation could be done with JSON Schema or 
+Object validation could be done with JSON Schema or
 equivalent which can produce/consume type validation.
 
 #### Indexing [WIP]
