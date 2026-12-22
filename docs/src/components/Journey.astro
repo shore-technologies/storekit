@@ -1,8 +1,8 @@
 ---
 // The steps of a change, on the landing page. A picture of the crate stays
 // beside the steps while they scroll, and shows what the step in view does
-// to the store: the picture changes, the text does not. On a narrow screen
-// the picture stays at the top of the window, over the steps.
+// to the store: the picture changes, the text does not. A narrow screen
+// has the steps without the picture.
 //
 // Without JavaScript the picture shows a saved store. For a reader who asked
 // for less motion it changes from step to step at once.
@@ -182,23 +182,16 @@ const { label, steps } = Astro.props;
     margin-top: 2rem;
   }
 
-  /* On a narrow screen the picture stays under the header, and the steps
-     pass under it. */
+  /* A narrow screen has the steps only: the picture is beside them where
+     there is room for it. */
   .picture {
+    display: none;
     position: sticky;
-    top: var(--sl-nav-height);
-    z-index: 1;
-    margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
-    padding: 0.75rem 0 0.5rem;
-    border-bottom: 1px solid var(--sl-color-gray-5);
-    background: var(--sl-color-bg);
     line-height: 0;
   }
 
   .picture :global(svg[viewBox]) {
     display: block;
-    width: auto;
-    height: 9rem;
     margin-inline: auto;
     overflow: visible;
   }
@@ -264,11 +257,8 @@ const { label, steps } = Astro.props;
     }
 
     .picture {
+      display: block;
       top: calc(50vh - 9rem);
-      margin: 0;
-      padding: 0;
-      border: 0;
-      background: none;
     }
 
     .picture :global(svg[viewBox]) {
