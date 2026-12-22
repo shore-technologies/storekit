@@ -29,11 +29,12 @@ To see a store work before you write any code, open the
 
 Install the store, the Algorand SDK and
 [use-wallet](https://github.com/TxnLab/use-wallet), which connects the user's
-wallet. The `canary` tag names the newest build; until the first stable
-release, `latest` points at the same version.
+wallet. There is no stable release yet, so the `latest` tag of npm points at
+the newest canary and this command installs it. To stay on one build, name its
+version: `@store-kit/core@0.1.0-canary.<n>`.
 
 ```sh
-npm install @store-kit/core@canary algosdk @txnlab/use-wallet
+npm install @store-kit/core algosdk @txnlab/use-wallet
 ```
 
 The store is a [TanStack Store](https://tanstack.com/store). Add the TanStack

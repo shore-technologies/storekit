@@ -5,7 +5,7 @@ maps a namespace address to named Crate application entries and verifies the
 registered program bytes.
 
 ```sh
-npm install @store-kit/registry@canary
+npm install @store-kit/registry
 ```
 
 ```ts

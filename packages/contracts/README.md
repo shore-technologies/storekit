@@ -5,7 +5,7 @@ clients: compiled TEAL programs, ARC-56 / ARC-32 application specifications,
 and one client generated from each ARC-56 file.
 
 ```sh
-npm install @store-kit/contracts@canary
+npm install @store-kit/contracts
 ```
 
 ```ts

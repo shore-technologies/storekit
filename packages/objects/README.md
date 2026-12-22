@@ -4,7 +4,7 @@ ARC-87 object keys, path conversion, box codecs, and optional JSON-Schema to
 ARC-4 utilities for Algorand applications.
 
 ```sh
-npm install @store-kit/objects@canary
+npm install @store-kit/objects
 ```
 
 ```ts

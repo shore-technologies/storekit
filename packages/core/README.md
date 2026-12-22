@@ -4,7 +4,7 @@ The canary Core package provides the reactive `Store` and its wallet and chain
 adapters. It is experimental while ARC-87 remains Draft.
 
 ```sh
-npm install @store-kit/core@canary
+npm install @store-kit/core
 ```
 
 ```ts

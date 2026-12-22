@@ -4,7 +4,7 @@ Indexer replay and algod time-travel helpers for StoreKit boxes. History is
 read-only and depends on `@store-kit/objects`, not the Store or wallet package.
 
 ```sh
-npm install @store-kit/history@canary
+npm install @store-kit/history
 ```
 
 ```ts

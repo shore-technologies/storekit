@@ -18,11 +18,11 @@ other contracts and indexers can read it.
 
 ## 🚀 Quick start
 
-Install the canary. Until the first stable release the `latest` tag points at
-the same version, so an install without `@canary` resolves to it as well.
+Install the newest build. There is no stable release yet, so the `latest` tag
+of npm points at the newest canary, as the `canary` tag does.
 
 ```sh
-npm install @store-kit/core@canary
+npm install @store-kit/core
 ```
 
 To stay on one build, name its version: `@store-kit/core@0.1.0-canary.<n>`.
@@ -58,8 +58,9 @@ of React, Vue, Solid, Svelte or Angular.
 | `@store-kit/history`   | Indexer replay and algod time-travel helpers                   |
 | `@store-kit/registry`  | Typed client for the experimental Registry contract            |
 
-All five packages use lockstep canary versions. Install the same channel for any
-package you add, for example `npm install @store-kit/history@canary`.
+All five packages use lockstep canary versions. Add another one in the same
+way, for example `npm install @store-kit/history`, and keep the versions of all
+of them the same.
 
 The Store is a [TanStack Store](https://tanstack.com/store), so there is no
 StoreKit package for a framework: read the store with the TanStack Store
