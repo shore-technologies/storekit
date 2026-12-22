@@ -1,0 +1,45 @@
+{
+  "name": "@store-kit/objects",
+  "version": "0.1.0-canary.0",
+  "description": "ARC-87 object keys, encoding, and schema utilities for Algorand",
+  "homepage": "https://storekit.io",
+  "bugs": "https://github.com/shore-technologies/storekit/issues",
+  "license": "MIT OR Apache-2.0",
+  "author": "Shore Technologies",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shore-technologies/storekit.git",
+    "directory": "packages/objects"
+  },
+  "files": [
+    "lib",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "type": "module",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./schema": {
+      "types": "./lib/schema/index.d.ts",
+      "default": "./lib/schema/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "js-sha256": "^1.1.0"
+  },
+  "devDependencies": {
+    "algosdk": "^3.9.0"
+  },
+  "peerDependencies": {
+    "algosdk": "^3.9.0"
+  }
+}
