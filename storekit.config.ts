@@ -75,11 +75,11 @@ export const networks = {
     },
     mnemonicEnv: "STOREKIT_MNEMONIC",
     publicAlgod: {
-      server: "https://shorenet-v1-algod.shore-tech.net",
+      server: "https://algod.shore-tech.net/shorenet-v1",
       port: 443,
       token: "",
     },
-    dispenser: "https://shorenet-v1-dispenser.shore-tech.net/dispense",
+    dispenser: "https://algod.shore-tech.net/shorenet-v1/dispenser",
   },
   testnet: {
     label: "TestNet",
