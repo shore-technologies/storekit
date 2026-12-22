@@ -17,6 +17,7 @@ class FakeWallet implements WalletSource {
   activeNetwork = "localnet";
   algodClient = new algosdk.Algodv2("", "http://localhost", 4001);
   transactionSigner: algosdk.TransactionSigner = async () => [];
+  emptyTransactionSigner?: algosdk.TransactionSigner;
   listeners = new Set<() => void>();
 
   subscribe(callback: () => void) {
@@ -37,6 +38,12 @@ const deployer = (store: Store<Bears>) =>
   (
     store as unknown as { deployer: { address: algosdk.Address } | null }
   ).deployer?.address.toString() ?? null;
+const emptySigner = (store: Store<Bears>) =>
+  (
+    store as unknown as {
+      deployer: { emptyTxnSigner?: algosdk.TransactionSigner } | null;
+    }
+  ).deployer?.emptyTxnSigner;
 
 describe("Store and a wallet", () => {
   test("takes the address, the network and the Algod client of the wallet", () => {
@@ -70,6 +77,31 @@ describe("Store and a wallet", () => {
 
     wallet.change({ activeAddress: null });
     expect(deployer(store)).toBeNull();
+  });
+
+  test("takes the signer for the fee simulation from the wallet", () => {
+    // A Falcon-1024 account pays for the size of its signatures. The
+    // composer learns the fee from a group signed with this signer.
+    const first: algosdk.TransactionSigner = async () => [];
+    const wallet = new FakeWallet();
+    wallet.activeAddress = address();
+    wallet.emptyTransactionSigner = first;
+    const store = new Store<Bears>({ count: 0 }).setManager(wallet);
+    expect(emptySigner(store)).toBe(first);
+
+    const second: algosdk.TransactionSigner = async () => [];
+    wallet.change({
+      activeAddress: address(),
+      emptyTransactionSigner: second,
+    });
+    expect(emptySigner(store)).toBe(second);
+  });
+
+  test("has no signer for the fee simulation when the wallet has none", () => {
+    const wallet = new FakeWallet();
+    wallet.activeAddress = address();
+    const store = new Store<Bears>({ count: 0 }).setManager(wallet);
+    expect(emptySigner(store)).toBeUndefined();
   });
 
   test("forgets the app when the wallet changes the network", () => {

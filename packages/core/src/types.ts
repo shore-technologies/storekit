@@ -4,8 +4,18 @@ import type {
   TransactionSigner,
 } from "algosdk";
 
-/** An address and transaction signer used by the future SDK composer. */
-export type Deployer = AddressWithTransactionSigner;
+/**
+ * An address and transaction signer used by the future SDK composer.
+ *
+ * The fee of a group follows its size, and the composer learns it from a
+ * simulation. An account with large signatures, such as a Falcon-1024
+ * account, also gives `emptyTxnSigner`, which signs the simulated group with
+ * placeholders of the same size. Without it the fee is that of an ed25519
+ * signature, and the network refuses the group.
+ */
+export type Deployer = AddressWithTransactionSigner & {
+  emptyTxnSigner?: TransactionSigner;
+};
 
 /**
  * The part of a wallet that a store follows. The `WalletManager` of
@@ -22,6 +32,11 @@ export interface WalletSource {
   readonly activeAddress: string | null;
   /** Signs transactions for the active address. */
   readonly transactionSigner: TransactionSigner;
+  /**
+   * Signs with placeholders, for the simulation that sets the fees. See
+   * {@link Deployer}.
+   */
+  readonly emptyTransactionSigner?: TransactionSigner;
   /** The Algod client of the active network. */
   readonly algodClient?: Algodv2 | null;
   /** The name of the active network. */

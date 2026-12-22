@@ -81,6 +81,20 @@ function createNote() {
   return new TextEncoder().encode(`storekit/1:${hex.join("")}`);
 }
 
+/**
+ * The deployer of the active account of a wallet. It carries the signer
+ * that the composer simulates with, so that a group pays the fee of the
+ * signatures of the account.
+ */
+function deployerOf(manager: WalletSource): Deployer {
+  const emptyTxnSigner = manager.emptyTransactionSigner;
+  return {
+    address: decodeAddress(manager.activeAddress!),
+    txnSigner: manager.transactionSigner,
+    ...(emptyTxnSigner ? { emptyTxnSigner } : {}),
+  };
+}
+
 function boxReference(name: string) {
   return {
     appIndex: 0,
@@ -750,10 +764,7 @@ export class Store<TState extends object>
 
     // set the deployer if the manager has an active address
     if (manager.activeAddress) {
-      this.deployer = {
-        address: decodeAddress(manager.activeAddress),
-        txnSigner: manager.transactionSigner,
-      };
+      this.deployer = deployerOf(manager);
     }
 
     if (manager.activeNetwork) {
@@ -804,10 +815,7 @@ export class Store<TState extends object>
         console.log(
           `${TAG} 🔐 Updating the Deployer from ${this.deployer?.address.toString() || "null"} to ${manager.activeAddress}`,
         );
-        this.deployer = {
-          address: decodeAddress(manager.activeAddress!),
-          txnSigner: manager.transactionSigner,
-        };
+        this.deployer = deployerOf(manager);
 
         // Reset the client and appId if the address changed
         if (isChangedAddress) {
