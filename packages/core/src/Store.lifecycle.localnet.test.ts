@@ -4,9 +4,10 @@
  *
  *   STOREKIT_LOCALNET=1 npx vitest run src/Store.lifecycle.localnet.test.ts
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createLocalnet } from "../test/localnet.js";
 import { Store } from "./Store.js";
+import { watchChain } from "./adapters/watch.js";
 
 type State = Record<string, any>;
 
@@ -72,6 +73,54 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         expect(found.appId).toBe(store.appId);
         expect(found.state).toEqual({ count: 2, type: "Grizzly" });
         expect((await account()).totalCreatedApps).toBe(1);
+      },
+    );
+
+    test(
+      "two stores share chain watching and skip the writer's confirmed transaction",
+      { timeout: 120_000 },
+      async () => {
+        const localnet = createLocalnet();
+        const { algod } = localnet;
+        const deployer = await localnet.generateAccount({ fund: 10_000_000n });
+        const name = `shared-watch-${Date.now()}`;
+
+        const writer = new Store<State>({ count: 1 });
+        writer.setAlgod(algod).setAccount(deployer, false);
+        await writer.init(name);
+        await writer.save();
+
+        const reader = new Store<State>({});
+        reader.setAlgod(algod).setAccount(deployer, false);
+        await reader.init(name);
+        expect(reader.appId).toBe(writer.appId);
+        expect(reader.state).toEqual({ count: 1 });
+
+        const applyWriterRemote = vi.spyOn(writer, "applyRemote");
+        const stopWriter = watchChain(writer);
+        const stopReader = watchChain(reader);
+        try {
+          writer.setState((state) => ({ ...state, count: 2 }));
+          await writer.save();
+
+          await vi.waitFor(() => expect(reader.state.count).toBe(2), {
+            timeout: 30_000,
+            interval: 100,
+          });
+          expect(applyWriterRemote).not.toHaveBeenCalled();
+          const submittedRounds = Array.from(
+            writer.lastSubmittedTxIds.values(),
+          );
+          expect(submittedRounds.length).toBeGreaterThan(0);
+          expect(
+            submittedRounds.every(
+              (round) => round > 0 && round < Math.floor(Date.now() / 1000),
+            ),
+          ).toBe(true);
+        } finally {
+          stopWriter();
+          stopReader();
+        }
       },
     );
 

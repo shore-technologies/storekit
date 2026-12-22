@@ -183,4 +183,74 @@ describe("Store Merging", () => {
     expect(store.dirty).toBe(false);
     expect((store.state as any).a).toBe(99);
   });
+
+  test("applyRemote preserves the state and meta references for a no-op", () => {
+    const store = new Store({ a: 1 });
+    const state = store.state;
+    const meta = store.meta.state;
+    const onState = vi.fn<(state: any) => void>();
+    const onMeta = vi.fn<(meta: any) => void>();
+    const stateSubscription = store.subscribe(onState);
+    const metaSubscription = store.meta.subscribe(onMeta);
+
+    store.applyRemote({ a: 1 }, { source: "chain" });
+
+    expect(store.state).toBe(state);
+    expect(store.meta.state).toBe(meta);
+    expect(onState).not.toHaveBeenCalled();
+    expect(onMeta).not.toHaveBeenCalled();
+    stateSubscription.unsubscribe();
+    metaSubscription.unsubscribe();
+  });
+
+  test("applyRemote clears a pending delta already present remotely", () => {
+    const store = new Store({ a: 1 });
+    (store as any).remoteBaseline.set("a", { v: 1, t: 0 });
+    store.setState((state) => ({ ...state, a: 2 }));
+    const state = store.state;
+    const deltasVersion = store.meta.state.deltasVersion;
+    const onState = vi.fn<(state: any) => void>();
+    const onMeta = vi.fn<(meta: any) => void>();
+    const stateSubscription = store.subscribe(onState);
+    const metaSubscription = store.meta.subscribe(onMeta);
+
+    store.applyRemote({ a: 2 }, { source: "chain" });
+
+    expect(store.state).toBe(state);
+    expect(store.deltas.has(`${PREFIX}a`)).toBe(false);
+    expect(store.conflicts.has("a")).toBe(false);
+    expect(store.meta.state.dirty).toBe(false);
+    expect(store.meta.state.deltasVersion).toBeGreaterThan(deltasVersion);
+    expect(onState).not.toHaveBeenCalled();
+    expect(onMeta).toHaveBeenCalledOnce();
+    stateSubscription.unsubscribe();
+    metaSubscription.unsubscribe();
+  });
+
+  test("applyRemote reuses unchanged nested state references", () => {
+    const store = new Store({ left: { value: 1 }, right: { value: 2 } });
+    const left = store.state.left;
+
+    store.applyRemote(
+      { "left.value": 1, "right.value": 3 },
+      { source: "chain" },
+    );
+
+    expect(store.state.left).toBe(left);
+    expect(store.state.right).not.toBeUndefined();
+    expect(store.state.right.value).toBe(3);
+  });
+
+  test("self-submitted transaction IDs expire by round, not wall-clock time", () => {
+    const store = new Store({ a: 1 });
+    store.lastSubmittedTxIds.set("recent", 12);
+    (store as any)._activeSaves = 1;
+
+    store.noteRound(100_000);
+    expect(store.lastSubmittedTxIds.has("recent")).toBe(true);
+
+    (store as any)._activeSaves = 0;
+    store.noteRound(100_000);
+    expect(store.lastSubmittedTxIds.has("recent")).toBe(false);
+  });
 });

@@ -1,16 +1,18 @@
-import { fromBoxesRaw } from "@store-kit/objects";
 import type { AnyStore, RemoteAdapter } from "../types.js";
+import { watchApp, type BlockEvent } from "./blocks.js";
 
 /**
  * Built-in `RemoteAdapter` that anchors the store on the Algorand blockchain.
  *
- * Watches `algod.statusAfterBlock` for new rounds, scans each block for
- * application calls targeting the store's `appId`, and, when at least one
- * non-self-submitted call is observed, fetches the canonical box state via
- * `fromBoxesRaw` and funnels it through `store.applyRemote`.
+ * Subscribes to a shared per-client block watcher, scans each block for
+ * application calls targeting the store's `appId`, and, when a relevant
+ * non-self-submitted call is observed, fetches the canonical box state and
+ * funnels it through `store.applyRemote`.
  *
  * Self-issued transactions are filtered using `store.isSelfSubmittedGroup`
- * so the adapter never races with an in-flight `save()` to clear deltas.
+ * so the adapter never races with an in-flight `save()` to clear deltas. Reads
+ * wait for saves to settle, and box snapshots are shared between stores of
+ * the same application for each block.
  *
  * @example
  * ```ts
@@ -27,102 +29,127 @@ import type { AnyStore, RemoteAdapter } from "../types.js";
 export class ChainAdapter implements RemoteAdapter {
   readonly name = "chain";
   private active = false;
-  private store: AnyStore | null = null;
+  private session: {
+    store: AnyStore;
+    queue: BlockEvent[];
+    processing: boolean;
+    unsubscribe: (() => void) | null;
+  } | null = null;
 
   async start(store: AnyStore): Promise<void> {
-    if (this.active) return;
+    if (this.session) return;
     // A store that is not deployed has nothing to watch. The adapter stays
     // idle, so that a later start, after the first save, works.
-    if (!store.getAlgod() || !store.appId) return;
+    const algod = store.getAlgod();
+    const appId = store.appId;
+    if (
+      !algod ||
+      appId === null ||
+      typeof algod.status !== "function" ||
+      typeof algod.statusAfterBlock !== "function" ||
+      typeof algod.block !== "function"
+    ) {
+      return;
+    }
+
+    const session = {
+      store,
+      queue: [] as BlockEvent[],
+      processing: false,
+      unsubscribe: null as (() => void) | null,
+    };
+    this.session = session;
     this.active = true;
-    this.store = store;
-    void this._loop();
+    session.unsubscribe = watchApp(algod, appId, (event) => {
+      if (this.session !== session) return;
+      session.queue.push(event);
+      if (!session.processing) {
+        session.processing = true;
+        void this._drain(session);
+      }
+    });
+    console.log(
+      `[StoreKit] 👀 ChainAdapter subscribed to shared watcher for App ${appId}`,
+    );
   }
 
   async stop(): Promise<void> {
+    const session = this.session;
+    if (!this.active || !session) return;
+    this.session = null;
     this.active = false;
-    this.store = null;
+    session.unsubscribe?.();
+    session.queue.length = 0;
   }
 
-  private async _loop(): Promise<void> {
-    const store = this.store;
-    if (!store) return;
-    const algod = store.getAlgod();
-    if (!algod) return;
-    const appId = store.appId;
-    if (!appId) return;
-
+  private async _drain(session: NonNullable<ChainAdapter["session"]>) {
     let backoff = 1000;
-    let lastRound: bigint | null = null;
+    try {
+      while (this.session === session && session.queue.length > 0) {
+        const event = session.queue.shift()!;
+        try {
+          const store = session.store;
+          store.noteRound(Number(event.round));
+          if (!event.reconcile && event.txIds.length === 0) continue;
 
-    while (this.active) {
-      try {
-        if (lastRound === null) {
-          const statusResponse = await algod.status().do();
-          lastRound = statusResponse.lastRound;
-          console.log(
-            `[StoreKit] 👀 ChainAdapter started from round ${lastRound} for App ${appId}`,
-          );
-        }
+          await store.settled();
+          if (this.session !== session) return;
 
-        const round = lastRound ?? 0n;
-        await algod.statusAfterBlock(round).do();
-        const nextRound: bigint = round + 1n;
-
-        const block = await algod.block(nextRound).do();
-
-        const callTxIds: string[] = [];
-        if (block.block && block.block.payset) {
-          for (const stxn of block.block.payset as any[]) {
-            const txn =
-              stxn.txn || stxn.signedTxn?.signedTxn?.txn || stxn.signedTxn?.txn;
-            if (!txn) continue;
-            const targetAppId = txn.apid ?? txn.applicationCall?.appIndex;
-            if (
-              txn.type === "appl" &&
-              targetAppId !== undefined &&
-              BigInt(targetAppId) === appId
-            ) {
-              const txId: string | undefined =
-                stxn.txID ?? stxn.txId ?? stxn.id ?? txn.txID;
-              if (txId) callTxIds.push(txId);
-              else callTxIds.push("__unknown__");
-            }
+          const knownTxIds = event.txIds.filter((id) => id !== "__unknown__");
+          if (
+            !event.reconcile &&
+            knownTxIds.length === event.txIds.length &&
+            store.isSelfSubmittedGroup(knownTxIds)
+          ) {
+            continue;
           }
-        }
 
-        if (callTxIds.length > 0) {
-          const allSelf = store.isSelfSubmittedGroup(
-            callTxIds.filter((id) => id !== "__unknown__"),
+          const remote = await this._readStable(session, event);
+          if (this.session !== session || !remote) return;
+          store.applyRemote(remote, {
+            source: "chain",
+            txIds: event.txIds,
+          });
+          backoff = 1000;
+        } catch (error: any) {
+          if (this.session !== session) return;
+          console.warn(
+            `[StoreKit] ⚠️ ChainAdapter read failed (retrying in ${backoff}ms):`,
+            error?.message ?? error,
           );
-          if (allSelf) {
-            console.log(
-              `[StoreKit] 🤫 ChainAdapter skipping self-submitted call in block ${nextRound}`,
-            );
-          } else {
-            console.log(
-              `[StoreKit] 🔔 ChainAdapter detected call in block ${nextRound}. Applying remote...`,
-            );
-            const remote = await fromBoxesRaw(algod, appId, {
-              schema: store.schema,
-            });
-            store.applyRemote(remote, { source: "chain", txIds: callTxIds });
-          }
+          event.invalidate();
+          session.queue.unshift(event);
+          await new Promise((resolve) => setTimeout(resolve, backoff));
+          backoff = Math.min(backoff * 2, 30000);
         }
-
-        store.noteRound(Number(nextRound));
-        lastRound = nextRound;
-        backoff = 1000;
-      } catch (err: any) {
-        if (!this.active) break;
-        console.warn(
-          `[StoreKit] ⚠️ ChainAdapter transient error (retrying in ${backoff}ms):`,
-          err?.message ?? err,
-        );
-        await new Promise((r) => setTimeout(r, backoff));
-        backoff = Math.min(backoff * 2, 30000);
+      }
+    } finally {
+      if (this.session === session) {
+        session.processing = false;
+        if (session.queue.length > 0) {
+          session.processing = true;
+          void this._drain(session);
+        }
       }
     }
-    console.log(`[StoreKit] 🛑 ChainAdapter stopped`);
+  }
+
+  private async _readStable(
+    session: NonNullable<ChainAdapter["session"]>,
+    event: BlockEvent,
+  ): Promise<Record<string, any> | null> {
+    const store = session.store;
+    while (this.session === session) {
+      await store.settled();
+      if (this.session !== session) return null;
+      const version = store.saveVersion;
+      const remote = await event.read(store.schema);
+      if (this.session !== session) return null;
+      if (version === store.saveVersion && store.status !== "saving") {
+        return remote;
+      }
+      event.invalidate();
+    }
+    return null;
   }
 }

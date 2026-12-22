@@ -14,6 +14,9 @@ type Bears = Record<string, any>;
 function makeAlgod(): Algodv2 {
   return {
     accountInformation: () => ({ do: async () => ({ amount: 0n }) }),
+    status: () => ({ do: async () => ({ lastRound: 100n }) }),
+    statusAfterBlock: () => ({ do: () => new Promise(() => {}) }),
+    block: () => ({ do: async () => ({ block: { payset: [] } }) }),
   } as unknown as Algodv2;
 }
 

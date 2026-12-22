@@ -135,8 +135,17 @@ besides the state: the status, the app id, whether there are unsaved changes,
 the conflicts and the last error. Read it the same way.
 
 `watchChain` follows the chain while the component is alive, so a change that
-another device saved arrives in the store. It returns the function that stops
-it.
+another device saved arrives in the store. Stores using the same Algod client
+share one block poll, and the store only publishes when the box state changes.
+The watcher stays attached during a save and returns the function that stops it.
+Use the same Algod client instance for stores that should share a poll; separate
+clients and browser tabs have separate watchers. `watchChain` unwraps framework
+proxies of the store. With Valtio, keep the store out of the proxy with
+`ref(store)`, since proxying the Algod client can break its SDK methods.
+
+You can mutate state inside the `setState` updater and return it; Store publishes
+a fresh snapshot and records the change. Mutating `store.state` directly is not
+reactive, so use `setState` for changes the interface should display at once.
 
 <Tabs syncKey="frontend">
 <TabItem label="React">
@@ -150,7 +159,7 @@ import { store } from "./store";
 export function Bears() {
   const count = useSelector(store, (state) => state.count);
   const dirty = useSelector(store.meta, (meta) => meta.dirty);
-  useEffect(() => watchChain(store), []);
+  useEffect(() => watchChain(store), [store]);
 
   const add = () => store.setState((s) => ({ ...s, count: s.count + 1 }));
 

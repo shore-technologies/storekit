@@ -59,6 +59,7 @@ import {
 import { getClient } from "./clients.js";
 import { MAX_GROUP_SIZE, planGroups } from "./groups.js";
 import { PREFIX, MIN_BALANCE, PER_BOX, PER_UNIT } from "@store-kit/objects";
+import { deepCopy, PublishedCopies } from "./published.js";
 
 const TAG = supportsColor
   ? "[" + chalk.bold("Store") + chalk.cyan("Kit") + "]"
@@ -79,6 +80,38 @@ function createNote() {
   const nonce = crypto.getRandomValues(new Uint8Array(8));
   const hex = Array.from(nonce, (byte) => byte.toString(16).padStart(2, "0"));
   return new TextEncoder().encode(`storekit/1:${hex.join("")}`);
+}
+
+function reuseUnchanged(previous: any, next: any): any {
+  if (Object.is(previous, next)) return previous;
+  if (
+    previous === null ||
+    next === null ||
+    typeof previous !== "object" ||
+    typeof next !== "object" ||
+    Array.isArray(previous) !== Array.isArray(next)
+  ) {
+    return next;
+  }
+
+  const previousKeys = Object.keys(previous);
+  const nextKeys = Object.keys(next);
+  for (const key of nextKeys) {
+    if (Object.prototype.hasOwnProperty.call(previous, key)) {
+      next[key] = reuseUnchanged(previous[key], next[key]);
+    }
+  }
+  if (
+    previousKeys.length === nextKeys.length &&
+    nextKeys.every(
+      (key) =>
+        Object.prototype.hasOwnProperty.call(previous, key) &&
+        previous[key] === next[key],
+    )
+  ) {
+    return previous;
+  }
+  return next;
 }
 
 /**
@@ -222,6 +255,11 @@ export class Store<TState extends object>
   extends BaseStore<TState>
   implements StoreInterface<TState>
 {
+  /** @internal */
+  static unwrap<TState extends object>(store: Store<TState>): Store<TState> {
+    return store._original();
+  }
+
   status: StoreStatus = "unknown";
   lastError: Error | null = null;
   deltas = new Map<string, { v: any; t: number }>();
@@ -241,19 +279,27 @@ export class Store<TState extends object>
    * Per-path conflict strategy table. `'*'` is the fallback default.
    */
   private conflictStrategy: Record<string, ConflictStrategy>;
-  /**
-   * TxIds submitted by the most recent `save()` invocations, used by
-   * adapters (notably `ChainAdapter`) to skip self-triggered sync churn.
-   */
+  /** Confirmed transaction rounds for recent local saves. */
   lastSubmittedTxIds = new Map<string, number>();
+  /** Changes whenever a save starts or finishes, for remote adapters. */
+  saveVersion = 0;
+  private _activeSaves = 0;
+  private _settledWaiters: Array<() => void> = [];
   /** Registered remote adapters. */
   private _adapters: RemoteAdapter[] = [];
+  private readonly _adapterTokens: symbol[] = [];
+  private readonly _adapterTokenByAdapter = new WeakMap<
+    RemoteAdapter,
+    symbol
+  >();
   /**
    * When true, the next state mutation will NOT be recorded as a delta.
    * Used by `save()` to deterministically emit the post-confirm canonical state
    * without re-introducing it as a fresh dirty record.
    */
   private _suppressDelta = false;
+  private readonly _publishedCopies = new PublishedCopies();
+  private readonly _original: () => Store<TState>;
   /** Save after every change of the state once the store is initialized. */
   private readonly _autoSave: boolean;
   /** The name of the network of the wallet, as the wallet reports it. */
@@ -268,7 +314,9 @@ export class Store<TState extends object>
 
   /** Publishes the current {@link StoreMeta} to the subscribers of {@link meta}. */
   private touch() {
-    this.meta.setState(() => readStoreMeta(this));
+    const previous = this.meta.state;
+    const next = readStoreMeta(this, previous);
+    if (next !== previous) this.meta.setState(() => next);
   }
 
   /**
@@ -277,49 +325,64 @@ export class Store<TState extends object>
    * and saved at once when the store was created with `sync`.
    */
   override setState(updater: TState | ((previous: TState) => TState)): void {
+    this.publish(updater);
+  }
+
+  private publish(
+    updater: TState | ((previous: TState) => TState),
+    autoSave = true,
+  ): void {
     const previous = this.state;
+    const previousSnapshot = this._publishedCopies.recall(previous);
     const nextState =
       typeof updater === "function"
         ? (updater as (previous: TState) => TState)(previous)
         : updater;
 
-    if (this.status !== "loading" && previous !== nextState) {
-      const changes = diff(previous, nextState, { schema: this.schema });
-      if (changes.length > 0) {
+    const renewedState = this._publishedCopies.renew(nextState);
+    const changes = diff(previousSnapshot, renewedState, {
+      schema: this.schema,
+    });
+    if (changes.length === 0) return;
+
+    if (this.status !== "loading") {
+      console.log(
+        `${TAG} ⚡️ Emit state change (${this.status})`,
+        changes.length,
+        "changes",
+      );
+      if (this._suppressDelta) {
+        console.log(`${TAG} 🤫 Suppressing delta recording for canonical emit`);
+      } else {
         console.log(
-          `${TAG} ⚡️ Emit state change (${this.status})`,
-          changes.length,
-          "changes",
+          `${TAG} 📝 Recording ${changes.length} delta(s):`,
+          changes.map(([k, v]) => [k.replace(PREFIX, ""), v]),
         );
-        if (this._suppressDelta) {
-          console.log(
-            `${TAG} 🤫 Suppressing delta recording for canonical emit`,
-          );
-        } else {
-          console.log(
-            `${TAG} 📝 Recording ${changes.length} delta(s):`,
-            changes.map(([k, v]) => [k.replace(PREFIX, ""), v]),
-          );
-          changes.forEach((kv) => this.recordDelta(kv[0], kv[1]));
-        }
+        changes.forEach((kv) => this.recordDelta(kv[0], kv[1]));
       }
     }
 
-    super.setState(() => nextState);
+    super.setState(() => renewedState);
     this.touch();
 
-    console.log(`${TAG} 🔀 Updated State (${this.status})`, nextState);
+    console.log(`${TAG} 🔀 Updated State (${this.status})`, renewedState);
     // A store that is initialized but not deployed saves as well: its
     // first save creates the application.
     if (
       (this.client || this._initialized) &&
       this.deltas.size > 0 &&
-      this._autoSave
+      this._autoSave &&
+      autoSave &&
+      !this._suppressDelta
     ) {
       void this.save().catch((error) => {
         console.warn(`${TAG} ⚠️ Automatic save failed:`, error);
       });
     }
+  }
+
+  private captureMutations(autoSave = true): void {
+    this.publish(this.state, autoSave);
   }
 
   /**
@@ -394,7 +457,7 @@ export class Store<TState extends object>
     this.touch();
   }
   private recordDelta(path: string, v: any) {
-    this.deltas.set(path, { v, t: Date.now() });
+    this.deltas.set(path, { v: deepCopy(v), t: Date.now() });
     this.deltasVersion = (this.deltasVersion + 1) | 0;
   }
   private removeDelta(path: string) {
@@ -416,6 +479,7 @@ export class Store<TState extends object>
 
   /** Clear stale self-submitted txIds older than the TTL window. */
   private gcSelfTxIds(currentRound: number) {
+    if (this._activeSaves > 0) return;
     for (const [tx, round] of this.lastSubmittedTxIds) {
       if (currentRound - round > SELF_TX_TTL_ROUNDS) {
         this.lastSubmittedTxIds.delete(tx);
@@ -438,6 +502,12 @@ export class Store<TState extends object>
 
   noteRound(round: number) {
     this.gcSelfTxIds(round);
+  }
+
+  /** Waits until all current `save()` calls have settled. */
+  settled(): Promise<void> {
+    if (this._activeSaves === 0) return Promise.resolve();
+    return new Promise((resolve) => this._settledWaiters.push(resolve));
   }
   /**
    * The `algosdk` Algod client that the store reads boxes with and submits
@@ -560,6 +630,8 @@ export class Store<TState extends object>
    */
   constructor(initialState: TState, options: StoreOptions = {}) {
     super(initialState);
+    this._original = () => this;
+    this._publishedCopies.remember(initialState);
     this._autoSave = options.sync === true;
     this.conflictStrategy = options.conflictStrategy ?? { "*": "manual" };
     this.schema = options.schema
@@ -928,6 +1000,7 @@ export class Store<TState extends object>
     if (!contractName) {
       throw new TypeError("A non-empty Store name is required");
     }
+    this.captureMutations();
     if (this.client) {
       return this;
     }
@@ -1047,8 +1120,9 @@ export class Store<TState extends object>
    *
    * Per-path rules:
    *  1. No pending delta ⇒ remote wins (including deletions).
-   *  2. Pending delta + remote matches baseline ⇒ local wins silently.
-   *  3. Pending delta + remote diverged from baseline ⇒ resolved by strategy:
+   *  2. Remote matches a pending local value ⇒ clear the now-satisfied delta.
+   *  3. Pending delta + remote matches baseline ⇒ local wins silently.
+   *  4. Pending delta + remote diverged from baseline ⇒ resolved by strategy:
    *     `manual` (default) records a `Conflict`; `local-wins` keeps the
    *     delta; `remote-wins` discards the delta; `last-write-wins` picks the
    *     newer timestamp.
@@ -1060,6 +1134,7 @@ export class Store<TState extends object>
     remoteData: Record<string, any>,
     meta: { source?: string; txIds?: string[] } = {},
   ): void {
+    this.captureMutations();
     const source = meta.source ?? "remote";
     const now = Date.now();
     let conflictsChanged = false;
@@ -1078,11 +1153,18 @@ export class Store<TState extends object>
           const delta = this.deltas.get(deltaKey);
           const baseline = this.remoteBaseline.get(path);
           // Update baseline regardless of strategy outcome.
-          this.remoteBaseline.set(path, { v: remoteValue, t: now });
+          this.remoteBaseline.set(path, { v: deepCopy(remoteValue), t: now });
 
           if (!delta) {
             // No pending edit: remote wins.
-            setIn(mergedState, toSegments(path), remoteValue);
+            setIn(mergedState, toSegments(path), deepCopy(remoteValue));
+            if (this.conflicts.delete(path)) conflictsChanged = true;
+            continue;
+          }
+
+          const localValue = getIn(localState, toSegments(path));
+          if (JSON.stringify(localValue) === JSON.stringify(remoteValue)) {
+            this.removeDelta(deltaKey);
             if (this.conflicts.delete(path)) conflictsChanged = true;
             continue;
           }
@@ -1104,7 +1186,7 @@ export class Store<TState extends object>
               if (this.conflicts.delete(path)) conflictsChanged = true;
               break;
             case "remote-wins": {
-              setIn(mergedState, toSegments(path), remoteValue);
+              setIn(mergedState, toSegments(path), deepCopy(remoteValue));
               if (this.deltas.delete(deltaKey)) {
                 this.deltasVersion = (this.deltasVersion + 1) | 0;
               }
@@ -1116,7 +1198,7 @@ export class Store<TState extends object>
                 // Local newer: keep delta.
                 if (this.conflicts.delete(path)) conflictsChanged = true;
               } else {
-                setIn(mergedState, toSegments(path), remoteValue);
+                setIn(mergedState, toSegments(path), deepCopy(remoteValue));
                 if (this.deltas.delete(deltaKey)) {
                   this.deltasVersion = (this.deltasVersion + 1) | 0;
                 }
@@ -1126,14 +1208,24 @@ export class Store<TState extends object>
             }
             case "manual":
             default: {
-              this.conflicts.set(path, {
-                path,
-                localValue: delta.v,
-                remoteValue,
-                remoteSeenAt: now,
-                source,
-              });
-              conflictsChanged = true;
+              const previousConflict = this.conflicts.get(path);
+              const sameConflict =
+                previousConflict &&
+                JSON.stringify(previousConflict.localValue) ===
+                  JSON.stringify(delta.v) &&
+                JSON.stringify(previousConflict.remoteValue) ===
+                  JSON.stringify(remoteValue) &&
+                previousConflict.source === source;
+              if (!sameConflict) {
+                this.conflicts.set(path, {
+                  path,
+                  localValue: delta.v,
+                  remoteValue,
+                  remoteSeenAt: now,
+                  source,
+                });
+                conflictsChanged = true;
+              }
               break;
             }
           }
@@ -1159,13 +1251,14 @@ export class Store<TState extends object>
           }
         }
 
-        return mergedState;
+        return reuseUnchanged(localState, mergedState);
       });
     } finally {
       this._suppressDelta = false;
     }
 
     if (conflictsChanged) this.bumpConflicts();
+    else this.touch();
   }
 
   /**
@@ -1185,6 +1278,7 @@ export class Store<TState extends object>
    *  - `"remote"`:  discard the delta, apply the remote value, clear the conflict.
    */
   resolveConflict(path: string, choice: "local" | "remote"): void {
+    this.captureMutations();
     const conflict = this.conflicts.get(path);
     if (!conflict) return;
     const deltaKey = `${PREFIX}${path}`;
@@ -1218,7 +1312,14 @@ export class Store<TState extends object>
   // -------- Adapter management --------
 
   addAdapter(adapter: RemoteAdapter): this {
-    if (this._adapters.includes(adapter)) return this;
+    if (
+      this._adapterTokenByAdapter.has(adapter) ||
+      this._adapters.includes(adapter)
+    ) {
+      return this;
+    }
+    this._adapterTokenByAdapter.set(adapter, Symbol());
+    this._adapterTokens.push(this._adapterTokenByAdapter.get(adapter)!);
     this._adapters.push(adapter);
     // If the store already has an application, start the adapter immediately.
     // The adapters of a store that is not deployed start after the first
@@ -1232,13 +1333,19 @@ export class Store<TState extends object>
   }
 
   async removeAdapter(adapter: RemoteAdapter): Promise<this> {
-    const idx = this._adapters.indexOf(adapter);
+    const token = this._adapterTokenByAdapter.get(adapter);
+    const idx = token
+      ? this._adapterTokens.indexOf(token)
+      : this._adapters.indexOf(adapter);
     if (idx === -1) return this;
+    const removed = token ? adapter : this._adapters[idx];
+    this._adapterTokens.splice(idx, 1);
+    if (token) this._adapterTokenByAdapter.delete(adapter);
     this._adapters.splice(idx, 1);
     try {
-      await adapter.stop();
+      await removed.stop();
     } catch (e) {
-      console.error(`${TAG} ❌ Adapter '${adapter.name}' stop failed:`, e);
+      console.error(`${TAG} ❌ Adapter '${removed.name}' stop failed:`, e);
     }
     return this;
   }
@@ -1405,8 +1512,10 @@ export class Store<TState extends object>
       throw new TypeError("Deployer is required");
     }
 
-    // Mark in-flight; if a previous attempt errored, reset that flag now.
-    const prevStatus = this.status;
+    this.captureMutations(false);
+
+    this._activeSaves++;
+    this.saveVersion++;
     this.status = "saving";
     this.lastError = null;
     this.touch();
@@ -1420,10 +1529,8 @@ export class Store<TState extends object>
           await this._startAdapters();
         }
       }
-      // Successful save clears any prior error; restore prior ready/unknown.
-      if (this.status === "saving") {
-        this.status = prevStatus === "error" ? "ready" : prevStatus;
-      }
+      // Only the last concurrent save restores the settled status.
+      if (this._activeSaves === 1) this.status = "ready";
       this.touch();
     } catch (e: any) {
       console.error(`${TAG} ❌ save() failed; deltas preserved for retry:`, e);
@@ -1431,6 +1538,12 @@ export class Store<TState extends object>
       this.status = "error";
       this.touch();
       throw e;
+    } finally {
+      this._activeSaves--;
+      this.saveVersion++;
+      if (this._activeSaves === 0) {
+        for (const resolve of this._settledWaiters.splice(0)) resolve();
+      }
     }
   }
 
@@ -1596,7 +1709,7 @@ export class Store<TState extends object>
           delete cursor[last];
         }
       } else {
-        setIn(committedState as object, toSegments(key), v);
+        setIn(committedState as object, toSegments(key), deepCopy(v));
       }
     }
     console.log(`${TAG} 📸 Committed state snapshot:`, committedState);
@@ -1700,7 +1813,6 @@ export class Store<TState extends object>
     // suppress self-triggered sync churn. The groups are sent one after the
     // other: a later group relies on the funding and on the removals of an
     // earlier one.
-    const submittedTxIds: string[] = [];
     const lastChunkIdx = chunks.length - 1;
     for (const [idx, chunk] of chunks.entries()) {
       const atc = this.newComposer();
@@ -1796,15 +1908,16 @@ export class Store<TState extends object>
         result.txIDs,
       );
       if (result.txIDs) {
-        for (const id of result.txIDs) submittedTxIds.push(id);
+        const confirmedRound = Number(
+          result.confirmedRound ??
+            (typeof this.algod?.status === "function"
+              ? (await this.algod.status().do()).lastRound
+              : 0),
+        );
+        for (const id of result.txIDs) {
+          this.lastSubmittedTxIds.set(id, confirmedRound);
+        }
       }
-    }
-
-    // Record self-submitted txIds so the ChainAdapter (and any other adapter
-    // tracking app calls) can skip blocks containing only our own writes.
-    const submittedAtRound = Date.now();
-    for (const id of submittedTxIds) {
-      this.lastSubmittedTxIds.set(id, submittedAtRound);
     }
 
     // Pluck per-path entries from deltas for baseline/conflict bookkeeping
@@ -1824,7 +1937,7 @@ export class Store<TState extends object>
     // conflicts for these paths.
     let conflictsChanged = false;
     for (const [path, v] of baselineUpdates) {
-      this.remoteBaseline.set(path, { v, t: Date.now() });
+      this.remoteBaseline.set(path, { v: deepCopy(v), t: Date.now() });
     }
     for (const path of committedPaths) {
       if (this.conflicts.delete(path)) conflictsChanged = true;
@@ -1978,9 +2091,16 @@ export class Store<TState extends object>
     console.log(`${TAG} 🏷️  Contract-only save: ${n} field update(s)`);
     const result = await atc.execute(this.algod!);
     console.log(`${TAG} ✅ Contract-only group confirmed:`, result.txIDs);
-    const submittedAtRound = Date.now();
-    for (const id of result.txIDs ?? []) {
-      this.lastSubmittedTxIds.set(id, submittedAtRound);
+    if (result.txIDs?.length) {
+      const confirmedRound = Number(
+        result.confirmedRound ??
+          (typeof this.algod?.status === "function"
+            ? (await this.algod.status().do()).lastRound
+            : 0),
+      );
+      for (const id of result.txIDs) {
+        this.lastSubmittedTxIds.set(id, confirmedRound);
+      }
     }
     this._commitPendingContract();
     this.touch();

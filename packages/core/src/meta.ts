@@ -32,18 +32,40 @@ export interface StoreMeta<TState extends object> {
  */
 export function readStoreMeta<TState extends object>(
   store: Store<TState>,
+  previous?: StoreMeta<TState>,
 ): StoreMeta<TState> {
-  return {
+  const next = {
     appId: store.appId,
     status: store.status,
     client: store.client,
     dirty: store.dirty,
     deltasVersion: store.deltasVersion,
-    conflicts: Array.from(store.conflicts.values()),
+    conflicts:
+      previous?.conflictsVersion === store.conflictsVersion
+        ? previous.conflicts
+        : Array.from(store.conflicts.values()),
     conflictsVersion: store.conflictsVersion,
     hasConflicts: store.hasConflicts,
     lastError: store.lastError,
     schemaDirty: store.schemaDirty,
     schemaVersion: store.schemaVersion,
   };
+
+  if (
+    previous &&
+    previous.appId === next.appId &&
+    previous.status === next.status &&
+    previous.client === next.client &&
+    previous.dirty === next.dirty &&
+    previous.deltasVersion === next.deltasVersion &&
+    previous.conflicts === next.conflicts &&
+    previous.conflictsVersion === next.conflictsVersion &&
+    previous.hasConflicts === next.hasConflicts &&
+    previous.lastError === next.lastError &&
+    previous.schemaDirty === next.schemaDirty &&
+    previous.schemaVersion === next.schemaVersion
+  ) {
+    return previous;
+  }
+  return next;
 }

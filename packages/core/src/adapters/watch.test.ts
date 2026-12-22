@@ -10,8 +10,15 @@ const publish = (store: Store<{ count: number }>) =>
 const names = (store: Store<{ count: number }>) =>
   store.adapters.map((adapter) => adapter.name);
 
-test("watchChain attaches the adapter only while the store is ready", () => {
+const addAlgod = (store: Store<{ count: number }>) => {
+  (store as any).algod = {
+    status: () => ({ do: () => new Promise(() => {}) }),
+  };
+};
+
+test("watchChain keeps the adapter attached through saves and errors", () => {
   const store = new Store({ count: 0 });
+  addAlgod(store);
   const stop = watchChain(store);
   expect(names(store)).toEqual([]);
 
@@ -26,11 +33,19 @@ test("watchChain attaches the adapter only while the store is ready", () => {
 
   store.status = "saving";
   publish(store);
-  expect(names(store)).toEqual([]);
+  expect(names(store)).toEqual(["chain"]);
 
   store.status = "ready";
   publish(store);
   expect(names(store)).toEqual(["chain"]);
+
+  store.status = "error";
+  publish(store);
+  expect(names(store)).toEqual(["chain"]);
+
+  store.status = "unknown";
+  publish(store);
+  expect(names(store)).toEqual([]);
 
   stop();
   expect(names(store)).toEqual([]);
@@ -42,6 +57,7 @@ test("watchChain attaches the adapter only while the store is ready", () => {
 
 test("watchChain attaches at once to a store that is already ready", () => {
   const store = new Store({ count: 0 });
+  addAlgod(store);
   store.appId = 7n;
   store.status = "ready";
   const stop = watchChain(store);
