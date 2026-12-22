@@ -153,4 +153,4 @@
  * await teardown.execute(algod);
  * ```
  */
-export * from "./client.js";
+export * from "@store-kit/contracts/registry";

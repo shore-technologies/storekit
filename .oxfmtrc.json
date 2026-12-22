@@ -14,8 +14,7 @@
     "**/lib/**",
     "**/node_modules/**",
     "packages/contracts/src/superbox/**",
-    "packages/core/src/crate/client.ts",
-    "packages/registry/src/client.ts",
+    "packages/contracts/clients/*/client.ts",
     ".junie/**"
   ]
 }

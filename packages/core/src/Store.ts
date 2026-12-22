@@ -4,7 +4,11 @@ import { TransactionComposer } from "@algosdk/transaction-composer";
 import { Store as BaseStore } from "@tanstack/store";
 import { decodeAddress, type Algodv2 } from "algosdk";
 
-import { APP_SPEC, CrateClient, type CrateGlobalState } from "./crate/index.js";
+import {
+  APP_SPEC,
+  CrateClient,
+  type CrateGlobalState,
+} from "@store-kit/contracts/crate";
 
 import {
   classifyBoxName,

@@ -24,8 +24,9 @@ byte-for-byte check against the embedded Crate bytecode:
 
 ## 🔍 Look a store up
 
-`@store-kit/registry` is the typed client of the contract. Reads are calls
-that any account can simulate.
+`@store-kit/registry` exports the typed client of the contract, which
+`@store-kit/contracts` generates. Reads are calls that any account can
+simulate.
 
 ```ts
 import { RegistryClient } from "@store-kit/registry";

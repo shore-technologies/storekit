@@ -6,6 +6,7 @@
     "jsx": "react-jsx"
   },
   "include": [
+    "packages/contracts/clients/**/*.ts",
     "packages/core/src/**/*.ts",
     "packages/core/test/**/*.ts",
     "packages/objects/src/**/*.ts",

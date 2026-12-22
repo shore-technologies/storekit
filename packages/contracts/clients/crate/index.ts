@@ -6,13 +6,13 @@
  * > It is the minimal viable product (MVP) for the Crate application.
  * > It is not recommended for production use, it does not include any guarantees or warranties.
  *
- * @module store-kit/crate
+ * @module store-kit/contracts/crate
  *
  * @example
  * ## Basic Usage
  * ```typescript
  * // Example Imports
- * import {APP_SPEC, CrateClient} from "@store-kit/core/crate";
+ * import {APP_SPEC, CrateClient} from "@store-kit/contracts/crate";
  * import algosdk from "algosdk";
  *
  * const algod = new algosdk.Algodv2(token, server, port)

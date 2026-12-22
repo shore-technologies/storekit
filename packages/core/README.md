@@ -1,7 +1,7 @@
 # `@store-kit/core`
 
-The canary Core package provides the reactive `Store`, wallet and chain adapters,
-and the generated Crate client. It is experimental while ARC-87 remains Draft.
+The canary Core package provides the reactive `Store` and its wallet and chain
+adapters. It is experimental while ARC-87 remains Draft.
 
 ```sh
 npm install @store-kit/core@canary
@@ -39,8 +39,9 @@ packages. Its peer dependencies are:
 | `algosdk`            | `^3.9.0` |
 | `@txnlab/use-wallet` | `^5.4.3` |
 
-Core builds and sends transactions with `@algosdk/app-client` and
-`@algosdk/transaction-composer` from
+Core builds and sends transactions with the typed Crate client of
+`@store-kit/contracts/crate`, which is built on `@algosdk/app-client`, and with
+`@algosdk/transaction-composer`, both from
 [`algosdk-future-ts`](https://github.com/algorandfoundation/algosdk-future-ts).
 Upstream describes those packages as a proof of concept, which is one reason
 StoreKit is canary-only.

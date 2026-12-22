@@ -10,7 +10,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { fuzz } from "../../../scripts/fuzz.js";
 import { createLocalnet } from "../test/localnet.js";
-import { APP_SPEC, CrateClient } from "./crate/index.js";
+import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
 
 // Four records fill a data box, so a few appends cross from box to box.
 const RECORD = LIST_BOX_SIZE / 4;

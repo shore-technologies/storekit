@@ -22,20 +22,14 @@
     ".": {
       "types": "./lib/index.d.ts",
       "default": "./lib/index.js"
-    },
-    "./crate": {
-      "types": "./lib/crate/index.d.ts",
-      "default": "./lib/crate/index.js"
     }
   },
   "scripts": {
-    "build": "npm run generate && tsc -p tsconfig.json",
-    "generate": "algosdk-future ../contracts/artifacts/Crate.arc56.json -o src/crate/client.ts",
+    "build": "tsc -p tsconfig.json",
     "test": "vitest run",
     "lint": "oxlint"
   },
   "dependencies": {
-    "@algosdk/app-client": "^0.7.1",
     "@algosdk/transaction-composer": "^0.5.0",
     "@store-kit/contracts": "0.1.0-canary.0",
     "@store-kit/objects": "0.1.0-canary.0",
@@ -44,7 +38,6 @@
   },
   "devDependencies": {
     "@algosdk/localnet": "0.4.0",
-    "@algosdk/typed-client-generator": "0.5.0",
     "@tanstack/react-store": "^0.11.4",
     "@txnlab/use-wallet": "^5.4.3",
     "@txnlab/use-wallet-kmd": "^5.4.3",
