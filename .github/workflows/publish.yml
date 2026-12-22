@@ -1,0 +1,112 @@
+# Publishes the five @store-kit packages to the npm canary dist-tag with npm
+# trusted publishing: the job exchanges its GitHub OIDC token for a short-lived
+# npm credential, so no npm token is stored in this repository.
+#
+# Called by ci.yml after the checks pass. npm validates the workflow that was
+# triggered, not the one that runs `npm publish`, so the trusted publisher of
+# every package names ci.yml:
+#
+#   Organization or user  shore-technologies
+#   Repository            storekit
+#   Workflow filename     ci.yml
+#   Environment name      (empty)
+#   Allowed actions       npm publish
+#
+# CONTRIBUTING.md has the one-time setup.
+name: Publish canary packages
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-canary-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 🐤 Build and publish all five packages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Lets npm exchange the OIDC token of this job for a publish credential.
+      id-token: write
+    env:
+      # Dependency order: a package follows every package that it pins.
+      PACKAGES: >-
+        @store-kit/objects
+        @store-kit/contracts
+        @store-kit/history
+        @store-kit/core
+        @store-kit/registry
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🧰 Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          scope: "@store-kit"
+          # A release build never restores a dependency cache.
+          package-manager-cache: false
+
+      - name: 🧰 Require an npm CLI with trusted publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=11.5.1
+          current="$(npm --version)"
+          if [[ "$(printf '%s\n%s\n' "$required" "$current" | sort --version-sort | head -n 1)" != "$required" ]]; then
+            echo "::error::npm ${current} cannot publish with trusted publishing; npm ${required} or later is required"
+            exit 1
+          fi
+
+      # A trusted publisher is configured in the settings of a package that
+      # exists, so the first version of each package is published by hand.
+      - name: ✅ Check that every package exists on npm
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for package in $PACKAGES; do
+            if ! output="$(npm view "$package" name 2>&1)"; then
+              if grep -q 'E404' <<< "$output"; then
+                missing+=("$package")
+              else
+                echo "$output" >&2
+                exit 1
+              fi
+            fi
+          done
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "::error::not on npm yet: ${missing[*]}; publish the first version by hand and configure the trusted publisher, see Canary publishing in CONTRIBUTING.md"
+            exit 1
+          fi
+
+      - name: 📦 Install Node dependencies
+        run: npm ci
+
+      - name: 🔨 Build packages
+        run: npm run build
+
+      - name: 🔖 Stamp one lockstep canary version
+        id: stamp
+        run: node scripts/stamp-canary.mjs
+
+      # No NODE_AUTH_TOKEN: npm authenticates with the OIDC token of the job.
+      - name: 🚀 Publish in dependency order with provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          for package in $PACKAGES; do
+            npm publish --workspace "$package" --access public --tag canary --provenance
+          done
+
+      - name: 🔖 Record published version
+        run: echo "Published all five packages at ${{ steps.stamp.outputs.version }} with the canary dist-tag." >> "$GITHUB_STEP_SUMMARY"

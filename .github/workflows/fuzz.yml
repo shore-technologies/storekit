@@ -1,0 +1,88 @@
+# Runs the property tests (*.fuzz.test.ts) with many more inputs than the
+# checks of a push do, and the Crate contract against its model on a LocalNet.
+# When a property fails, the log holds the seed, the path and the smallest
+# failing input; add that input to the package as a test with the fix.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Inputs for each property
+        required: false
+        type: string
+        default: "10000"
+      seed:
+        description: Seed of a failed run, to repeat it
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: 🎲 Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      FUZZ_RUNS: ${{ inputs.runs || '10000' }}
+      FUZZ_SEED: ${{ inputs.seed }}
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🧰 Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: 📦 Install Node dependencies
+        run: npm ci
+
+      - name: 🔨 Build contracts and packages
+        run: |
+          npm run build --workspace @store-kit/contracts
+          npm run build:ts
+
+      # An empty FUZZ_SEED means a new seed for each property.
+      - name: 🎲 Fuzz the packages
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ -z "$FUZZ_SEED" ]; then unset FUZZ_SEED; fi
+          npm run fuzz 2>&1 | tee fuzz-packages.log
+
+      - name: 🐳 Start StoreKit LocalNet
+        run: npm run localnet:up
+
+      # The contract property takes a twentieth of FUZZ_RUNS: each input
+      # deploys an app and sends about thirty transactions.
+      - name: 🎲 Fuzz the Crate contract against LocalNet
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ -z "$FUZZ_SEED" ]; then unset FUZZ_SEED; fi
+          STOREKIT_LOCALNET=1 npm run fuzz 2>&1 | tee fuzz-localnet.log
+
+      - name: 📤 Keep the logs of the failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: fuzz-*.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: 📜 Show LocalNet logs
+        if: failure()
+        run: docker compose -f compose.localnet.yml logs --no-color
+
+      - name: 🛑 Stop StoreKit LocalNet
+        if: always()
+        continue-on-error: true
+        run: docker compose -f compose.localnet.yml down --remove-orphans

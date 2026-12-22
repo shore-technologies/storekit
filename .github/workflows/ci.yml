@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: 🧪 Checks
+    uses: ./.github/workflows/checks.yml
+
+  # The npm trusted publisher of every package names this file, ci.yml: npm
+  # validates the workflow that was triggered, not the one it calls.
+  publish:
+    name: 🐤 Publish canary packages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish.yml
+
+  site:
+    name: 🌐 Build signed site image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/site.yml

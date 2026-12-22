@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose a capability or improvement for StoreKit.
+title: "feature: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        ARC-87 and the StoreKit API are still evolving. Describe the problem
+        before proposing a specific implementation.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who is affected, and what cannot be done today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed direction
+      description: Describe the outcome and any alternatives considered.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility or protocol impact
+      description: Note effects on box keys, contract behavior, packages, or APIs.
+    validations:
+      required: false

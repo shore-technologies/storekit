@@ -1,0 +1,102 @@
+name: Checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: 🧪 Build, lint, test, and pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🧰 Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: 📦 Install Node dependencies
+        run: npm ci
+
+      - name: 🔨 Build packages and docs
+        run: npm run build
+
+      - name: ✅ Check generated contracts and clients are current
+        run: git diff --exit-code -- packages/contracts/artifacts packages/core/src/crate/client.ts packages/registry/src/client.ts
+
+      - name: 🧹 Lint
+        run: npm run lint
+
+      # The package builds skip the tests and the docs build checks no types.
+      - name: 🔬 Type-check the tests and the docs
+        run: npm run typecheck
+
+      - name: 🧪 Test
+        run: npm test
+
+      - name: 🧼 Check formatting
+        run: npm run format:check
+
+      - name: 📐 Validate workflow YAML and action pins
+        run: npm run check:workflows
+
+      - name: 📐 Check the emoji of headings and workflow names
+        run: npm run check:emoji
+
+      - name: 💾 Pack and install all published packages
+        run: npm run smoke:pack
+
+  localnet:
+    name: 🐳 LocalNet integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🧰 Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: 📦 Install Node dependencies
+        run: npm ci
+
+      - name: 🔨 Build contracts and packages
+        run: |
+          npm run build --workspace @store-kit/contracts
+          npm run build --workspace @store-kit/objects
+          npm run build --workspace @store-kit/core
+          npm run build --workspace @store-kit/history
+
+      # Starts the Compose services and waits for algod and the Indexer. The
+      # endpoints are those of the localnet network in storekit.config.ts.
+      - name: 🐳 Start StoreKit LocalNet
+        run: npm run localnet:up
+
+      - name: 🧪 Test history replay against LocalNet
+        run: STOREKIT_LOCALNET=1 npm test --workspace @store-kit/history
+
+      - name: 🧪 Test Store arrays, discovery, and teardown against LocalNet
+        run: STOREKIT_LOCALNET=1 npm test --workspace @store-kit/core
+
+      - name: 🧪 Test Registry bytecode check and entries against LocalNet
+        run: STOREKIT_LOCALNET=1 npm test --workspace @store-kit/registry
+
+      - name: 📜 Show LocalNet logs
+        if: failure()
+        run: docker compose -f compose.localnet.yml logs --no-color
+
+      - name: 🛑 Stop StoreKit LocalNet
+        if: always()
+        continue-on-error: true
+        run: docker compose -f compose.localnet.yml down --remove-orphans
