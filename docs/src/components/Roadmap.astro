@@ -1,0 +1,189 @@
+---
+// One track of the roadmap: its stages in order, as a column on a phone and
+// as a row on a wider screen. Without styles it reads as an ordered list of
+// stages, each with its state, its gate and its items. The stages are data,
+// in src/data/roadmap.ts.
+import { stateLabels, tracks } from "../data/roadmap";
+
+interface Props {
+  track: keyof typeof tracks;
+}
+
+const { track } = Astro.props;
+const { label, stages } = tracks[track];
+
+// Text between backticks becomes code; the rest is escaped.
+const escape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const inline = (text: string) =>
+  escape(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+---
+
+<ol
+  class="roadmap not-content"
+  aria-label={label}
+  style={`--stages: ${stages.length}`}
+>
+  {stages.map((stage) => (
+    <li class={`stage ${stage.state}`}>
+      <span class="marker" aria-hidden="true" />
+      <p class="state">{stateLabels[stage.state]}</p>
+      <p class="title">{stage.title}</p>
+      <p class="gate">
+        <span class="gate-label">Gate:</span>{" "}
+        <Fragment set:html={inline(stage.gate)} />
+      </p>
+      <ul>
+        {stage.items.map((item) => (
+          <li set:html={inline(item)} />
+        ))}
+      </ul>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .roadmap {
+    --rail: var(--sl-color-gray-5);
+    --marker: 0.9rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 1.5rem 0 2rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A column: the rail runs down the left side, through the markers. */
+  .stage {
+    position: relative;
+    margin: 0;
+    padding: 0 0 1.75rem 2rem;
+  }
+
+  .stage::before {
+    position: absolute;
+    top: 0.35rem;
+    bottom: -0.35rem;
+    left: calc(var(--marker) / 2 - 1px);
+    width: 2px;
+    background: var(--rail);
+    content: "";
+  }
+
+  .stage:last-child {
+    padding-bottom: 0;
+  }
+
+  .stage:last-child::before {
+    display: none;
+  }
+
+  .marker {
+    position: absolute;
+    top: 0.35rem;
+    left: 0;
+    box-sizing: border-box;
+    width: var(--marker);
+    height: var(--marker);
+    border: 2px solid var(--sl-color-gray-3);
+    border-radius: 50%;
+    background: var(--sl-color-bg);
+  }
+
+  .now .marker {
+    border-color: var(--sl-color-text-accent);
+    background: var(--sl-color-text-accent);
+  }
+
+  .tracking .marker {
+    border-style: dashed;
+    border-color: var(--storekit-sky);
+  }
+
+  .later .marker {
+    border-style: dotted;
+  }
+
+  .stage p {
+    margin: 0;
+  }
+
+  .state {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-3);
+  }
+
+  .now .state {
+    color: var(--sl-color-text-accent);
+  }
+
+  .title {
+    margin-top: 0.15rem;
+    font-size: var(--sl-text-xl);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--sl-color-white);
+  }
+
+  .stage .gate {
+    margin-top: 0.5rem;
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+  }
+
+  .gate-label {
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .stage ul {
+    margin: 0.6rem 0 0;
+    padding: 0 0 0 1.1rem;
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+  }
+
+  .stage ul li {
+    margin: 0.25rem 0 0;
+  }
+
+  .stage :global(code) {
+    padding: 0.1rem 0.25rem;
+    border-radius: 0.25rem;
+    background: var(--sl-color-gray-6);
+    font-family: var(--__sl-font-mono);
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+  }
+
+  /* A row: the rail runs along the top, and each stage hangs below it. */
+  @media (min-width: 50rem) {
+    .roadmap {
+      grid-template-columns: repeat(var(--stages), minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    .stage {
+      padding: 1.75rem 0 0;
+    }
+
+    .stage::before {
+      top: calc(var(--marker) / 2 - 1px);
+      right: -1.5rem;
+      bottom: auto;
+      left: 0.35rem;
+      width: auto;
+      height: 2px;
+    }
+
+    .marker {
+      top: 0;
+    }
+  }
+</style>

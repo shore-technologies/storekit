@@ -1,0 +1,527 @@
+---
+// The one comparison of the Justification page: the controls of a scenario,
+// the chart of the total cost of each option, and a table of what the total
+// is made of. The page is complete without JavaScript at `DEFAULT_SCENARIO`;
+// the script enables the controls and draws the chart and the table again.
+import {
+  DEFAULT_SCENARIO,
+  HORIZON_MONTHS,
+  NODE_USD_PER_MONTH_RANGE,
+  TOTAL_OPTIONS,
+  USD_PER_ALGO_RANGE,
+  WORKLOAD_STOPS,
+  durationWords,
+  scenarioCost,
+} from "@/data/justification";
+import { count, usd } from "@/data/justification-format";
+import { renderTotalChart } from "./total-chart";
+
+const { workload } = DEFAULT_SCENARIO;
+
+/** A slider that stops at the values of a list. */
+const stops = [
+  {
+    key: "records",
+    label: "JSON records",
+    values: WORKLOAD_STOPS.records,
+    value: workload.records,
+    text: count(workload.records),
+  },
+  {
+    key: "changesPerMonth",
+    label: "Field changes a month",
+    values: WORKLOAD_STOPS.changesPerMonth,
+    value: workload.changesPerMonth,
+    text: count(workload.changesPerMonth),
+  },
+  {
+    key: "readsPerDay",
+    label: "Record reads a day",
+    values: WORKLOAD_STOPS.readsPerDay,
+    value: workload.readsPerDay,
+    text: count(workload.readsPerDay),
+  },
+  {
+    key: "months",
+    label: "Length of time",
+    values: HORIZON_MONTHS,
+    value: DEFAULT_SCENARIO.months,
+    text: durationWords(DEFAULT_SCENARIO.months),
+  },
+];
+
+const rows = [
+  ...TOTAL_OPTIONS.filter((option) => option.key !== "storekit").map(
+    (option) => ({ key: option.key, ownNode: false, label: option.name }),
+  ),
+  { key: "storekit" as const, ownNode: false, label: "StoreKit, Nodely" },
+  { key: "storekit" as const, ownNode: true, label: "StoreKit, own node" },
+];
+const parts = ["storage", "writes", "reads", "hosting", "total"] as const;
+
+// What the hosting costs in a month: the node, or the plan of Nodely.
+const nodeCost = DEFAULT_SCENARIO.ownNode
+  ? DEFAULT_SCENARIO.nodeUsdPerMonth
+  : scenarioCost("storekit", DEFAULT_SCENARIO, 1).hosting;
+---
+
+<section class="total-cost" data-total-cost>
+  <form class="controls not-content" aria-label="Scenario of the comparison">
+    {stops.map((stop) => (
+      <div class="control">
+        <div class="head">
+          <label for={`scenario-${stop.key}`}>{stop.label}</label>
+          <output for={`scenario-${stop.key}`}>{stop.text}</output>
+        </div>
+        <input
+          id={`scenario-${stop.key}`}
+          type="range"
+          min="0"
+          max={stop.values.length - 1}
+          step="1"
+          value={stop.values.indexOf(stop.value as never)}
+          data-stops={JSON.stringify(stop.values)}
+          data-scenario={stop.key}
+          autocomplete="off"
+          disabled
+        />
+      </div>
+    ))}
+    <div class="control">
+      <div class="head">
+        <label for="scenario-usdPerAlgo">Assumed price of 1 ALGO</label>
+        <output for="scenario-usdPerAlgo">
+          {usd(DEFAULT_SCENARIO.usdPerAlgo)}
+        </output>
+      </div>
+      <input
+        id="scenario-usdPerAlgo"
+        type="range"
+        min={USD_PER_ALGO_RANGE.min}
+        max={USD_PER_ALGO_RANGE.max}
+        step={USD_PER_ALGO_RANGE.step}
+        value={DEFAULT_SCENARIO.usdPerAlgo}
+        data-scenario="usdPerAlgo"
+        autocomplete="off"
+        disabled
+      />
+    </div>
+    <div class="control">
+      <div class="head">
+        <label class="switch" for="scenario-ownNode">
+          <input
+            id="scenario-ownNode"
+            type="checkbox"
+            role="switch"
+            data-scenario="ownNode"
+            aria-describedby="scenario-ownNode-hint"
+            autocomplete="off"
+            checked={DEFAULT_SCENARIO.ownNode}
+            disabled
+          />
+          <span class="track" aria-hidden="true"></span>
+          Run your own node
+        </label>
+        <output class="node-cost" for="scenario-nodeUsdPerMonth">
+          {usd(nodeCost)}/mo
+        </output>
+      </div>
+      <input
+        id="scenario-nodeUsdPerMonth"
+        type="range"
+        min={NODE_USD_PER_MONTH_RANGE.min}
+        max={NODE_USD_PER_MONTH_RANGE.max}
+        step={NODE_USD_PER_MONTH_RANGE.step}
+        value={DEFAULT_SCENARIO.nodeUsdPerMonth}
+        data-scenario="nodeUsdPerMonth"
+        aria-label="What the node costs you in a month, in US dollars"
+        autocomplete="off"
+        disabled
+      />
+    </div>
+    <button type="reset" disabled>
+      Reset
+    </button>
+    <p class="hint" id="scenario-ownNode-hint">
+      These figures are estimates. The cloud prices are list prices without free
+      tiers, and the price of ALGO is an assumption, not a market quote. With
+      the node switch on, a node in house has no provider bill; set what it
+      costs you. With it off, the hosting of StoreKit is estimated with the
+      plans of Nodely, a node provider.
+    </p>
+    <noscript>
+      <p>
+        The controls need JavaScript. The chart and the table show the values
+        above.
+      </p>
+    </noscript>
+  </form>
+
+  <figure
+    class="figure not-content"
+    data-total-figure
+    set:html={renderTotalChart(DEFAULT_SCENARIO)}
+  />
+
+  <div class="breakdown">
+    <table>
+      <thead>
+        <tr>
+          <th>
+            After{" "}
+            <span data-total-horizon>
+              {durationWords(DEFAULT_SCENARIO.months)}
+            </span>
+          </th>
+          <th>Storage or deposit</th>
+          <th>Writes</th>
+          <th>Reads</th>
+          <th>Hosting</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const cost = scenarioCost(
+            row.key,
+            DEFAULT_SCENARIO,
+            DEFAULT_SCENARIO.months,
+            row.ownNode,
+          );
+          return (
+            <tr data-cost-option={row.key} data-cost-node={String(row.ownNode)}>
+              <th scope="row">{row.label}</th>
+              {parts.map((part) => (
+                <td data-cost-part={part}>{usd(cost[part])}</td>
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  import {
+    type Scenario,
+    type TotalOption,
+    durationWords,
+    scenarioCost,
+  } from "@/data/justification";
+  import { count, usd } from "@/data/justification-format";
+  import { renderTotalChart } from "./total-chart";
+
+  const root = document.querySelector<HTMLElement>("[data-total-cost]");
+  const form = root?.querySelector<HTMLFormElement>("form");
+  const figure = root?.querySelector<HTMLElement>("[data-total-figure]");
+
+  if (root && form && figure) {
+    const input = (key: string) =>
+      form.querySelector<HTMLInputElement>(`[data-scenario="${key}"]`)!;
+    const output = (key: string) =>
+      form.querySelector<HTMLOutputElement>(`output[for="scenario-${key}"]`)!;
+    /** The value of a slider that stops at the values of a list. */
+    const stop = (key: string) => {
+      const element = input(key);
+      const values: number[] = JSON.parse(element.dataset.stops ?? "[]");
+      return values[Number(element.value)];
+    };
+
+    const render = () => {
+      const scenario: Scenario = {
+        workload: {
+          records: stop("records"),
+          changesPerMonth: stop("changesPerMonth"),
+          readsPerDay: stop("readsPerDay"),
+        },
+        months: stop("months"),
+        usdPerAlgo: Number(input("usdPerAlgo").value),
+        ownNode: input("ownNode").checked,
+        nodeUsdPerMonth: Number(input("nodeUsdPerMonth").value),
+      };
+
+      for (const key of [
+        "records",
+        "changesPerMonth",
+        "readsPerDay",
+      ] as const) {
+        output(key).value = count(scenario.workload[key]);
+      }
+      output("months").value = durationWords(scenario.months);
+      output("usdPerAlgo").value = usd(scenario.usdPerAlgo);
+      // The same words in both states, so the switch moves nothing.
+      output("nodeUsdPerMonth").value = `${usd(
+        scenario.ownNode
+          ? scenario.nodeUsdPerMonth
+          : scenarioCost("storekit", scenario, 1).hosting,
+      )}/mo`;
+      input("nodeUsdPerMonth").disabled = !scenario.ownNode;
+
+      figure.innerHTML = renderTotalChart(scenario);
+
+      root.querySelector("[data-total-horizon]")!.textContent = durationWords(
+        scenario.months,
+      );
+      for (const row of root.querySelectorAll<HTMLElement>(
+        "[data-cost-option]",
+      )) {
+        const cost = scenarioCost(
+          row.dataset.costOption as TotalOption,
+          scenario,
+          scenario.months,
+          row.dataset.costNode === "true",
+        );
+        for (const cell of row.querySelectorAll<HTMLElement>(
+          "[data-cost-part]",
+        )) {
+          cell.textContent = usd(cost[cell.dataset.costPart as "total"]);
+        }
+      }
+    };
+
+    for (const element of form.querySelectorAll<
+      HTMLInputElement | HTMLButtonElement
+    >("input, button")) {
+      element.disabled = false;
+    }
+    form.addEventListener("input", render);
+    // The form sets its values back after the event, so draw after that.
+    form.addEventListener("reset", () => setTimeout(render));
+    render();
+  }
+</script>
+
+<style is:global>
+  .total-cost .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem 1.5rem;
+    align-items: end;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    background: var(--sl-color-bg-nav);
+    font-size: var(--sl-text-sm);
+  }
+
+  .total-cost .control {
+    display: grid;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .total-cost .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .total-cost .controls label {
+    color: var(--sl-color-gray-2);
+  }
+
+  .total-cost .controls .hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    line-height: 1.4;
+  }
+
+  .total-cost .controls output {
+    color: var(--sl-color-white);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Room for the longest amount, so the label beside it wraps the same way
+     whatever the amount is. */
+  .total-cost .controls .node-cost {
+    flex: none;
+    min-width: 11ch;
+    text-align: right;
+  }
+
+  .total-cost .controls input[type="range"] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--sl-color-accent);
+  }
+
+  .total-cost .controls input:disabled {
+    opacity: 0.45;
+  }
+
+  .total-cost .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  .total-cost .switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .total-cost .track {
+    position: relative;
+    width: 2rem;
+    height: 1.1rem;
+    border-radius: 999px;
+    background: var(--sl-color-gray-4);
+    transition: background 0.15s;
+  }
+
+  .total-cost .track::after {
+    content: "";
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--sl-color-black);
+    transition: translate 0.15s;
+  }
+
+  .total-cost .switch input:checked + .track {
+    background: var(--sl-color-accent);
+  }
+
+  .total-cost .switch input:checked + .track::after {
+    translate: 0.9rem 0;
+  }
+
+  .total-cost .switch input:focus-visible + .track {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 2px;
+  }
+
+  .total-cost .controls button {
+    justify-self: start;
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .total-cost .controls button:hover:not(:disabled) {
+    color: var(--sl-color-white);
+    border-color: var(--sl-color-gray-3);
+  }
+
+  .total-cost .controls noscript {
+    grid-column: 1 / -1;
+    color: var(--sl-color-gray-3);
+  }
+
+  .total-cost .figure {
+    margin: 1.25rem 0;
+  }
+
+  .total-cost .figure svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .total-cost .grid {
+    stroke: var(--sl-color-gray-5);
+    stroke-width: 1;
+  }
+
+  .total-cost .axis {
+    stroke: var(--sl-color-gray-4);
+    stroke-width: 1;
+  }
+
+  .total-cost .tick {
+    fill: var(--sl-color-gray-3);
+    font-size: 11px;
+  }
+
+  .total-cost .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linejoin: round;
+  }
+
+  .total-cost .dot {
+    fill: currentColor;
+  }
+
+  .total-cost .series.storekit .line {
+    stroke-width: 3.25;
+    stroke-dasharray: 6 4;
+  }
+
+  .total-cost .figure figcaption {
+    margin-top: 0.75rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .total-cost .legend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.25rem 1.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--sl-text-sm);
+  }
+
+  .total-cost .legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .total-cost .legend strong {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total-cost .swatch {
+    flex: none;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+  }
+
+  .total-cost .breakdown {
+    overflow-x: auto;
+  }
+
+  .total-cost .breakdown table {
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total-cost .breakdown th:not(:first-child),
+  .total-cost .breakdown td {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .total-cost .breakdown tbody th {
+    text-align: left;
+    font-weight: 400;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .total-cost .track,
+    .total-cost .track::after {
+      transition: none;
+    }
+  }
+</style>

@@ -1,0 +1,54 @@
+---
+// The animation of the landing page: produce falls into the crate of the
+// hero, and what rolls out of a full crate falls out of the window. The
+// physics is in harvest/engine.ts.
+//
+// The canvas draws in the place of the two images of the hero, which
+// Hero.astro marks for it. Without JavaScript, and for a reader who asked
+// for less motion, the images stay, with pictures of their own. So they do
+// on a page that is opened with `?harvest=off`, which shows what a reader
+// without JavaScript sees.
+---
+
+<canvas class="harvest-canvas" data-harvest-canvas aria-hidden="true"></canvas>
+
+<script>
+  import { startHarvest } from "./harvest/engine";
+
+  const canvas = document.querySelector<HTMLCanvasElement>(
+    "[data-harvest-canvas]",
+  );
+  if (new URLSearchParams(location.search).get("harvest") === "off") {
+    // The images of the hero show what a reader without JavaScript sees.
+    document.documentElement.classList.add("harvest-off");
+  } else if (
+    canvas &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    // The canvas lies over the whole page, so it is a child of the body.
+    document.body.append(canvas);
+    void startHarvest(canvas);
+  }
+</script>
+
+<style is:global>
+  .harvest-canvas {
+    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    /* Over the text of the page, under its header. */
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .harvest-on .harvest-canvas {
+    display: block;
+  }
+
+  /* The canvas draws the object and the crate in the place of the images. */
+  .harvest-on [data-harvest-object],
+  .harvest-on [data-harvest-stage] {
+    visibility: hidden;
+  }
+</style>

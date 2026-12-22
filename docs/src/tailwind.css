@@ -1,79 +1,112 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@layer base, starlight, theme, components, utilities;
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@import "@astrojs/starlight-tailwind";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-gray-50: var(--color-zinc-50);
+  --color-gray-100: var(--color-zinc-100);
+  --color-gray-200: var(--color-zinc-200);
+  --color-gray-300: var(--color-zinc-300);
+  --color-gray-400: var(--color-zinc-400);
+  --color-gray-500: var(--color-zinc-500);
+  --color-gray-600: var(--color-zinc-600);
+  --color-gray-700: var(--color-zinc-700);
+  --color-gray-800: var(--color-zinc-800);
+  --color-gray-900: var(--color-zinc-900);
+  --color-gray-950: var(--color-zinc-950);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
 }
+
+/* The page background and text colours are Starlight's (`--sl-color-bg`,
+   `--sl-color-text`, set in `styles/theme.css`); the variables below only
+   colour the UI components, from the same palette. */
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 240 5.9% 10%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 240 5.9% 10%;
+    --background: #ffffff;
+    --foreground: #1d2b38;
+    --card: #ffffff;
+    --card-foreground: #1d2b38;
+    --popover: #ffffff;
+    --popover-foreground: #1d2b38;
+    /* White on the logo's dark red shadow: 6.8:1. */
+    --primary: #a43424;
+    --primary-foreground: #ffffff;
+    --secondary: #e3e8ee;
+    --secondary-foreground: #1d2b38;
+    --muted: #f6f8fa;
+    --muted-foreground: #55657a;
+    --accent: #e3e8ee;
+    --accent-foreground: #1d2b38;
+    --destructive: #dc2626;
+    --destructive-foreground: #fafafa;
+    --border: #e3e8ee;
+    --input: #c3ccd6;
+    --ring: #a43424;
     --radius: 0.5rem;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    --chart-1: #db5133;
+    --chart-2: #4b93b8;
+    --chart-3: #7cb45c;
+    --chart-4: #e4a433;
+    --chart-5: #9b7fd4;
   }
 
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
+  /* Starlight marks its dark theme with `data-theme="dark"`, not `.dark`. */
+  .dark,
+  :root[data-theme="dark"] {
+    --background: #1c242c;
+    --foreground: #eef3f7;
+    --card: #263341;
+    --card-foreground: #eef3f7;
+    --popover: #263341;
+    --popover-foreground: #eef3f7;
+    /* Ink on the lifted logo highlight: 5.9:1. */
+    --primary: #f0805c;
+    --primary-foreground: #1c242c;
+    --secondary: #263341;
+    --secondary-foreground: #eef3f7;
+    --muted: #263341;
+    --muted-foreground: #a7b4c2;
+    --accent: #263341;
+    --accent-foreground: #eef3f7;
+    --destructive: #7f1d1d;
+    --destructive-foreground: #fafafa;
+    --border: #3a4b5e;
+    --input: #3a4b5e;
+    --ring: #f0805c;
   }
 }
-
-
-/*
----break---
-*/
 
 @layer base {
   * {
     @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
   }
 }

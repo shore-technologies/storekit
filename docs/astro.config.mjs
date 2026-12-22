@@ -1,135 +1,129 @@
 // @ts-check
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-import tailwind from "@astrojs/tailwind";
-import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
 
+import starlightLinksValidator from "starlight-links-validator";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
-import { NodeGlobalsPolyfillPlugin } from "@esbuild-plugins/node-globals-polyfill";
-import { visualizer } from "rollup-plugin-visualizer";
+import storekitHeadingAnchors from "./src/integrations/heading-anchors.mjs";
+import storekitVersions from "./src/integrations/versions.mjs";
 
 // https://astro.build/config
 export default defineConfig({
+  site: "https://storekit.io",
+  // The guide was at /deploy, then at /quick-start.
+  redirects: {
+    "/deploy": "/get-started/",
+    "/quick-start": "/get-started/",
+  },
   vite: {
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks: (id, meta) => {
-            if (id.includes("/node_modules/astro/")) {
-              return "@astro";
-            }
-            if (
-              id.includes("node_modules/algosdk/") ||
-              id.includes("node_modules/algorand")
-            ) {
-              return "@algorand";
-            }
-            if (id.includes("node_modules/@txnlab/")) {
-              return "@txnlab";
-            }
-            // creating a chunk to react routes deps. Reducing the vendor chunk size
-            if (
-              id.includes("node_modules/react-dom/") ||
-              id.includes("/react/")
-            ) {
-              return "@react";
-            }
-            if (id.includes("/node_modules/react-")) {
-              return "@react-components";
-            }
-
-            if (id.includes("/node_modules/@walletconnect/")) {
-              return "@walletconnect";
-            }
-            if (
-              id.includes("/node_modules/lottie") ||
-              id.includes("/node_modules/@evanhahn/lottie")
-            ) {
-              return "@lottie";
-            }
-
-            if (id.includes("/node_modules/@pera")) {
-              return "@pera";
-            }
-
-            if (id.includes("/node_modules/@blockshake")) {
-              return "@defly";
-            }
-            if (id.includes("/node_modules/d3")) {
-              return "@d3";
-            }
-
-            if (id.includes("/node_modules/elliptic")) {
-              return "@elliptic";
-            }
-
-            if (id.includes("/node_modules/@ethersproject/")) {
-              return "@ethers";
-            }
-
-            if (id.includes("/node_modules/@algorandfoundation/")) {
-              return "@algorandfoundation";
-            }
-          },
-        },
-      },
-    },
-    plugins: [
-      visualizer({
-        emitFile: true,
-        filename: "stats.html",
-      }),
-    ],
-    optimizeDeps: {
-      esbuildOptions: {
-        define: {
-          global: "globalThis",
-        },
-        plugins: [
-          NodeGlobalsPolyfillPlugin({
-            buffer: true,
-          }),
-        ],
-      },
-    },
+    plugins: [tailwindcss()],
   },
   integrations: [
+    storekitHeadingAnchors(),
+    storekitVersions(),
     starlight({
       title: "StoreKit",
       favicon: "/favicon.png",
+      head: [
+        { tag: "meta", attrs: { name: "theme-color", content: "#db5133" } },
+        {
+          tag: "link",
+          attrs: { rel: "icon", href: "/favicon.ico", sizes: "any" },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "icon",
+            href: "/favicon.png",
+            type: "image/png",
+            sizes: "48x48",
+          },
+        },
+        {
+          tag: "link",
+          attrs: { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        },
+        {
+          tag: "meta",
+          attrs: {
+            property: "og:image",
+            content: "https://storekit.io/social-card.png",
+          },
+        },
+        {
+          tag: "meta",
+          attrs: { name: "twitter:card", content: "summary_large_image" },
+        },
+      ],
       logo: {
-        replacesTitle: true,
-        light: "./src/assets/StoreKit-light.png",
-        dark: "./src/assets/StoreKit-dark.png",
+        src: "./src/assets/logo.png",
       },
-      social: {
-        github: "https://github.com/awesome-algorand/store-kit",
-      },
+      social: [
+        {
+          icon: "github",
+          label: "GitHub",
+          href: "https://github.com/shore-technologies/storekit",
+        },
+      ],
       components: {
-        PageFrame: "./src/layouts/PageFrame.astro",
-        SocialIcons: "./src/layouts/SocialIcons.astro",
+        Banner: "./src/components/StatusNotice.astro",
+        Header: "./src/components/Header.astro",
+        Hero: "./src/components/Hero.astro",
+        SiteTitle: "./src/components/SiteTitle.astro",
       },
       plugins: [
+        // Fails the build on an internal link to a page or heading that
+        // does not exist.
+        starlightLinksValidator(),
         starlightTypeDoc({
           sidebar: {
             label: "Reference",
             collapsed: true,
           },
           entryPoints: [
-            "../packages/store-kit/src/index.ts",
-            "../packages/store-kit/src/objects/index.ts",
-            "../packages/store-kit/src/lodash/index.ts",
+            "../packages/core/src/index.ts",
+            "../packages/core/src/crate/index.ts",
+            "../packages/objects/src/index.ts",
+            "../packages/history/src/index.ts",
+            "../packages/registry/src/index.ts",
           ],
-          tsconfig: "../packages/store-kit/tsconfig.json",
+          tsconfig: "../typedoc.tsconfig.json",
+          // With a readme, the reference keeps one overview page for each
+          // module; without one, the index page links to pages that the
+          // plugin removes.
+          typeDoc: {
+            name: "API reference",
+            readme: fileURLToPath(
+              new URL("./src/api-overview.md", import.meta.url),
+            ),
+          },
         }),
       ],
       sidebar: [
-        { label: "Justification", slug: "justification" },
+        { label: "Get started", slug: "get-started" },
+        {
+          label: "Guides",
+          items: [
+            { label: "Time Travel", slug: "time-travel" },
+            { label: "Registry", slug: "registry" },
+          ],
+        },
+        {
+          label: "Standard",
+          items: [{ label: "ARC-87", slug: "arc-87" }],
+        },
+        {
+          label: "Project",
+          items: [
+            { label: "Justification", slug: "justification" },
+            { label: "Roadmap", slug: "roadmap" },
+          ],
+        },
         typeDocSidebarGroup,
       ],
-      customCss: ["./src/tailwind.css"],
+      customCss: ["./src/tailwind.css", "./src/styles/theme.css"],
     }),
-    tailwind({ applyBaseStyles: true }),
-    react(),
   ],
 });

@@ -1,9 +1,283 @@
 ---
 title: Justification
-description: Reasons why this exist
-tableOfContents: false
+description: What it costs to keep JSON data in the boxes of an Algorand application, next to the document stores of the clouds and to Amazon RDS and S3, and where each one wins.
 ---
 
-import README from '../../../../VISION.md'
+import CostComparison from "@/components/justification/CostComparison.astro";
+import {
+  APP_DEPOSIT,
+  ASSUMED_USD_PER_ALGO,
+  ATLAS_FLEX_GB,
+  ATLAS_FLEX_USD_PER_HOUR,
+  AWS_REGION,
+  BOX_BASE,
+  BOX_LIMIT,
+  BOX_PER_BYTE,
+  CALL_LIMIT,
+  DEFAULT_BOX_READS_PER_DAY,
+  DYNAMO_USD_PER_GB_MONTH,
+  DYNAMO_USD_PER_READ_UNIT,
+  DYNAMO_USD_PER_WRITE_UNIT,
+  FIRESTORE_REGION,
+  FIRESTORE_USD_PER_GIB_MONTH,
+  FIRESTORE_USD_PER_READ,
+  FIRESTORE_USD_PER_WRITE,
+  GROUP_LIMIT,
+  LAYOUTS,
+  LAYOUT_RATIOS,
+  LIST_BOX_LIMIT,
+  LIST_CHANGE_FEES_TEXT,
+  MEASURED,
+  MIN_FEE,
+  NAME_LIMIT,
+  NODELY_BOOST_UNITS_PER_DAY,
+  NODELY_BOOST_USD_PER_MONTH,
+  NODELY_FREE_UNITS_PER_DAY,
+  NODELY_UNLIMITED_USD_PER_MONTH,
+  PRICES_READ_ON,
+  RECORD,
+  RDS_MIN_STORAGE_GB,
+  RDS_USD_PER_GB_MONTH,
+  RDS_USD_PER_HOUR,
+  S3_USD_PER_GB_MONTH,
+  S3_USD_PER_GET,
+  S3_USD_PER_PUT,
+  SHORENET,
+  SHORENET_RESERVED,
+  SOURCES,
+  algo,
+  count,
+  layoutTable,
+  price,
+  ratio,
+  usd,
+} from "@/data/justification";
 
-<README/>
+StoreKit keeps reactive JSON state in Algorand application boxes. This page
+compares total costs with cloud document stores, then with RDS and S3. A box
+requires a deposit once; protocol fees are spent, and the deposit is released
+when the box is deleted.
+
+## 💸 Total cost comparison
+
+One chart adds up storage, writes, reads, and hosting for the same data. The
+data is JSON records of {RECORD.bytes} bytes: one item, document, or object
+for each record in a cloud, and three keyed boxes in a store. Set the workload
+and the length of time; the table shows what each total is made of at the end
+of that time.
+
+<CostComparison />
+
+- **Deposit.** The storage amount of StoreKit is a deposit that comes back
+  when the boxes are deleted. A cloud bills storage every month.
+- **Price of ALGO.** {usd(ASSUMED_USD_PER_ALGO)} is an assumption, not a
+  market quote. Only the figures of StoreKit follow it.
+- **Node of your own.** The chart starts with a node that you run. A node in
+  house has no bill of a provider, so its cost starts at {usd(0)}; set what
+  the machine, its power and its connection cost you.
+- **Node provider.** With the switch off, the hosting cost of StoreKit is
+  estimated from the plans of Nodely, a node provider: free up to its daily
+  quota, then a fixed price a month. The total of StoreKit then rises in
+  steps as the reads pass a quota.
+- **Reads elsewhere.** DynamoDB, Firestore and S3 bill each read, so their
+  totals rise with the reads, by small amounts. Atlas Flex and RDS are billed
+  by the hour, whatever the reads.
+
+## 💰 Prices and assumptions
+
+Public list prices read on {PRICES_READ_ON}. AWS prices use {AWS_REGION};
+Firestore uses {FIRESTORE_REGION}. Cloud database free tiers are excluded.
+Nodely's free and paid read plans are used for StoreKit. Data sizes count the
+{RECORD.bytes}-byte record only; JSON names, indexes, backups, network
+transfer, and taxes are excluded.
+
+<table>
+  <thead>
+    <tr>
+      <th>Service</th>
+      <th>Rates used</th>
+      <th>Source</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>DynamoDB on-demand</th>
+      <td>
+        {price(DYNAMO_USD_PER_WRITE_UNIT * 1_000_000)} / million write units;{" "}
+        {price(DYNAMO_USD_PER_READ_UNIT * 1_000_000)} / million read units;{" "}
+        {price(DYNAMO_USD_PER_GB_MONTH)} / GB-month
+      </td>
+      <td>
+        <a href={SOURCES.dynamo}>AWS pricing</a>,{" "}
+        <a href={SOURCES.dynamoPriceList}>price list</a>
+      </td>
+    </tr>
+    <tr>
+      <th>Firestore Standard</th>
+      <td>
+        {price(FIRESTORE_USD_PER_WRITE * 100_000)} / 100,000 writes;{" "}
+        {price(FIRESTORE_USD_PER_READ * 100_000)} / 100,000 reads;{" "}
+        {price(FIRESTORE_USD_PER_GIB_MONTH)} / GiB-month
+      </td>
+      <td>
+        <a href={SOURCES.firestore}>Google pricing</a>
+      </td>
+    </tr>
+    <tr>
+      <th>MongoDB Atlas Flex</th>
+      <td>
+        {price(ATLAS_FLEX_USD_PER_HOUR)} / hour; up to {ATLAS_FLEX_GB} GB
+      </td>
+      <td>
+        <a href={SOURCES.atlas}>MongoDB pricing</a>; region not stated
+      </td>
+    </tr>
+    <tr>
+      <th>RDS PostgreSQL</th>
+      <td>
+        {price(RDS_USD_PER_HOUR)} / hour; {price(RDS_USD_PER_GB_MONTH)} /
+        GB-month, {RDS_MIN_STORAGE_GB} GB minimum
+      </td>
+      <td>
+        <a href={SOURCES.rds}>AWS pricing</a>,{" "}
+        <a href={SOURCES.rdsPriceList}>price list</a>
+      </td>
+    </tr>
+    <tr>
+      <th>S3 Standard</th>
+      <td>
+        {price(S3_USD_PER_GB_MONTH)} / GB-month; {price(S3_USD_PER_PUT * 1_000)}{" "}
+        / 1,000 PUTs; {price(S3_USD_PER_GET * 10_000)} / 10,000 GETs
+      </td>
+      <td>
+        <a href={SOURCES.s3}>AWS pricing</a>,{" "}
+        <a href={SOURCES.s3PriceList}>price list</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+Each box requires {count(BOX_BASE)} + {count(BOX_PER_BYTE)} × (name bytes +
+value bytes) microAlgo in minimum balance; the app's initial balance is
+{algo(APP_DEPOSIT)} and the minimum transaction fee is {count(MIN_FEE)}
+microAlgo.
+
+A node of your own that reads and writes a store follows the chain and keeps
+the current state: it is not archival and takes no part in consensus. The{" "}
+
+<a href={SOURCES.algorandNodes}>hardware guide of Algorand</a> lists what each
+kind of node needs. Run in house, it has no bill of a provider. This page quotes
+no figure for the machine, its power or its connection; the slider starts at
+{usd(0)} a month and takes yours.
+
+## 🧮 Keyed and packed storage
+
+The measurements below are from <code>{MEASURED.script}</code>, run on
+{MEASURED.on} on a {MEASURED.network}. Each save held 1,000 records of
+{RECORD.bytes} bytes:
+
+<table>
+  <thead>
+    <tr>
+      <th>Layout</th>
+      <th>Boxes</th>
+      <th>Refundable deposit</th>
+      <th>Save fees</th>
+    </tr>
+  </thead>
+  <tbody>
+    {layoutTable
+      .filter((row) => row.records === 1_000)
+      .map((row) => (
+        <tr>
+          <td>{row.name}</td>
+          <td>{count(row.boxes)}</td>
+          <td>{algo(row.deposit)}</td>
+          <td>{algo(row.fees)}</td>
+        </tr>
+      ))}
+  </tbody>
+</table>
+
+Compared with a record list, one box per field uses
+{ratio(LAYOUT_RATIOS.fieldDeposit)} times the deposit and
+{ratio(LAYOUT_RATIOS.fieldFees)} times the fees. One box per record uses
+{ratio(LAYOUT_RATIOS.recordDeposit)} times the deposit and
+{ratio(LAYOUT_RATIOS.recordFees)} times the fees. A list uses fixed-size
+records in {count(LIST_BOX_LIMIT)}-byte boxes, indexed by position; the
+default box-per-field layout is {LAYOUTS.field.name}. A list has no
+path keys, events, or ARC-87 discovery. Deleting records does not compact
+earlier boxes. Long-list changes cost more: {LIST_CHANGE_FEES_TEXT}.
+
+Keyed boxes can be read by name from any algod node, without an Indexer. An
+Indexer searches calls and events, not box values. A StoreKit index that
+decodes fields and supports value queries remains a
+[roadmap proposal](/roadmap/). See [Packed arrays](/get-started/#packed-arrays)
+and [Record lists](/arc-87/#record-lists).
+
+## 🔏 Proofs and reads
+
+Algorand nodes hold the latest box state; a read is an API request, not a
+transaction fee. <a href={SOURCES.nodely}>Nodely's free plan</a> includes
+{count(NODELY_FREE_UNITS_PER_DAY)} network units per day, and an ordinary
+algod read costs one unit. Paid plans are {usd(NODELY_BOOST_USD_PER_MONTH)}
+for {count(NODELY_BOOST_UNITS_PER_DAY)} units a day, or
+{usd(NODELY_UNLIMITED_USD_PER_MONTH)} a month with no daily quota. At the
+default workload, StoreKit makes {count(DEFAULT_BOX_READS_PER_DAY)} box
+reads a day, within the free limit. The chart uses these plans until you
+turn on the switch for a node of your own.
+
+Crate emits `Written(path, length, digest)` and `Removed(path)` events for
+keyed boxes. The logs are inside the transaction data covered by Algorand's
+transaction commitment. This is a reading of four files of go-algorand, not a
+proof tested against StoreKit:
+
+- <a href={SOURCES.txnMerkle}>txn_merkle.go</a>
+- <a href={SOURCES.signedTxnInBlock}>signedtxn.go</a>
+- <a href={SOURCES.evalDelta}>teal.go</a>
+- <a href={SOURCES.lightBlockHeader}>lightBlockHeader.go</a>
+
+A State Proof proves a write, not
+the box's current value; StoreKit ships no light-client verifier. List writes
+have no events. [Time Travel](/time-travel/) replays transaction arguments.
+
+## 🌐 Private network
+
+`shorenet-v1` runs one archival algod (`{SHORENET.image}`), reserves
+{count(SHORENET_RESERVED.cpuMhz)} MHz and {count(SHORENET_RESERVED.memoryMb)} MB
+including metrics, and has no Indexer. Its disk size is not reserved; the
+lab's hardware cost is unpublished. Deposits and fees are in the operator's
+token, so the price of ALGO does not apply. It keeps the same contracts, SDK,
+refundable deposits, and live box reads; one operator loses the public
+network's decentralisation and third-party verifiability unless others run
+nodes. The network runs in house, so it has no bill of a provider.
+
+A private network can be bridged onto the public chain with State Proofs. It
+runs the same protocol, so it can produce the same proofs, and a verifier on
+the public chain that follows them can check a write of the private network
+without trusting its operator's API. That gives back part of the third-party
+verifiability: storage at the cost of the private network, with proofs
+anchored on the public one. The limits of [Proofs and reads](#proofs-and-reads)
+apply: a proof covers a write, not the current value of a box. StoreKit ships
+no bridge or verifier, and `shorenet-v1` has not been checked to produce State
+Proofs.
+
+## 🚫 Where StoreKit loses
+
+- Request-priced document stores are cheaper for most small workloads; boxes
+  take more per byte, especially for large data.
+- Updates cost a transaction fee per changed box. Cloud services also charge
+  for writes, but usually much less per request.
+- Boxes are public. There are no joins, value indexes, or private fields.
+- A box is limited to {count(BOX_LIMIT)} bytes and a name to {NAME_LIMIT} bytes;
+  calls carry at most {count(CALL_LIMIT)} bytes and groups at most
+  {GROUP_LIMIT} transactions. Large writes take several groups.
+- The deposit is refundable only when boxes are removed before the app is
+  deleted; the contract refuses deletion while boxes remain.
+
+## 👥 Who it is for
+
+StoreKit fits small, public state that changes infrequently and should remain
+readable without a service account: settings, profiles, registries, and
+certificates. Use a document database or object store for large data, private
+records, high write rates, or queries over values. See [Get started](/get-started/).

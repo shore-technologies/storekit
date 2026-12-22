@@ -1,0 +1,239 @@
+---
+// The section of the landing page for use-wallet: on one side what it is,
+// with the links to it, and on the other the wallets that it brings, each
+// with its icon. On a narrow screen the wallets stand under the text.
+//
+// An icon is a file in src/assets/logos/wallets; NOTICE.md beside that
+// folder names the sources.
+const icons = import.meta.glob<string>("../assets/logos/wallets/*.svg", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+interface Link {
+  label: string;
+  href: string;
+}
+
+interface Wallet {
+  name: string;
+  /** The name of a file in src/assets/logos/wallets, without `.svg`. */
+  icon: string;
+}
+
+interface Props {
+  id?: string;
+  title: string;
+  lead: string;
+  links: Link[];
+  /** What the list of wallets is, for a screen reader. */
+  label: string;
+  wallets: Wallet[];
+  /** A line under the wallets: what else there is. */
+  more?: string;
+  /** Whether the section has a ground of its own, over the width of the window. */
+  band?: boolean;
+}
+
+const {
+  id,
+  title,
+  lead,
+  links,
+  label,
+  wallets,
+  more,
+  band = false,
+} = Astro.props;
+
+// The name stands beside the icon, so the icon needs no name of its own.
+const mark = (icon: string) => {
+  const svg = icons[`../assets/logos/wallets/${icon}.svg`];
+  if (!svg)
+    throw new Error(`No icon named ${icon} in src/assets/logos/wallets`);
+  return svg.replace("<svg ", '<svg aria-hidden="true" focusable="false" ');
+};
+---
+
+<section id={id} class:list={["wallets", "not-content", { band }]}>
+  <div class="pitch">
+    <h2>{title}</h2>
+    <p class="lead">{lead}</p>
+    <ul class="links">
+      {links.map((link) => (
+        <li>
+          <a href={link.href}>
+            {link.label}
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4 10h12m-5-5 5 5-5 5" />
+            </svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <div class="supported">
+    <ul class="names" aria-label={label}>
+      {wallets.map((wallet) => (
+        <li>
+          <span class="icon" set:html={mark(wallet.icon)} />
+          <span class="name">{wallet.name}</span>
+        </li>
+      ))}
+    </ul>
+    {more && <p class="more">{more}</p>}
+  </div>
+</section>
+
+<style>
+  .wallets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+    margin-block: clamp(3.5rem, 7vw, 5.5rem);
+  }
+
+  /* A band, as in Section.astro. */
+  .band {
+    margin-block: 0;
+    padding-block: clamp(3.5rem, 7vw, 5.5rem);
+    background: var(--sl-color-bg-nav);
+    box-shadow: 0 0 0 100vmax var(--sl-color-bg-nav);
+    clip-path: inset(0 -100vmax);
+    --landing-card: var(--sl-color-bg);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: clamp(var(--sl-text-2xl), 1.4rem + 1.7vw, var(--sl-text-3xl));
+    line-height: 1.2;
+    color: var(--sl-color-white);
+  }
+
+  .lead {
+    margin: 0.75rem 0 0;
+    font-size: var(--sl-text-base);
+    line-height: 1.65;
+    color: var(--sl-color-gray-2);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+
+  .links svg {
+    width: 1rem;
+    height: 1rem;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform 160ms ease;
+  }
+
+  .links a:hover,
+  .links a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .links a:hover svg,
+  .links a:focus-visible svg {
+    transform: translateX(3px);
+  }
+
+  .links a:focus-visible {
+    outline: 3px solid var(--sl-color-text-accent);
+    outline-offset: 3px;
+  }
+
+  /* As many in a row as have room for the longest name. */
+  .names {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.75rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .names li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0.7rem 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.65rem;
+    background: var(--landing-card, var(--sl-color-bg-nav));
+  }
+
+  /* The icons have grounds of their own, some of them none. */
+  .icon {
+    flex: none;
+    overflow: hidden;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.55rem;
+    line-height: 0;
+  }
+
+  .icon :global(svg) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .name {
+    overflow: hidden;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .more {
+    margin: 0.85rem 0 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  /* Side by side: the text on the left, in the middle of the height of the
+     wallets. */
+  @media (min-width: 60rem) {
+    .wallets {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: clamp(2.5rem, 6vw, 6rem);
+      align-items: center;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .links svg {
+      transition: none;
+    }
+
+    .links a:hover svg,
+    .links a:focus-visible svg {
+      transform: none;
+    }
+  }
+</style>

@@ -1,0 +1,596 @@
+---
+// Replaces Starlight's default hero through the `components` option in
+// astro.config.mjs. Starlight renders the hero on a page that sets `hero` in
+// its frontmatter, which is the landing page.
+//
+// The name, the tagline, the line over the images on a narrow screen, the
+// actions, the install command, the licence and what the arrow at the foot
+// of a narrow screen leads to come from the `hero` frontmatter of the page.
+// As in the site title, the last three letters of the name, Kit, take the
+// accent colour.
+//
+// The hero has two images, which scripts/render-hero.mjs writes: the object,
+// and the stage with the crate, which is the image of the frontmatter. The
+// animation of the landing page (Harvest.astro) draws where they are, and
+// finds them by `data-harvest-object` and `data-harvest-stage`. The two are
+// still, and show what the animation shows first. Where the animation does
+// not run, they have other pictures, which move: without JavaScript, for a
+// reader who asked for less motion, who sees them at rest, and on a page
+// that is opened with `?harvest=off`.
+//
+// The styles below place the two. Where the stage has the shape of
+// STAGE in harvest/sprites.ts, the object and the crate have one scale and
+// fill it. On the first screen of a narrow screen the stage has the height
+// that the text leaves: the object keeps the width of the page, the crate
+// is as large as fits under it, and the object stands as far from the text
+// as from the crate, as nearly as the height allows.
+import { Image } from "astro:assets";
+import { LinkButton } from "@astrojs/starlight/components";
+import stageLoop from "../assets/hero-crate-loop.svg?url";
+import objectLoop from "../assets/hero-object-loop.svg?url";
+import objectImage from "../assets/hero-object.svg";
+import {
+  ARRAY_MOST,
+  OBJECT_HEIGHT,
+  OBJECT_VIEW,
+  PANEL,
+  STAGE_LEAD,
+  panelHeight,
+} from "./harvest/layout";
+import { CRATE, STAGE } from "./harvest/sprites";
+
+const { data } = Astro.locals.starlightRoute.entry;
+const {
+  title = data.title,
+  tagline,
+  image,
+  actions = [],
+  install,
+  license,
+  more,
+  caption,
+} = data.hero ?? {};
+const lead = title.slice(0, -3);
+const emphasis = title.slice(-3);
+const stage = image && "file" in image ? image : undefined;
+
+// The measures of the two images, in units, for the styles.
+const stageView = STAGE.height - OBJECT_HEIGHT + STAGE_LEAD;
+const measures = [
+  `--stage-ratio: ${STAGE.width} / ${STAGE.height}`,
+  `--stage-width: ${STAGE.width}`,
+  // The height of the object, and of its image.
+  `--object: ${OBJECT_HEIGHT}`,
+  `--object-view: ${OBJECT_VIEW}`,
+  // The height of the stage under the object, and of its image.
+  `--under: ${STAGE.height - OBJECT_HEIGHT}`,
+  `--stage-view: ${stageView}`,
+  // From the panel to the end of the object, and from there to the crate.
+  `--gap: ${OBJECT_HEIGHT - PANEL.y - panelHeight(ARRAY_MOST)}`,
+  `--to-crate: ${CRATE.top - OBJECT_HEIGHT}`,
+  // The pictures that move.
+  `--object-loop: url("${objectLoop}")`,
+  `--stage-loop: url("${stageLoop}")`,
+].join("; ");
+---
+
+<div class="hero">
+  <div class="copy sl-flex">
+    <h1 id="_top" data-page-title translate="no">
+      {lead}
+      <span class="emphasis">{emphasis}</span>
+    </h1>
+    {tagline && <p class="tagline">{tagline}</p>}
+    {install && (
+      <div class="install-command" data-install-command>
+        <span class="prompt" aria-hidden="true">
+          $
+        </span>
+        <code>{install}</code>
+        <button type="button" aria-label="Copy the install command">
+          Copy
+        </button>
+        <span class="copy-status visually-hidden" aria-live="polite" />
+      </div>
+    )}
+    {actions.length > 0 && (
+      <div class="actions sl-flex">
+        {actions.map(
+          ({
+            attrs: { class: className, ...attrs } = {},
+            icon,
+            link: href,
+            text,
+            variant,
+          }) => (
+            <LinkButton
+              {href}
+              {variant}
+              icon={icon?.name}
+              class:list={[className]}
+              {...attrs}
+            >
+              {text}
+              {icon?.html && <Fragment set:html={icon.html} />}
+            </LinkButton>
+          ),
+        )}
+      </div>
+    )}
+    {license && (
+      <p class="license">
+        Open source under the <a href={license.link}>{license.text}</a>
+      </p>
+    )}
+  </div>
+  {stage && (
+    <div class:list={["stage", { captioned: caption }]} style={measures}>
+      <div class="scene">
+        {caption && <p class="caption">{caption}</p>}
+        <Image
+          src={objectImage}
+          alt=""
+          width={STAGE.width}
+          height={OBJECT_VIEW}
+          loading="eager"
+          data-harvest-object
+        />
+        <Image
+          src={stage.file}
+          alt={stage.alt ?? ""}
+          width={STAGE.width}
+          height={stageView}
+          loading="eager"
+          fetchpriority="high"
+          data-harvest-stage
+        />
+      </div>
+      <noscript>
+        <style is:inline>
+          [data-harvest-object] {
+            content: var(--object-loop);
+          }
+          [data-harvest-stage] {
+            content: var(--stage-loop);
+          }
+        </style>
+      </noscript>
+    </div>
+  )}
+  {more && (
+    <a class="more" href={more.link}>
+      <span class="visually-hidden">Continue to: {more.text}</span>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22">
+        <path
+          d="M5 8.5 11 14.5 17 8.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </a>
+  )}
+</div>
+
+<script>
+  for (const command of document.querySelectorAll("[data-install-command]")) {
+    const button = command.querySelector("button");
+    const text = command.querySelector("code")?.textContent;
+    const status = command.querySelector(".copy-status");
+    if (!button || !text || !status) continue;
+
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = "Copied";
+        button.textContent = "Copied";
+        setTimeout(() => (button.textContent = "Copy"), 2000);
+      } catch {
+        status.textContent = "Copy unavailable; select the command to copy it.";
+      }
+    });
+  }
+</script>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: 100%;
+    align-items: center;
+    gap: 1.5rem;
+    padding-block: 0.5rem 1rem;
+  }
+
+  .stage {
+    width: min(100%, 22rem);
+    margin-inline: auto;
+    --caption: 0px;
+  }
+
+  /*
+   * The scene, with the two images in it. Its size gives the measures of
+   * what is in it: --pu is the length of one unit of the object, --u of one
+   * unit of the stage with the crate, and --down is how far the object
+   * stands below the top of the scene.
+   */
+  .scene {
+    container-type: inline-size;
+    position: relative;
+    aspect-ratio: var(--stage-ratio);
+    line-height: 0;
+  }
+
+  .scene > :global(*) {
+    --pu: calc(100cqw / var(--stage-width));
+    --u: var(--pu);
+    --down: 0px;
+  }
+
+  .scene :global(img) {
+    position: absolute;
+    display: block;
+    max-width: none;
+  }
+
+  .scene :global([data-harvest-object]) {
+    top: var(--down);
+    left: 0;
+    width: 100%;
+    height: calc(var(--object-view) * var(--pu));
+  }
+
+  /* The image of the stage ends with the stage, in the middle. */
+  .scene :global([data-harvest-stage]) {
+    bottom: 0;
+    left: 50%;
+    width: calc(var(--stage-width) * var(--u));
+    height: calc(var(--stage-view) * var(--u));
+    transform: translateX(-50%);
+  }
+
+  /* Where the animation does not run, the images have the pictures that
+     move. Without JavaScript, the <noscript> above gives them. */
+  :global(.harvest-off) .scene :global([data-harvest-object]) {
+    content: var(--object-loop);
+  }
+
+  :global(.harvest-off) .scene :global([data-harvest-stage]) {
+    content: var(--stage-loop);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scene :global([data-harvest-object]) {
+      content: var(--object-loop);
+    }
+
+    .scene :global([data-harvest-stage]) {
+      content: var(--stage-loop);
+    }
+  }
+
+  /* The line over the images says what they show. A wide screen has the
+     text of the hero beside them, and no line. */
+  .caption {
+    display: none;
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    overflow: hidden;
+    margin: 0 0 0.5rem;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sl-color-gray-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The line has one row, so the styles know its height. */
+  @media (max-width: 49.99rem) {
+    .stage.captioned {
+      --caption: calc(1.4 * var(--sl-text-sm) + 0.5rem);
+      padding-top: var(--caption);
+    }
+
+    .caption {
+      display: block;
+    }
+  }
+
+  .copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.8rem;
+  }
+
+  /* A flex container draws no space between the two halves of the name. */
+  h1 {
+    display: flex;
+    margin: 0;
+    font-size: clamp(3.25rem, 1.6rem + 7vw, 6.25rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--sl-color-white);
+    max-width: 100%;
+  }
+
+  .emphasis {
+    color: var(--sl-color-text-accent);
+  }
+
+  .tagline {
+    margin: 0;
+    font-size: clamp(1rem, 4.4vw, var(--sl-text-2xl));
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--sl-color-text-accent);
+  }
+
+  .actions {
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+  }
+
+  .license {
+    margin: 0.35rem 0 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  .license a {
+    color: var(--sl-color-gray-2);
+    text-decoration-color: var(--sl-color-gray-4);
+    text-underline-offset: 0.2em;
+  }
+
+  .license a:hover,
+  .license a:focus-visible {
+    color: var(--sl-color-text-accent);
+    text-decoration-color: currentColor;
+  }
+
+  .install-command {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: min(100%, 30rem);
+    /* The command stands apart from the tagline above and the actions below. */
+    margin-block: 1.25rem 1rem;
+    padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.55rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .prompt {
+    flex: 0 0 auto;
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-text-accent);
+  }
+
+  .install-command code {
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0;
+    /* On one line, also on a narrow phone. */
+    font-size: clamp(0.6rem, 2.75vw, 0.85rem);
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    background: transparent;
+  }
+
+  .install-command button {
+    flex: 0 0 auto;
+    min-width: 4.25rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--sl-color-accent-high);
+    border-radius: 0.4rem;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+
+  .install-command button:focus-visible {
+    outline: 3px solid var(--sl-color-text-accent);
+    outline-offset: 2px;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* The arrow to what follows the hero, for the first screen of a narrow screen. */
+  .more {
+    display: none;
+  }
+
+  @keyframes more-nudge {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+    }
+    80% {
+      transform: translateY(0.3rem);
+    }
+  }
+
+  /*
+   * A narrow screen shows the hero as its first screen: the name, the install
+   * command, the actions and the licence at the top, the crate at the bottom,
+   * and nothing of the section after it; an arrow at its foot says that the
+   * page goes on, and leads there. 1.5rem is the padding of the page above
+   * the hero. A screen that is too short for the text and the least height
+   * of the stage scrolls.
+   */
+  @media (max-width: 49.99rem) and (min-height: 36rem) {
+    .hero {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.75rem;
+      box-sizing: border-box;
+      min-height: calc(
+        100svh - var(--sl-nav-height) - var(--storekit-notice-height, 0px) -
+          1.5rem
+      );
+      padding-block: 0 0.25rem;
+    }
+
+    .copy {
+      flex: none;
+    }
+
+    /* The stage has the height that the text leaves. */
+    .stage,
+    .stage.captioned {
+      position: relative;
+      flex: 1 1 auto;
+      width: min(100%, 30rem);
+      min-height: calc(15rem + var(--caption));
+      padding-top: 0;
+    }
+
+    .scene {
+      container-type: size;
+      position: absolute;
+      inset: 0;
+      aspect-ratio: auto;
+    }
+
+    /*
+     * The measures follow from the height of the scene. --fit is the
+     * largest crate that fits under the object. --even is the crate with
+     * which the object is as far from the text as from the crate; the crate
+     * is that small only down to eight tenths of the scale of the object.
+     * What height is then left over goes above the object, up to the
+     * distance to the crate, and the rest between the object and the crate.
+     */
+    .scene > :global(*) {
+      --above: 0.75rem;
+      --height: calc(100cqh - var(--caption));
+      --fit: min(
+        var(--pu),
+        calc((var(--height) - var(--object) * var(--pu)) / var(--under))
+      );
+      --even: calc(
+        (
+            var(--above) + var(--height) - (var(--object) + var(--gap)) *
+              var(--pu)
+          ) /
+          (var(--under) + var(--to-crate))
+      );
+      --u: min(var(--fit), max(var(--even), calc(0.8 * var(--pu))));
+      --free: calc(
+        var(--height) - var(--object) * var(--pu) - var(--under) * var(--u)
+      );
+      --down: clamp(
+        0px,
+        calc(
+          (
+              var(--free) + var(--gap) * var(--pu) + var(--to-crate) *
+                var(--u) - var(--above)
+            ) /
+            2
+        ),
+        var(--free)
+      );
+    }
+
+    /* The line goes down with the object. */
+    .caption {
+      top: var(--down);
+      bottom: auto;
+    }
+
+    .scene :global([data-harvest-object]) {
+      top: calc(var(--down) + var(--caption));
+    }
+
+    .install-command {
+      margin-block: 0.4rem 0.25rem;
+    }
+
+    .more {
+      display: flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      width: 3rem;
+      height: 2rem;
+      border-radius: 999px;
+      color: var(--sl-color-gray-3);
+    }
+
+    .more:hover,
+    .more:focus-visible {
+      color: var(--sl-color-text-accent);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .more svg {
+        animation: more-nudge 2.4s ease-in-out infinite;
+      }
+    }
+  }
+
+  @media (min-width: 50rem) {
+    .hero {
+      grid-template-columns: minmax(0, 1.1fr) minmax(18rem, 0.9fr);
+      gap: clamp(2rem, 5vw, 5rem);
+      padding-block: clamp(1rem, 3vmin, 2.5rem) 1rem;
+    }
+
+    .stage {
+      grid-column: 2;
+      grid-row: 1;
+      width: min(100%, 26rem);
+    }
+
+    .copy {
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+
+  /*
+   * The first screen of a wide screen is the hero and the first section of
+   * the page (Section.astro). On a low screen the stage is smaller, down to
+   * a least width, so that the section has room under it.
+   */
+  @media (min-width: 72rem) {
+    .stage {
+      width: min(
+        100%,
+        26rem,
+        max(
+          18rem,
+          calc(
+            (
+                100svh - var(--sl-nav-height) -
+                  var(--storekit-notice-height, 0px) - 26rem
+              ) *
+              var(--stage-ratio)
+          )
+        )
+      );
+    }
+  }
+</style>

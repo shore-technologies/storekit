@@ -1,0 +1,505 @@
+---
+// The steps of a change, on the landing page. A picture of the crate stays
+// beside the steps while they scroll, and shows what the step in view does
+// to the store: the picture changes, the text does not. On a narrow screen
+// the picture stays at the top of the window, over the steps.
+//
+// Without JavaScript the picture shows a saved store. For a reader who asked
+// for less motion it changes from step to step at once.
+import { Code } from "@astrojs/starlight/components";
+import {
+  sceneSheet,
+  sceneSvg,
+  sceneTiming,
+  type SceneName,
+} from "./harvest/scenes";
+
+interface Step {
+  /** The step in a word. */
+  kind: string;
+  title: string;
+  detail: string;
+  /** TypeScript, as it is written: line breaks are kept. */
+  example: string;
+  /** What the picture shows for the step. */
+  scene: SceneName;
+}
+
+interface Props {
+  /** What the list is, for a screen reader. */
+  label: string;
+  steps: Step[];
+}
+
+const { label, steps } = Astro.props;
+---
+
+<div class="journey not-content" data-journey>
+  <div
+    class="picture"
+    data-picture
+    data-save={sceneTiming.save}
+    data-made={sceneTiming.made}
+    data-loosen={sceneTiming.loosen}
+    data-unwind={sceneTiming.unwind}
+  >
+    <Fragment set:html={sceneSheet()} />
+    <Fragment set:html={sceneSvg()} />
+  </div>
+  <ol class="steps" aria-label={label}>
+    {steps.map((step, index) => (
+      <li class="step" data-step={step.scene}>
+        <p class="kicker">
+          <span class="number">{String(index + 1).padStart(2, "0")}</span>
+          {step.kind}
+        </p>
+        <h3>{step.title}</h3>
+        <p class="detail">{step.detail}</p>
+        <div class="example">
+          <Code code={step.example} lang="ts" />
+        </div>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<script>
+  for (const journey of document.querySelectorAll<HTMLElement>(
+    "[data-journey]",
+  )) {
+    const picture = journey.querySelector<HTMLElement>("[data-picture]");
+    const steps = [...journey.querySelectorAll<HTMLElement>("[data-step]")];
+    if (!picture || steps.length === 0) continue;
+
+    // The save, in the milliseconds of its fall: how far it is, since when,
+    // and whether it goes on (1 falls, -1 unwinds). A reader who turns
+    // around in the middle sees it go on from there. The way back is
+    // faster, and shows the coming to rest of the heap in a moment.
+    const length = Number(picture.dataset.save);
+    const made = Number(picture.dataset.made);
+    const loosen = Number(picture.dataset.loosen);
+    const rate = Number(picture.dataset.unwind);
+    const save = steps.findIndex((step) => step.dataset.step === "save");
+    /** The time of the way back at which the picture is as at a time of the fall, and the other way. */
+    const risen = (time: number) =>
+      time >= made
+        ? (loosen * (length - time)) / (length - made)
+        : loosen + (made - time) / rate;
+    const fell = (time: number) =>
+      time <= loosen
+        ? length - (time / loosen) * (length - made)
+        : made - (time - loosen) * rate;
+    let fall = { from: 0, since: 0, way: 0 };
+    const fallen = () => {
+      const passed = performance.now() - fall.since;
+      const time =
+        fall.way > 0
+          ? fall.from + passed
+          : fall.way < 0
+            ? fell(risen(fall.from) + passed)
+            : fall.from;
+      return Math.min(length, Math.max(0, time));
+    };
+
+    let current: HTMLElement | undefined;
+    const activate = (step: HTMLElement) => {
+      if (step === current) return;
+      // On the way back up a step is not played again: the save unwinds.
+      const index = steps.indexOf(step);
+      const back = current && index < steps.indexOf(current);
+      const since = performance.now();
+      if (save < 0 || index > save || (index === save && back)) {
+        fall = { from: length, since, way: 0 };
+      } else if (index === save) {
+        const from = fallen();
+        fall = { from, since, way: 1 };
+        picture.style.setProperty("--wind", `${-Math.round(from)}ms`);
+      } else if (index === save - 1 && back) {
+        const from = fallen();
+        fall = { from, since, way: -1 };
+        picture.style.setProperty("--unwind", `${-Math.round(risen(from))}ms`);
+      } else {
+        fall = { from: 0, since, way: 0 };
+      }
+      current?.removeAttribute("data-active");
+      current = step;
+      step.setAttribute("data-active", "");
+      // The fall and its way back have keyframes of their own, so each
+      // starts when its step comes. The picture is never without a scene:
+      // that is a full crate, and it would show for a moment.
+      picture.toggleAttribute("data-back", Boolean(back));
+      picture.dataset.scene = step.dataset.step;
+    };
+    activate(steps[0]);
+
+    // The active step is the one nearest to the middle of the room under
+    // the picture, or of the window where the picture is beside the steps.
+    let scheduled = false;
+    const update = () => {
+      scheduled = false;
+      const stacked =
+        picture.getBoundingClientRect().width >
+        0.9 * journey.getBoundingClientRect().width;
+      const top = stacked ? picture.getBoundingClientRect().bottom : 0;
+      const middle = (top + window.innerHeight) / 2;
+      let nearest: HTMLElement | undefined;
+      let distance = Number.POSITIVE_INFINITY;
+      for (const step of steps) {
+        const rect = step.getBoundingClientRect();
+        if (rect.bottom <= top || rect.top >= window.innerHeight) continue;
+        const off = Math.abs((rect.top + rect.bottom) / 2 - middle);
+        if (off < distance) {
+          distance = off;
+          nearest = step;
+        }
+      }
+      if (nearest) activate(nearest);
+    };
+    const schedule = () => {
+      if (scheduled) return;
+      scheduled = true;
+      window.requestAnimationFrame(update);
+    };
+    let visible = false;
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) schedule();
+    }).observe(journey);
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (visible) schedule();
+      },
+      { passive: true },
+    );
+    window.addEventListener("resize", schedule);
+    update();
+  }
+</script>
+
+<style>
+  .journey {
+    margin-top: 2rem;
+  }
+
+  /* On a narrow screen the picture stays under the header, and the steps
+     pass under it. */
+  .picture {
+    position: sticky;
+    top: var(--sl-nav-height);
+    z-index: 1;
+    margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
+    padding: 0.75rem 0 0.5rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+    background: var(--sl-color-bg);
+    line-height: 0;
+  }
+
+  .picture :global(svg[viewBox]) {
+    display: block;
+    width: auto;
+    height: 9rem;
+    margin-inline: auto;
+    overflow: visible;
+  }
+
+  .steps {
+    display: grid;
+    gap: 2.75rem;
+    margin: 2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .step {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font: 600 var(--sl-text-xs) / 1.4 var(--__sl-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sl-color-gray-3);
+    transition: color 200ms ease;
+  }
+
+  .step[data-active] .kicker {
+    color: var(--sl-color-text-accent);
+  }
+
+  h3 {
+    margin: 0.35rem 0 0;
+    font-size: var(--sl-text-xl);
+    line-height: 1.3;
+    color: var(--sl-color-white);
+  }
+
+  .detail {
+    margin: 0.45rem 0 0;
+    font-size: var(--sl-text-base);
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+  }
+
+  .example {
+    margin-top: 1rem;
+  }
+
+  .journey :global(.expressive-code) {
+    margin: 0;
+  }
+
+  /* The picture beside the steps, in the middle of the height of the window. */
+  @media (min-width: 60rem) {
+    .journey {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: clamp(2.5rem, 6vw, 6rem);
+      align-items: start;
+    }
+
+    .picture {
+      top: calc(50vh - 9rem);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .picture :global(svg[viewBox]) {
+      width: min(100%, 24rem);
+      height: auto;
+    }
+
+    .steps {
+      gap: 0;
+      margin: 0;
+    }
+
+    /* A line beside the steps: the step in view has it in the accent. */
+    .step {
+      padding: 1.75rem 0 1.75rem 1.5rem;
+      border-inline-start: 2px solid var(--sl-color-gray-5);
+      transition: border-color 200ms ease;
+    }
+
+    .step[data-active] {
+      border-color: var(--sl-color-text-accent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kicker,
+    .step {
+      transition: none;
+    }
+  }
+</style>
+
+<style is:global>
+  /*
+   * The picture of the steps (harvest/scenes.ts). A thing in it has its
+   * place in --x, --y and --turn, where the physics left it; --px and --py
+   * are where it is now, --s its size, and --dy and --spin move it from
+   * there. `data-scene` on the
+   * picture names the step in view; without it the picture shows a saved
+   * store. Things that move together go one after the other, by --i.
+   */
+  .journey .scene-item {
+    --px: var(--x);
+    --py: var(--y);
+    --s: 1;
+    --dx: 0px;
+    --dy: 0px;
+    --spin: 0deg;
+    transform: translate(
+        calc(var(--px) + var(--dx)),
+        calc(var(--py) + var(--dy))
+      )
+      rotate(calc(var(--turn) + var(--spin))) scale(var(--s));
+    transition:
+      transform 620ms cubic-bezier(0.34, 1.3, 0.64, 1),
+      opacity 320ms ease;
+    transition-delay: calc(var(--i) * 70ms);
+  }
+
+  .journey .scene-store,
+  .journey .scene-reader {
+    transition:
+      transform 620ms cubic-bezier(0.3, 0.7, 0.3, 1),
+      opacity 320ms ease;
+  }
+
+  /* Create: the crate is empty. Edit: the state floats over it, smaller,
+     each value with a ring around it: changed and not saved. */
+  .journey [data-scene="create"] .scene-load,
+  .journey [data-scene="edit"] .scene-load {
+    --px: var(--wx);
+    --py: var(--wy);
+    --s: 0.5;
+    --spin: calc(var(--wt) - var(--turn));
+  }
+
+  .journey [data-scene="create"] .scene-load {
+    --dy: -50px;
+    opacity: 0;
+  }
+
+  .journey .scene-pending {
+    fill: none;
+    stroke: var(--storekit-amber);
+    stroke-width: 4;
+    stroke-dasharray: 8 8;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+
+  .journey [data-scene="edit"] .scene-pending {
+    opacity: 1;
+  }
+
+  .journey [data-scene="edit"] .scene-float {
+    animation: scene-float 2.4s ease-in-out infinite;
+    animation-delay: calc(var(--i) * -310ms);
+  }
+
+  /* Save: each thing falls into the crate as the physics of the hero had
+     it; scenes.ts writes those keyframes, and plays them in reverse when
+     the reader scrolls back up to the edit (`data-back`). Sync: the crate of a reader is
+     beside the store, and gets what the store has, a moment later, in the
+     same way. */
+  .journey .scene-reader {
+    opacity: 0;
+    transform: translate(300px, 190px) scale(0.5);
+  }
+
+  .journey [data-scene="sync"] .scene-store {
+    transform: translate(0, 190px) scale(0.5);
+  }
+
+  .journey [data-scene="sync"] .scene-reader {
+    opacity: 1;
+    transform: translate(240px, 190px) scale(0.5);
+  }
+
+  .journey .scene-copy {
+    opacity: 0;
+  }
+
+  .journey [data-scene="sync"] .scene-copy {
+    opacity: 1;
+    transition-delay: 350ms;
+  }
+
+  /* Merge: each side brings a field, and both stay. Before that they are
+     not there. */
+  .journey .scene-ours,
+  .journey .scene-theirs {
+    opacity: 0;
+  }
+
+  .journey .scene-ours {
+    --dx: -150px;
+    --dy: -90px;
+    --spin: -30deg;
+  }
+
+  .journey .scene-theirs {
+    --dx: 150px;
+    --dy: -90px;
+    --spin: 30deg;
+  }
+
+  .journey [data-scene="merge"] .scene-ours,
+  .journey [data-scene="merge"] .scene-theirs,
+  .journey [data-scene="replay"] .scene-ours,
+  .journey [data-scene="replay"] .scene-theirs {
+    --dx: 0px;
+    --dy: 0px;
+    --spin: 0deg;
+    opacity: 1;
+  }
+
+  .journey [data-scene="merge"] .scene-theirs {
+    transition-delay: 150ms;
+  }
+
+  /* The other value for the field comes from the other side, and is
+     turned away. */
+  .journey .scene-rival {
+    opacity: 0;
+  }
+
+  .journey [data-scene="merge"] .scene-rival {
+    animation: scene-rival 1.4s 350ms both;
+  }
+
+  /* Replay: the last writes leave the crate again, the latest first, and
+     stand over it, pale. */
+  .journey [data-scene="replay"] .scene-field,
+  .journey [data-scene="replay"] .scene-ours,
+  .journey [data-scene="replay"] .scene-theirs {
+    --dy: -84px;
+    opacity: 0.3;
+    transition-timing-function: cubic-bezier(0.3, 0.7, 0.3, 1), ease;
+    transition-delay: 0ms;
+  }
+
+  .journey [data-scene="replay"] .scene-theirs {
+    transition-delay: 220ms;
+  }
+
+  .journey [data-scene="replay"] .scene-ours {
+    transition-delay: 440ms;
+  }
+
+  @keyframes scene-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  @keyframes scene-rival {
+    0% {
+      opacity: 0;
+      transform: translate(calc(var(--x) + 150px), calc(var(--y) - 90px))
+        rotate(calc(var(--turn) + 30deg));
+    }
+    15% {
+      opacity: 1;
+    }
+    45% {
+      opacity: 1;
+      transform: translate(calc(var(--x) + 34px), calc(var(--y) - 18px))
+        rotate(var(--turn));
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(var(--x) + 170px), calc(var(--y) - 120px))
+        rotate(calc(var(--turn) + 70deg));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .journey .scene-item,
+    .journey .scene-store,
+    .journey .scene-reader,
+    .journey .scene-pending {
+      transition: none;
+    }
+
+    .journey [data-scene="edit"] .scene-float,
+    .journey [data-scene="merge"] .scene-rival {
+      animation: none;
+    }
+  }
+</style>
