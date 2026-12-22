@@ -1,0 +1,2499 @@
+#pragma version 11
+#pragma typetrack false
+
+// @algorandfoundation/algorand-typescript/arc4/index.d.ts::Contract.approvalProgram() -> uint64:
+main:
+    intcblock 0 2 1 8 TMPL_DELETABLE
+    bytecblock "" "contract_name" 0x151f7c75 ".meta" "o_" "p_" "[" "]" "contract_type" "schema_app_id" 0x002a 0x19166b93 "object" 0x068101 "0123456789"
+    txn ApplicationID
+    bnz main_after_if_else@2
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:80
+    // initialValue: Bytes(""),
+    bytec_0 // ""
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    app_global_put
+    // src/crate.algo.ts:87-90
+    // contract_type = GlobalState<bytes>({
+    //   key: "contract_type",
+    //   initialValue: Bytes("object"),
+    // });
+    bytec 8 // "contract_type"
+    // src/crate.algo.ts:89
+    // initialValue: Bytes("object"),
+    bytec 12 // "object"
+    // src/crate.algo.ts:87-90
+    // contract_type = GlobalState<bytes>({
+    //   key: "contract_type",
+    //   initialValue: Bytes("object"),
+    // });
+    app_global_put
+    // src/crate.algo.ts:97-100
+    // schema_app_id = GlobalState<uint64>({
+    //   key: "schema_app_id",
+    //   initialValue: 0,
+    // });
+    bytec 9 // "schema_app_id"
+    // src/crate.algo.ts:99
+    // initialValue: 0,
+    intc_0 // 0
+    // src/crate.algo.ts:97-100
+    // schema_app_id = GlobalState<uint64>({
+    //   key: "schema_app_id",
+    //   initialValue: 0,
+    // });
+    app_global_put
+    // src/crate.algo.ts:109-112
+    // protocol = GlobalState<bytes>({
+    //   key: "protocol",
+    //   initialValue: Bytes("storekit/1"),
+    // });
+    pushbytess "protocol" "storekit/1"
+    app_global_put
+
+main_after_if_else@2:
+    // src/crate.algo.ts:62
+    // export class Crate extends Contract {
+    txn NumAppArgs
+    bz main_bare_routing@27
+    txn OnCompletion
+    !
+    assert
+    txn ApplicationID
+    assert
+    pushbytess 0x04d56a1a 0xf2ccc6f2 0x0f0656ea 0xd2a6229a 0x5a47cd53 0x5cf93d9f 0xa8617ccd 0xc0850aee 0x8e8900b9 0x6e7b78ba 0x5386c927 0x53013bdb 0x53d29480 0xc1627df0 0x65491354 0x089d0e6d 0x189cfdd4 0x4eff516d // method "set_contract_name(byte[])void", method "set_contract_type(byte[])void", method "set_schema_app_id(uint64)void", method "get_contract_name()byte[]", method "get_contract_type()byte[]", method "get_schema_app_id()uint64", method "set(string,string)void", method "get(string)string", method "remove(string)void", method "set_bytes(string,byte[])void", method "get_bytes(string)byte[]", method "concat(string,string)void", method "list_create(string,uint64,string)void", method "list_append(string,byte[])uint64", method "list_set(string,uint64,byte[])void", method "list_delete(string,uint64)uint64", method "list_drop(string,uint64)uint64", method "reclaim(uint64)void"
+    txna ApplicationArgs 0
+    match setContractName setContractType setSchemaAppId getContractName getContractType getSchemaAppId set get remove setBytes getBytes concat listCreate listAppend listSet listDelete listDrop reclaim
+    err
+
+main_bare_routing@27:
+    // src/crate.algo.ts:62
+    // export class Crate extends Contract {
+    intc_0 // NoOp
+    pushint 5 // DeleteApplication
+    txn OnCompletion
+    match main___algots__.defaultCreate@28 main_onDelete@29
+    err
+
+main_onDelete@29:
+    // src/crate.algo.ts:180
+    // @baremethod({ allowActions: "DeleteApplication" })
+    txn ApplicationID
+    assert
+    // src/crate.algo.ts:183
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:182-185
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:186
+    // assert(TemplateVar<uint64>("DELETABLE"));
+    intc 4 // TMPL_DELETABLE
+    assert
+    // src/crate.algo.ts:189
+    // Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/crate.algo.ts:188-190
+    // const [boxes] = op.AcctParams.acctTotalBoxes(
+    //   Global.currentApplicationAddress,
+    // );
+    acct_params_get AcctTotalBoxes
+    pop
+    // src/crate.algo.ts:191
+    // assert(boxes === 0, "remove every box before deleting");
+    !
+    assert // remove every box before deleting
+    // src/crate.algo.ts:192-200
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_begin
+    // src/crate.algo.ts:194
+    // sender: Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/crate.algo.ts:195
+    // receiver: Global.creatorAddress,
+    global CreatorAddress
+    // src/crate.algo.ts:197
+    // closeRemainderTo: Global.creatorAddress,
+    dup
+    itxn_field CloseRemainderTo
+    // src/crate.algo.ts:196
+    // amount: 0,
+    intc_0 // 0
+    itxn_field Amount
+    itxn_field Receiver
+    itxn_field Sender
+    // src/crate.algo.ts:192-199
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    intc_2 // 1
+    itxn_field TypeEnum
+    // src/crate.algo.ts:198
+    // fee: 0,
+    intc_0 // 0
+    itxn_field Fee
+    // src/crate.algo.ts:192-200
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_submit
+    // src/crate.algo.ts:180
+    // @baremethod({ allowActions: "DeleteApplication" })
+    intc_2 // 1
+    return
+
+main___algots__.defaultCreate@28:
+    // src/crate.algo.ts:62
+    // export class Crate extends Contract {
+    txn ApplicationID
+    !
+    return
+
+
+// _puya_lib.util.ensure_budget(required_budget: uint64, fee_source: uint64) -> void:
+ensure_budget:
+    proto 2 0
+    frame_dig -2
+    pushint 10
+    +
+
+ensure_budget_while_top@1:
+    dup
+    global OpcodeBudget
+    >
+    bz ensure_budget_after_while@6
+    itxn_begin
+    pushint 6 // appl
+    itxn_field TypeEnum
+    pushint 5 // DeleteApplication
+    itxn_field OnCompletion
+    bytec 13 // 0x068101
+    itxn_field ApprovalProgram
+    bytec 13 // 0x068101
+    itxn_field ClearStateProgram
+    frame_dig -1
+    switch ensure_budget_switch_case_0@3 ensure_budget_switch_case_1@4
+
+ensure_budget_switch_case_next@5:
+    itxn_submit
+    b ensure_budget_while_top@1
+
+ensure_budget_switch_case_1@4:
+    global MinTxnFee
+    itxn_field Fee
+    b ensure_budget_switch_case_next@5
+
+ensure_budget_switch_case_0@3:
+    intc_0 // 0
+    itxn_field Fee
+    b ensure_budget_switch_case_next@5
+
+ensure_budget_after_while@6:
+    retsub
+
+
+// src/superbox/types.algo.ts::au16(num: uint64) -> bytes:
+au16:
+    // src/superbox/types.algo.ts:30
+    // export function au16(num: uint64) {
+    proto 1 1
+    // src/superbox/types.algo.ts:31
+    // return new Uint16(num)
+    frame_dig -1
+    itob
+    dup
+    bitlen
+    pushint 16
+    <=
+    assert // overflow
+    extract 6 2
+    retsub
+
+
+// src/superbox/utils.algo.ts::itoa(i: uint64) -> bytes:
+itoa:
+    // src/superbox/utils.algo.ts:9
+    // export function itoa(i: uint64): string {
+    proto 1 1
+    // src/superbox/utils.algo.ts:12
+    // if (i < radix) {
+    frame_dig -1
+    // src/superbox/utils.algo.ts:11
+    // const radix = digits.length
+    pushint 10
+    // src/superbox/utils.algo.ts:12
+    // if (i < radix) {
+    <
+    bz itoa_after_if_else@2
+    // src/superbox/utils.algo.ts:13
+    // return digits.at(i).toString()
+    bytec 14 // "0123456789"
+    frame_dig -1
+    intc_2 // 1
+    extract3
+    retsub
+
+itoa_after_if_else@2:
+    // src/superbox/utils.algo.ts:15
+    // return itoa(i / radix).concat(digits.at(i % radix).toString())
+    frame_dig -1
+    // src/superbox/utils.algo.ts:11
+    // const radix = digits.length
+    pushint 10
+    // src/superbox/utils.algo.ts:15
+    // return itoa(i / radix).concat(digits.at(i % radix).toString())
+    /
+    callsub itoa
+    frame_dig -1
+    // src/superbox/utils.algo.ts:11
+    // const radix = digits.length
+    pushint 10
+    // src/superbox/utils.algo.ts:15
+    // return itoa(i / radix).concat(digits.at(i % radix).toString())
+    %
+    bytec 14 // "0123456789"
+    swap
+    intc_2 // 1
+    extract3
+    concat
+    retsub
+
+
+// src/superbox/utils.algo.ts::sbMetaBoxValue(name: bytes) -> bytes:
+sbMetaBoxValue:
+    // src/superbox/utils.algo.ts:52
+    // export function sbMetaBoxValue(name: string): SuperboxMeta {
+    proto 1 1
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    frame_dig -1
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/utils.algo.ts:54
+    // assert(metaBox.exists, 'ERR:SBNEXIST')
+    dup
+    box_len
+    bury 1
+    assert // ERR:SBNEXIST
+    // src/superbox/utils.algo.ts:55
+    // return metaBox.value
+    box_get
+    pop
+    retsub
+
+
+// src/superbox/superbox.algo.ts::sbGetMeta(name: bytes) -> bytes:
+sbGetMeta:
+    // src/superbox/superbox.algo.ts:128
+    // export function sbGetMeta(name: string): SuperboxMeta {
+    proto 1 1
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    frame_dig -1
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/superbox.algo.ts:130
+    // assert(meta.exists, 'ERR:NOMETA')
+    dup
+    box_len
+    bury 1
+    assert // ERR:NOMETA
+    // src/superbox/superbox.algo.ts:131
+    // return meta.value
+    box_get
+    pop
+    retsub
+
+
+// src/superbox/superbox.algo.ts::sbGetLocation(name: bytes, valueIndex: uint64) -> bytes:
+sbGetLocation:
+    // src/superbox/superbox.algo.ts:215
+    // export function sbGetLocation(name: string, valueIndex: uint64): [BoxNum, ByteOffset] {
+    proto 2 1
+    // src/superbox/superbox.algo.ts:216
+    // const meta = sbMetaBoxValue(name)
+    frame_dig -2
+    callsub sbMetaBoxValue
+    // src/superbox/superbox.algo.ts:217
+    // const valueSize = meta.valueSize.asUint64()
+    dup
+    pushint 18
+    extract_uint64
+    // src/superbox/superbox.algo.ts:218
+    // const totalBoxes = meta.boxByteLengths.length
+    dig 1
+    intc_0 // 0
+    extract_uint16
+    dig 2
+    pushint 26
+    extract_uint16
+    dig 3
+    cover 2
+    substring3
+    dup
+    cover 3
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    cover 2
+    // src/superbox/superbox.algo.ts:221
+    // let byteIndex: uint64 = valueIndex * valueSize
+    frame_dig -1
+    dig 1
+    *
+    dup
+    cover 3
+    // src/superbox/superbox.algo.ts:224
+    // assert(byteIndex + valueSize <= meta.totalByteLength.asUint64(), 'ERR:OOB')
+    +
+    swap
+    intc_1 // 2
+    extract_uint64
+    <=
+    assert // ERR:OOB
+    // src/superbox/superbox.algo.ts:226
+    // let elapsedBytes: uint64 = 0
+    intc_0 // 0
+    // src/superbox/superbox.algo.ts:227
+    // for (let i: uint64 = 0; i < totalBoxes; i++) {
+    dup
+
+sbGetLocation_while_top@1:
+    // src/superbox/superbox.algo.ts:227
+    // for (let i: uint64 = 0; i < totalBoxes; i++) {
+    dupn 2
+    dig 5
+    <
+    assert // never?
+    // src/superbox/superbox.algo.ts:228
+    // const boxSize = meta.boxByteLengths[i].asUint64()
+    dig 5
+    extract 2 0
+    swap
+    intc_1 // 2
+    *
+    extract_uint16
+    dup
+    // src/superbox/superbox.algo.ts:229
+    // if (boxSize + elapsedBytes > byteIndex) {
+    dig 3
+    +
+    dig 4
+    >
+    bz sbGetLocation_else_body@4
+    pop
+    // src/superbox/superbox.algo.ts:231
+    // return [i, byteIndex - elapsedBytes]
+    cover 2
+    -
+    swap
+    itob
+    swap
+    itob
+    concat
+    frame_bury 0
+    retsub
+
+sbGetLocation_else_body@4:
+    // src/superbox/superbox.algo.ts:233
+    // elapsedBytes += boxSize
+    uncover 2
+    +
+    swap
+    // src/superbox/superbox.algo.ts:227
+    // for (let i: uint64 = 0; i < totalBoxes; i++) {
+    intc_2 // 1
+    +
+    b sbGetLocation_while_top@1
+
+
+// src/crate.algo.ts::Crate.setContractName[routing]() -> void:
+setContractName:
+    // src/crate.algo.ts:115
+    // @abimethod({ name: "set_contract_name" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:118
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:117-120
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:121
+    // assert(name !== Bytes(""), "contract_name must not be empty");
+    dup
+    bytec_0 // ""
+    !=
+    assert // contract_name must not be empty
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:122
+    // this.contract_name.value = name;
+    swap
+    app_global_put
+    // src/crate.algo.ts:115
+    // @abimethod({ name: "set_contract_name" })
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.setContractType[routing]() -> void:
+setContractType:
+    // src/crate.algo.ts:126
+    // @abimethod({ name: "set_contract_type" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    dup
+    // src/crate.algo.ts:129
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:128-131
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:133
+    // contract_type === Bytes("object") || contract_type === Bytes("schema"),
+    bytec 12 // "object"
+    ==
+    bnz setContractType_bool_true@3
+    dup
+    pushbytes "schema"
+    ==
+    bz setContractType_bool_false@4
+
+setContractType_bool_true@3:
+    intc_2 // 1
+
+setContractType_bool_merge@5:
+    // src/crate.algo.ts:132-135
+    // assert(
+    //   contract_type === Bytes("object") || contract_type === Bytes("schema"),
+    //   "contract_type must be 'object' or 'schema'",
+    // );
+    assert // contract_type must be 'object' or 'schema'
+    // src/crate.algo.ts:87-90
+    // contract_type = GlobalState<bytes>({
+    //   key: "contract_type",
+    //   initialValue: Bytes("object"),
+    // });
+    bytec 8 // "contract_type"
+    // src/crate.algo.ts:136
+    // this.contract_type.value = contract_type;
+    swap
+    app_global_put
+    // src/crate.algo.ts:126
+    // @abimethod({ name: "set_contract_type" })
+    intc_2 // 1
+    return
+
+setContractType_bool_false@4:
+    intc_0 // 0
+    b setContractType_bool_merge@5
+
+
+// src/crate.algo.ts::Crate.setSchemaAppId[routing]() -> void:
+setSchemaAppId:
+    // src/crate.algo.ts:143
+    // @abimethod({ name: "set_schema_app_id" })
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/crate.algo.ts:146
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:145-148
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:97-100
+    // schema_app_id = GlobalState<uint64>({
+    //   key: "schema_app_id",
+    //   initialValue: 0,
+    // });
+    bytec 9 // "schema_app_id"
+    // src/crate.algo.ts:149
+    // this.schema_app_id.value = app_id;
+    swap
+    app_global_put
+    // src/crate.algo.ts:143
+    // @abimethod({ name: "set_schema_app_id" })
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.getContractName[routing]() -> void:
+getContractName:
+    // src/crate.algo.ts:155
+    // return this.contract_name.value;
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:155
+    // return this.contract_name.value;
+    app_global_get_ex
+    assert // check GlobalState exists
+    // src/crate.algo.ts:153
+    // @abimethod({ name: "get_contract_name", readonly: true })
+    dup
+    len
+    itob
+    extract 6 2
+    swap
+    concat
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.getContractType[routing]() -> void:
+getContractType:
+    // src/crate.algo.ts:161
+    // return this.contract_type.value;
+    intc_0 // 0
+    // src/crate.algo.ts:87-90
+    // contract_type = GlobalState<bytes>({
+    //   key: "contract_type",
+    //   initialValue: Bytes("object"),
+    // });
+    bytec 8 // "contract_type"
+    // src/crate.algo.ts:161
+    // return this.contract_type.value;
+    app_global_get_ex
+    assert // check GlobalState exists
+    // src/crate.algo.ts:159
+    // @abimethod({ name: "get_contract_type", readonly: true })
+    dup
+    len
+    itob
+    extract 6 2
+    swap
+    concat
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.getSchemaAppId[routing]() -> void:
+getSchemaAppId:
+    // src/crate.algo.ts:167
+    // return this.schema_app_id.value;
+    intc_0 // 0
+    // src/crate.algo.ts:97-100
+    // schema_app_id = GlobalState<uint64>({
+    //   key: "schema_app_id",
+    //   initialValue: 0,
+    // });
+    bytec 9 // "schema_app_id"
+    // src/crate.algo.ts:167
+    // return this.schema_app_id.value;
+    app_global_get_ex
+    assert // check GlobalState exists
+    // src/crate.algo.ts:165
+    // @abimethod({ name: "get_schema_app_id", readonly: true })
+    itob
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.set[routing]() -> void:
+set:
+    // src/crate.algo.ts:204
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:207
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:206-209
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:210
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:210
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    app_global_get_ex
+    assert // check GlobalState exists
+    bytec_0 // ""
+    !=
+    assert // contract_name is required
+    // src/crate.algo.ts:68
+    // public = BoxMap<string, string>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    dig 2
+    concat
+    // src/crate.algo.ts:211
+    // this.public(path).value = value;
+    dup
+    box_del
+    pop
+    dig 1
+    box_put
+    // src/crate.algo.ts:215
+    // length: written.length,
+    dup
+    len
+    // src/crate.algo.ts:216
+    // digest: op.sha256(written),
+    swap
+    sha256
+    // src/crate.algo.ts:213-217
+    // emit<Written>({
+    //   path,
+    //   length: written.length,
+    //   digest: op.sha256(written),
+    // });
+    dig 2
+    len
+    itob
+    extract 6 2
+    uncover 3
+    concat
+    uncover 2
+    itob
+    bytec 10 // 0x002a
+    swap
+    concat
+    uncover 2
+    concat
+    swap
+    concat
+    bytec 11 // method "Written(string,uint64,byte[32])"
+    swap
+    concat
+    log
+    // src/crate.algo.ts:204
+    // @abimethod()
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.get[routing]() -> void:
+get:
+    // src/crate.algo.ts:223
+    // @abimethod({ readonly: true })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:68
+    // public = BoxMap<string, string>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    swap
+    concat
+    // src/crate.algo.ts:225
+    // assert(this.public(path).exists, "the box does not exist");
+    dup
+    box_len
+    bury 1
+    assert // the box does not exist
+    // src/crate.algo.ts:226
+    // return this.public(path).value;
+    box_get
+    pop
+    // src/crate.algo.ts:223
+    // @abimethod({ readonly: true })
+    dup
+    len
+    itob
+    extract 6 2
+    swap
+    concat
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.remove[routing]() -> void:
+remove:
+    // src/crate.algo.ts:230
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    dup
+    // src/crate.algo.ts:233
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:232-235
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:236
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:236
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    app_global_get_ex
+    assert // check GlobalState exists
+    bytec_0 // ""
+    !=
+    assert // contract_name is required
+    // src/crate.algo.ts:68
+    // public = BoxMap<string, string>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    swap
+    concat
+    dup
+    // src/crate.algo.ts:237
+    // if (this.public(path).exists) {
+    box_len
+    bury 1
+    bz remove_after_if_else@3
+    // src/crate.algo.ts:238
+    // this.public(path).delete();
+    dup
+    box_del
+    pop
+    // src/crate.algo.ts:239
+    // emit<Removed>({ path });
+    dig 1
+    dup
+    len
+    itob
+    extract 6 2
+    swap
+    concat
+    pushbytes 0x4cc858960002
+    swap
+    concat
+    log
+
+remove_after_if_else@3:
+    // src/crate.algo.ts:230
+    // @abimethod()
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.setBytes[routing]() -> void:
+setBytes:
+    // src/crate.algo.ts:247
+    // @abimethod({ name: "set_bytes" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:250
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:249-252
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:253
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:253
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    app_global_get_ex
+    assert // check GlobalState exists
+    bytec_0 // ""
+    !=
+    assert // contract_name is required
+    // src/crate.algo.ts:75
+    // bin = BoxMap<string, bytes>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    dig 2
+    concat
+    // src/crate.algo.ts:254
+    // this.bin(path).value = value;
+    dup
+    box_del
+    pop
+    dig 1
+    box_put
+    // src/crate.algo.ts:255
+    // emit<Written>({ path, length: value.length, digest: op.sha256(value) });
+    dup
+    len
+    swap
+    sha256
+    dig 2
+    len
+    itob
+    extract 6 2
+    uncover 3
+    concat
+    uncover 2
+    itob
+    bytec 10 // 0x002a
+    swap
+    concat
+    uncover 2
+    concat
+    swap
+    concat
+    bytec 11 // method "Written(string,uint64,byte[32])"
+    swap
+    concat
+    log
+    // src/crate.algo.ts:247
+    // @abimethod({ name: "set_bytes" })
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.getBytes[routing]() -> void:
+getBytes:
+    // src/crate.algo.ts:259
+    // @abimethod({ name: "get_bytes", readonly: true })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:75
+    // bin = BoxMap<string, bytes>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    swap
+    concat
+    // src/crate.algo.ts:261
+    // assert(this.bin(path).exists, "the box does not exist");
+    dup
+    box_len
+    bury 1
+    assert // the box does not exist
+    // src/crate.algo.ts:262
+    // return this.bin(path).value;
+    box_get
+    pop
+    // src/crate.algo.ts:259
+    // @abimethod({ name: "get_bytes", readonly: true })
+    dup
+    len
+    itob
+    extract 6 2
+    swap
+    concat
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.concat[routing]() -> void:
+concat:
+    // src/crate.algo.ts:266
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:269
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:268-271
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:272
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:272
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    app_global_get_ex
+    assert // check GlobalState exists
+    bytec_0 // ""
+    !=
+    assert // contract_name is required
+    // src/crate.algo.ts:68
+    // public = BoxMap<string, string>({ keyPrefix: "o_" });
+    bytec 4 // "o_"
+    dig 2
+    concat
+    // src/crate.algo.ts:273
+    // assert(this.public(path).exists, "the box does not exist");
+    dup
+    box_len
+    bury 1
+    assert // the box does not exist
+    // src/crate.algo.ts:274
+    // this.public(path).value = this.public(path).value + value;
+    dup
+    box_get
+    pop
+    dig 2
+    concat
+    dig 1
+    box_del
+    pop
+    dig 1
+    swap
+    box_put
+    // src/crate.algo.ts:277
+    // length: this.bin(path).length,
+    box_len
+    pop
+    swap
+    // src/crate.algo.ts:278
+    // digest: op.sha256(Bytes(value)),
+    sha256
+    // src/crate.algo.ts:275-279
+    // emit<Written>({
+    //   path,
+    //   length: this.bin(path).length,
+    //   digest: op.sha256(Bytes(value)),
+    // });
+    dig 2
+    len
+    itob
+    extract 6 2
+    uncover 3
+    concat
+    uncover 2
+    itob
+    bytec 10 // 0x002a
+    swap
+    concat
+    uncover 2
+    concat
+    swap
+    concat
+    bytec 11 // method "Written(string,uint64,byte[32])"
+    swap
+    concat
+    log
+    // src/crate.algo.ts:266
+    // @abimethod()
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.listCreate[routing]() -> void:
+listCreate:
+    // src/crate.algo.ts:307
+    // @abimethod({ name: "list_create" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    dup
+    txna ApplicationArgs 3
+    dup
+    cover 3
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    swap
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    // src/crate.algo.ts:309
+    // this.onlyNamedCreator();
+    callsub onlyNamedCreator
+    // src/crate.algo.ts:311
+    // record_size > 0 && record_size <= LIST_BOX_SIZE,
+    bz listCreate_bool_false@4
+    dup
+    pushint 2048
+    <=
+    bz listCreate_bool_false@4
+    intc_2 // 1
+
+listCreate_bool_merge@5:
+    // src/crate.algo.ts:310-313
+    // assert(
+    //   record_size > 0 && record_size <= LIST_BOX_SIZE,
+    //   "record_size must be between 1 and 2048",
+    // );
+    assert // record_size must be between 1 and 2048
+    // src/crate.algo.ts:314
+    // sbCreate("p_" + path, LIST_BOX_SIZE, record_size, record_type);
+    bytec 5 // "p_"
+    uncover 3
+    concat
+    // src/superbox/types.algo.ts:35
+    // return new Uint64(num)
+    swap
+    itob
+    // src/superbox/superbox.algo.ts:14-20
+    // const meta = new SuperboxMeta({
+    //   totalByteLength: au64(0),
+    //   maxBoxSize: au64(maxBoxSize),
+    //   boxByteLengths: new DynamicArray<Uint16>(),
+    //   valueSize: au64(valueSize),
+    //   valueSchema: new Str(valueSchema),
+    // })
+    pushbytes 0x001c00000000000000000000000000000800
+    swap
+    concat
+    pushbytes 0x001e0000
+    concat
+    uncover 2
+    concat
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    swap
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/superbox.algo.ts:22
+    // assert(!metaBox.exists, 'ERR:SBEXISTS')
+    dup
+    box_len
+    bury 1
+    !
+    assert // ERR:SBEXISTS
+    // src/superbox/superbox.algo.ts:23
+    // metaBox.value = clone(meta)
+    dup
+    box_del
+    pop
+    swap
+    box_put
+    // src/crate.algo.ts:307
+    // @abimethod({ name: "list_create" })
+    intc_2 // 1
+    return
+
+listCreate_bool_false@4:
+    intc_0 // 0
+    b listCreate_bool_merge@5
+
+
+// src/crate.algo.ts::Crate.listAppend[routing]() -> void:
+listAppend:
+    bytec_0 // ""
+    // src/crate.algo.ts:321
+    // @abimethod({ name: "list_append" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    dup
+    cover 2
+    // src/crate.algo.ts:323
+    // this.onlyNamedCreator();
+    callsub onlyNamedCreator
+    // src/crate.algo.ts:324
+    // const name = "p_" + path;
+    bytec 5 // "p_"
+    uncover 2
+    concat
+    dup
+    cover 2
+    // src/crate.algo.ts:325
+    // this.budgetFor(name, 450, 1);
+    dup
+    pushint 450
+    intc_2 // 1
+    callsub budgetFor
+    // src/superbox/superbox.algo.ts:33
+    // const meta = sbMetaBoxValue(name)
+    callsub sbMetaBoxValue
+    dup
+    cover 2
+    // src/superbox/superbox.algo.ts:34
+    // const maxBoxSize = meta.maxBoxSize.asUint64()
+    dup
+    pushint 10
+    extract_uint64
+    cover 2
+    // src/superbox/superbox.algo.ts:35
+    // const valueSize = meta.valueSize.asUint64()
+    dup
+    pushint 18
+    extract_uint64
+    dup
+    cover 5
+    // src/superbox/superbox.algo.ts:38
+    // assert(data.length % valueSize === 0, 'ERR:DATALEN')
+    uncover 2
+    len
+    dup
+    cover 6
+    swap
+    %
+    !
+    assert // ERR:DATALEN
+    // src/superbox/superbox.algo.ts:40
+    // let currentBoxNum: uint64 = meta.boxByteLengths.length === 0 ? 0 : meta.boxByteLengths.length - 1
+    dup
+    intc_0 // 0
+    extract_uint16
+    dig 1
+    pushint 26
+    extract_uint16
+    substring3
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    dup
+    bnz listAppend_ternary_false@3
+    pop
+    intc_0 // 0
+
+listAppend_ternary_merge@4:
+    // src/superbox/superbox.algo.ts:42
+    // let dataWritten: uint64 = 0
+    intc_0 // 0
+
+listAppend_while_top@5:
+    // src/superbox/superbox.algo.ts:44
+    // while (dataWritten < data.length) {
+    dup
+    dig 6
+    <
+    // src/superbox/superbox.algo.ts:44-58
+    // while (dataWritten < data.length) {
+    //   const dataBox = sbDataBoxRef(name, currentBoxNum)
+    //   const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    // 
+    //   if (meta.boxByteLengths.length === currentBoxNum) {
+    //     // new box
+    //     meta.boxByteLengths.push(au16(chunkWritten))
+    //   } else {
+    //     // existing box
+    //     meta.boxByteLengths[currentBoxNum] = au16(meta.boxByteLengths[currentBoxNum].asUint64() + chunkWritten)
+    //   }
+    // 
+    //   dataWritten += chunkWritten
+    //   currentBoxNum++
+    // }
+    bz listAppend_after_while@21
+    // src/superbox/utils.algo.ts:25
+    // return Bytes(name).concat(Bytes('[')).concat(Bytes(itoa(num))).concat(Bytes(']'))
+    dig 6
+    bytec 6 // "["
+    concat
+    dig 2
+    callsub itoa
+    concat
+    bytec 7 // "]"
+    concat
+    dup
+    // src/superbox/superbox.algo.ts:46
+    // const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    dig 2
+    dup
+    dig 9
+    dup
+    cover 3
+    >=
+    dig 1
+    dig 3
+    uncover 2
+    select
+    swap
+    dig 7
+    +
+    dup
+    dig 3
+    >=
+    swap
+    uncover 3
+    uncover 2
+    select
+    dup
+    dig 2
+    <
+    dig 2
+    swap
+    select
+    dig 11
+    cover 2
+    substring3
+    cover 4
+    // src/superbox/superbox.algo.ts:77
+    // if (box.exists) {
+    box_len
+    bury 1
+    bz listAppend_else_body@14
+    // src/superbox/superbox.algo.ts:79
+    // let capacity: uint64 = maxBoxSize - box.length
+    dup
+    box_len
+    assert // Box must have value
+    dig 5
+    swap
+    -
+    dup
+    // src/superbox/superbox.algo.ts:81
+    // if (capacity < valueSize) return 0
+    dig 8
+    <
+    bz listAppend_after_if_else@9
+    popn 2
+    uncover 2
+    pop
+    intc_0 // 0
+
+listAppend_after_inlined_src/superbox/superbox.algo.ts::appendBox@17:
+    // src/superbox/superbox.algo.ts:48
+    // if (meta.boxByteLengths.length === currentBoxNum) {
+    dig 4
+    dup
+    intc_0 // 0
+    extract_uint16
+    dup
+    cover 2
+    cover 10
+    dup
+    pushint 26
+    extract_uint16
+    dup
+    cover 12
+    swap
+    cover 2
+    substring3
+    dup
+    cover 4
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    dup
+    dig 4
+    ==
+    bz listAppend_else_body@19
+    // src/superbox/superbox.algo.ts:50
+    // meta.boxByteLengths.push(au16(chunkWritten))
+    dig 1
+    callsub au16
+    swap
+    // src/superbox/superbox.algo.ts:50
+    // meta.boxByteLengths.push(au16(chunkWritten))
+    intc_2 // 1
+    +
+    itob
+    extract 6 0
+    uncover 5
+    swap
+    replace2 0
+    swap
+    concat
+    // src/superbox/superbox.algo.ts:50
+    // meta.boxByteLengths.push(au16(chunkWritten))
+    uncover 5
+    dup
+    cover 2
+    intc_0 // 0
+    uncover 11
+    dup
+    cover 5
+    extract3
+    dig 1
+    concat
+    dig 2
+    len
+    uncover 3
+    uncover 12
+    dup
+    cover 3
+    uncover 2
+    substring3
+    uncover 2
+    swap
+    concat
+    dig 1
+    uncover 4
+    -
+    uncover 3
+    len
+    uncover 3
+    +
+    swap
+    -
+    itob
+    extract 6 2
+    replace2 26
+    cover 4
+
+listAppend_after_if_else@20:
+    // src/superbox/superbox.algo.ts:56
+    // dataWritten += chunkWritten
+    +
+    // src/superbox/superbox.algo.ts:57
+    // currentBoxNum++
+    swap
+    intc_2 // 1
+    +
+    swap
+    b listAppend_while_top@5
+
+listAppend_else_body@19:
+    pop
+    // src/superbox/superbox.algo.ts:53
+    // meta.boxByteLengths[currentBoxNum] = au16(meta.boxByteLengths[currentBoxNum].asUint64() + chunkWritten)
+    uncover 3
+    dup
+    extract 2 0
+    dig 4
+    intc_1 // 2
+    *
+    swap
+    dig 1
+    extract_uint16
+    dig 3
+    +
+    callsub au16
+    swap
+    intc_1 // 2
+    +
+    swap
+    replace3 // on error: index access is out of bounds
+    uncover 5
+    dup
+    cover 2
+    intc_0 // 0
+    uncover 11
+    dup
+    cover 5
+    extract3
+    dig 1
+    concat
+    dig 2
+    len
+    uncover 3
+    uncover 12
+    dup
+    cover 3
+    uncover 2
+    substring3
+    uncover 2
+    swap
+    concat
+    dig 1
+    uncover 4
+    -
+    uncover 3
+    len
+    uncover 3
+    +
+    swap
+    -
+    itob
+    extract 6 2
+    replace2 26
+    cover 4
+    b listAppend_after_if_else@20
+
+listAppend_after_if_else@9:
+    // src/superbox/superbox.algo.ts:83
+    // if (capacity % valueSize !== 0) {
+    dup
+    dig 8
+    %
+    dup
+    bury 13
+    bz listAppend_after_if_else@11
+    // src/superbox/superbox.algo.ts:84
+    // capacity -= capacity % valueSize
+    dig 11
+    -
+
+listAppend_after_if_else@11:
+    // src/superbox/superbox.algo.ts:86
+    // if (data.length > capacity) {
+    dig 4
+    len
+    dup
+    dig 2
+    >
+    bz listAppend_else_body@13
+    // src/superbox/superbox.algo.ts:88
+    // const originalBoxLength = box.length
+    uncover 2
+    dup
+    box_len
+    assert // Box must have value
+    // src/superbox/superbox.algo.ts:89
+    // box.resize(box.length + capacity)
+    dup
+    uncover 4
+    dup
+    cover 3
+    +
+    dig 3
+    swap
+    box_resize
+    // src/superbox/superbox.algo.ts:90
+    // box.replace(originalBoxLength, data.slice(0, capacity))
+    intc_0 // 0
+    uncover 4
+    dup
+    cover 2
+    >=
+    intc_0 // 0
+    dig 2
+    uncover 2
+    select
+    dig 3
+    dig 2
+    >=
+    dig 4
+    uncover 3
+    uncover 2
+    select
+    uncover 7
+    cover 2
+    substring3
+    uncover 3
+    cover 2
+    box_replace
+    // src/superbox/superbox.algo.ts:46
+    // const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    b listAppend_after_inlined_src/superbox/superbox.algo.ts::appendBox@17
+
+listAppend_else_body@13:
+    bury 1
+    // src/superbox/superbox.algo.ts:94
+    // const originalBoxLength = box.length
+    swap
+    dup
+    box_len
+    assert // Box must have value
+    // src/superbox/superbox.algo.ts:95
+    // box.resize(box.length + data.length)
+    dup
+    dig 3
+    +
+    dig 2
+    swap
+    box_resize
+    // src/superbox/superbox.algo.ts:96
+    // box.replace(originalBoxLength, data)
+    uncover 5
+    box_replace
+    // src/superbox/superbox.algo.ts:46
+    // const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    b listAppend_after_inlined_src/superbox/superbox.algo.ts::appendBox@17
+
+listAppend_else_body@14:
+    // src/superbox/superbox.algo.ts:103
+    // if (capacity % valueSize !== 0) {
+    dig 4
+    dig 7
+    %
+    dup
+    bnz listAppend_if_body@15
+    pop
+    dig 4
+
+listAppend_after_if_else@16:
+    // src/superbox/superbox.algo.ts:106
+    // const dataToWrite = data.slice(0, capacity)
+    uncover 4
+    dup
+    len
+    intc_0 // 0
+    dig 1
+    >=
+    intc_0 // 0
+    dig 2
+    uncover 2
+    select
+    uncover 3
+    dup
+    dig 3
+    >=
+    swap
+    uncover 3
+    uncover 2
+    select
+    substring3
+    // src/superbox/superbox.algo.ts:107
+    // box.value = dataToWrite
+    swap
+    dup
+    box_del
+    pop
+    dig 1
+    box_put
+    // src/superbox/superbox.algo.ts:108
+    // return dataToWrite.length
+    len
+    // src/superbox/superbox.algo.ts:46
+    // const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    b listAppend_after_inlined_src/superbox/superbox.algo.ts::appendBox@17
+
+listAppend_if_body@15:
+    // src/superbox/superbox.algo.ts:104
+    // capacity -= capacity % valueSize
+    dig 5
+    swap
+    -
+    b listAppend_after_if_else@16
+
+listAppend_after_while@21:
+    bury 1
+    bury 1
+    uncover 2
+    pop
+    uncover 2
+    pop
+    // src/superbox/superbox.algo.ts:59
+    // meta.totalByteLength = au64(meta.totalByteLength.asUint64() + dataWritten)
+    swap
+    dup
+    intc_1 // 2
+    extract_uint64
+    uncover 2
+    +
+    // src/superbox/types.algo.ts:35
+    // return new Uint64(num)
+    itob
+    // src/superbox/superbox.algo.ts:59
+    // meta.totalByteLength = au64(meta.totalByteLength.asUint64() + dataWritten)
+    replace2 2
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    swap
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/superbox.algo.ts:62
+    // metaBox.delete()
+    dup
+    box_del
+    pop
+    // src/superbox/superbox.algo.ts:63
+    // metaBox.value = clone(meta)
+    dup
+    box_del
+    pop
+    dig 1
+    box_put
+    // src/superbox/superbox.algo.ts:65
+    // return meta.totalByteLength.asUint64()
+    extract 2 8
+    // src/crate.algo.ts:321
+    // @abimethod({ name: "list_append" })
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+listAppend_ternary_false@3:
+    // src/superbox/superbox.algo.ts:40
+    // let currentBoxNum: uint64 = meta.boxByteLengths.length === 0 ? 0 : meta.boxByteLengths.length - 1
+    intc_2 // 1
+    -
+    b listAppend_ternary_merge@4
+
+
+// src/crate.algo.ts::Crate.listSet[routing]() -> void:
+listSet:
+    // src/crate.algo.ts:330
+    // @abimethod({ name: "list_set" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    txna ApplicationArgs 3
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    // src/crate.algo.ts:332
+    // this.onlyNamedCreator();
+    callsub onlyNamedCreator
+    // src/crate.algo.ts:333
+    // const name = "p_" + path;
+    bytec 5 // "p_"
+    uncover 3
+    concat
+    // src/crate.algo.ts:335
+    // record.length === sbGetMeta(name).valueSize.asUint64(),
+    dig 1
+    len
+    dig 1
+    callsub sbGetMeta
+    pushint 18
+    extract_uint64
+    ==
+    // src/crate.algo.ts:334-337
+    // assert(
+    //   record.length === sbGetMeta(name).valueSize.asUint64(),
+    //   "the record has the wrong size",
+    // );
+    assert // the record has the wrong size
+    // src/crate.algo.ts:338
+    // this.budgetFor(name, 150, 24);
+    dup
+    pushints 150 24
+    callsub budgetFor
+    // src/crate.algo.ts:339
+    // const [box, offset] = sbGetLocation(name, index);
+    dup
+    uncover 3
+    callsub sbGetLocation
+    dup
+    intc_0 // 0
+    extract_uint64
+    swap
+    intc_3 // 8
+    extract_uint64
+    // src/superbox/utils.algo.ts:25
+    // return Bytes(name).concat(Bytes('[')).concat(Bytes(itoa(num))).concat(Bytes(']'))
+    uncover 2
+    bytec 6 // "["
+    concat
+    uncover 2
+    callsub itoa
+    concat
+    bytec 7 // "]"
+    concat
+    // src/crate.algo.ts:340
+    // sbDataBoxRef(name, box).replace(offset, record);
+    swap
+    uncover 2
+    box_replace
+    // src/crate.algo.ts:330
+    // @abimethod({ name: "list_set" })
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.listDelete[routing]() -> void:
+listDelete:
+    // src/crate.algo.ts:347
+    // @abimethod({ name: "list_delete" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/crate.algo.ts:349
+    // this.onlyNamedCreator();
+    callsub onlyNamedCreator
+    // src/crate.algo.ts:350
+    // const name = "p_" + path;
+    bytec 5 // "p_"
+    uncover 2
+    concat
+    // src/crate.algo.ts:351
+    // this.budgetFor(name, 220, 24);
+    dup
+    pushints 220 24
+    callsub budgetFor
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    dup
+    bytec_3 // ".meta"
+    concat
+    dup
+    cover 3
+    cover 3
+    // src/superbox/superbox.algo.ts:142
+    // const [boxNum, byteOffset] = sbGetLocation(name, valueIndex)
+    dup
+    uncover 2
+    callsub sbGetLocation
+    dup
+    intc_0 // 0
+    extract_uint64
+    dup
+    cover 2
+    cover 5
+    intc_3 // 8
+    extract_uint64
+    cover 3
+    // src/superbox/utils.algo.ts:25
+    // return Bytes(name).concat(Bytes('[')).concat(Bytes(itoa(num))).concat(Bytes(']'))
+    swap
+    bytec 6 // "["
+    concat
+    dig 1
+    callsub itoa
+    concat
+    bytec 7 // "]"
+    concat
+    cover 2
+    // src/superbox/superbox.algo.ts:145
+    // const valueSize = meta.value.valueSize.asUint64()
+    dig 1
+    pushint 18
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    btoi
+    dup
+    cover 3
+    cover 4
+    // src/superbox/superbox.algo.ts:146
+    // const prevBoxByteLength = meta.value.boxByteLengths[boxNum].asUint64()
+    dig 1
+    pushint 28
+    intc_1 // 2
+    box_extract
+    btoi
+    dig 1
+    >
+    assert // index out of bounds
+    intc_1 // 2
+    *
+    pushint 30
+    +
+    dup
+    cover 7
+    intc_1 // 2
+    box_extract // on error: index out of bounds
+    btoi
+    dup
+    uncover 2
+    // src/superbox/superbox.algo.ts:148
+    // if (prevBoxByteLength === valueSize) {
+    ==
+    bz listDelete_else_body@3
+    pop
+    uncover 2
+    pop
+    // src/superbox/superbox.algo.ts:150
+    // dataBox.delete()
+    box_del
+    pop
+    // src/superbox/superbox.algo.ts:152
+    // meta.value.boxByteLengths[boxNum] = au16(0)
+    intc_0 // 0
+    callsub au16
+    dig 2
+    dup
+    pushint 28
+    intc_1 // 2
+    box_extract
+    btoi
+    uncover 6
+    >
+    assert // index out of bounds
+    uncover 4
+    uncover 2
+    box_replace // on error: index out of bounds
+
+listDelete_after_if_else@4:
+    // src/superbox/superbox.algo.ts:163
+    // meta.value.totalByteLength = au64(meta.value.totalByteLength.asUint64() - valueSize)
+    swap
+    dup
+    intc_1 // 2
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    btoi
+    uncover 2
+    -
+    // src/superbox/types.algo.ts:35
+    // return new Uint64(num)
+    itob
+    // src/superbox/superbox.algo.ts:163
+    // meta.value.totalByteLength = au64(meta.value.totalByteLength.asUint64() - valueSize)
+    dig 1
+    intc_1 // 2
+    uncover 2
+    box_replace // on error: index out of bounds
+    // src/superbox/superbox.algo.ts:165
+    // return meta.value.totalByteLength.asUint64()
+    intc_1 // 2
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    // src/crate.algo.ts:347
+    // @abimethod({ name: "list_delete" })
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+listDelete_else_body@3:
+    // src/superbox/superbox.algo.ts:155
+    // dataBox.splice(byteOffset, valueSize, Bytes``)
+    swap
+    dup
+    uncover 4
+    dig 4
+    dup
+    cover 3
+    bytec_0 // ""
+    box_splice
+    // src/superbox/superbox.algo.ts:157
+    // dataBox.resize(prevBoxByteLength - valueSize)
+    uncover 2
+    swap
+    -
+    swap
+    dig 1
+    box_resize
+    // src/superbox/superbox.algo.ts:159
+    // meta.value.boxByteLengths[boxNum] = au16(prevBoxByteLength - valueSize)
+    callsub au16
+    dig 2
+    dup
+    pushint 28
+    intc_1 // 2
+    box_extract
+    btoi
+    uncover 6
+    >
+    assert // index out of bounds
+    uncover 4
+    uncover 2
+    box_replace // on error: index out of bounds
+    b listDelete_after_if_else@4
+
+
+// src/crate.algo.ts::Crate.listDrop[routing]() -> void:
+listDrop:
+    bytec_0 // ""
+    // src/crate.algo.ts:360
+    // @abimethod({ name: "list_drop" })
+    txna ApplicationArgs 1
+    dup
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_1 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/crate.algo.ts:362
+    // this.onlyNamedCreator();
+    callsub onlyNamedCreator
+    // src/crate.algo.ts:363
+    // const name = "p_" + path;
+    bytec 5 // "p_"
+    uncover 2
+    concat
+    dup
+    cover 2
+    // src/crate.algo.ts:364
+    // const meta = clone(sbGetMeta(name));
+    callsub sbGetMeta
+    // src/crate.algo.ts:365
+    // let total: uint64 = meta.totalByteLength.asUint64();
+    dup
+    intc_1 // 2
+    extract_uint64
+    cover 2
+    // src/crate.algo.ts:367
+    // let box: uint64 = meta.boxByteLengths.length;
+    dup
+    intc_0 // 0
+    extract_uint16
+    dig 1
+    pushint 26
+    extract_uint16
+    substring3
+    dup
+    cover 2
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+
+listDrop_while_top@2:
+    // src/crate.algo.ts:368
+    // while (box > 0 && left > 0) {
+    dup
+    bz listDrop_after_while@7
+    dig 1
+    bz listDrop_after_while@7
+    // src/crate.algo.ts:370
+    // ensureBudget(260, OpUpFeeSource.GroupCredit);
+    pushint 260
+    intc_0 // 0
+    callsub ensure_budget
+    // src/crate.algo.ts:371
+    // box -= 1;
+    intc_2 // 1
+    -
+    dup
+    // src/crate.algo.ts:372
+    // if (meta.boxByteLengths[box].asUint64() > 0) {
+    dig 3
+    extract 2 0
+    swap
+    intc_1 // 2
+    *
+    dup
+    bury 8
+    extract_uint16
+    bz listDrop_while_top@2
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    dig 4
+    dup
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/superbox.algo.ts:176
+    // const metaValue = clone(meta.value)
+    dup
+    box_get
+    assert // Box must have value
+    // src/superbox/utils.algo.ts:25
+    // return Bytes(name).concat(Bytes('[')).concat(Bytes(itoa(num))).concat(Bytes(']'))
+    uncover 2
+    bytec 6 // "["
+    concat
+    dig 3
+    dup
+    cover 2
+    callsub itoa
+    concat
+    bytec 7 // "]"
+    concat
+    // src/superbox/superbox.algo.ts:179
+    // assert(boxNum < metaValue.boxByteLengths.length, 'ERR:OOB')
+    dig 3
+    pushint 28
+    intc_1 // 2
+    box_extract
+    btoi
+    uncover 2
+    >
+    assert // ERR:OOB
+    // src/superbox/superbox.algo.ts:180
+    // assert(dataBox.exists, 'ERR:DLTD')
+    dup
+    box_len
+    bury 1
+    assert // ERR:DLTD
+    // src/superbox/superbox.algo.ts:183
+    // metaValue.totalByteLength = au64(metaValue.totalByteLength.asUint64() - metaValue.boxByteLengths[boxNum].asUint64())
+    dig 2
+    intc_1 // 2
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    btoi
+    pushint 30
+    dig 10
+    dup
+    cover 4
+    +
+    dig 5
+    swap
+    intc_1 // 2
+    box_extract // on error: index out of bounds
+    btoi
+    -
+    // src/superbox/types.algo.ts:35
+    // return new Uint64(num)
+    itob
+    // src/superbox/superbox.algo.ts:183
+    // metaValue.totalByteLength = au64(metaValue.totalByteLength.asUint64() - metaValue.boxByteLengths[boxNum].asUint64())
+    uncover 3
+    swap
+    replace2 2
+    // src/superbox/superbox.algo.ts:184
+    // metaValue.boxByteLengths[boxNum] = au16(0)
+    intc_0 // 0
+    callsub au16
+    dig 1
+    intc_0 // 0
+    extract_uint16
+    dig 2
+    pushint 26
+    extract_uint16
+    dig 3
+    dig 2
+    dig 2
+    substring3
+    uncover 6
+    intc_1 // 2
+    +
+    uncover 4
+    replace3 // on error: index access is out of bounds
+    dig 3
+    intc_0 // 0
+    dig 4
+    extract3
+    dig 1
+    concat
+    dig 4
+    len
+    uncover 5
+    dig 4
+    uncover 2
+    substring3
+    concat
+    dig 2
+    uncover 4
+    -
+    uncover 2
+    len
+    uncover 3
+    +
+    swap
+    -
+    itob
+    extract 6 2
+    replace2 26
+    // src/superbox/superbox.algo.ts:185
+    // meta.value = clone(metaValue)
+    dig 2
+    box_del
+    pop
+    uncover 2
+    dig 1
+    box_put
+    // src/superbox/superbox.algo.ts:188
+    // dataBox.delete()
+    swap
+    box_del
+    pop
+    // src/superbox/superbox.algo.ts:190
+    // return metaValue.totalByteLength.asUint64()
+    intc_1 // 2
+    extract_uint64
+    bury 4
+    // src/crate.algo.ts:374
+    // left -= 1;
+    swap
+    intc_2 // 1
+    -
+    swap
+    b listDrop_while_top@2
+
+listDrop_after_while@7:
+    popn 3
+    // src/crate.algo.ts:377
+    // if (total === 0) {
+    dup
+    bnz listDrop_after_if_else@9
+    // src/superbox/utils.algo.ts:44
+    // return Box<SuperboxMeta>({ key: Bytes(name).concat(Bytes('.meta')) })
+    dig 1
+    bytec_3 // ".meta"
+    concat
+    // src/superbox/superbox.algo.ts:203
+    // assert(metaBox.exists, 'ERR:NEXIST')
+    dup
+    box_len
+    bury 1
+    assert // ERR:NEXIST
+    // src/superbox/superbox.algo.ts:204
+    // assert(metaBox.value.totalByteLength.asUint64() === 0, 'ERR:NEMPTY')
+    dup
+    intc_1 // 2
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    btoi
+    !
+    assert // ERR:NEMPTY
+    // src/superbox/superbox.algo.ts:206
+    // metaBox.delete()
+    box_del
+    pop
+
+listDrop_after_if_else@9:
+    // src/crate.algo.ts:360
+    // @abimethod({ name: "list_drop" })
+    dup
+    itob
+    bytec_2 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.reclaim[routing]() -> void:
+reclaim:
+    // src/crate.algo.ts:384
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/crate.algo.ts:387
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:386-389
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:390-397
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_begin
+    // src/crate.algo.ts:392
+    // sender: Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/crate.algo.ts:393
+    // receiver: Global.creatorAddress,
+    global CreatorAddress
+    uncover 2
+    itxn_field Amount
+    itxn_field Receiver
+    itxn_field Sender
+    // src/crate.algo.ts:390-396
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    intc_2 // 1
+    itxn_field TypeEnum
+    // src/crate.algo.ts:395
+    // fee: 0,
+    intc_0 // 0
+    itxn_field Fee
+    // src/crate.algo.ts:390-397
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_submit
+    // src/crate.algo.ts:384
+    // @abimethod()
+    intc_2 // 1
+    return
+
+
+// src/crate.algo.ts::Crate.onlyNamedCreator() -> void:
+onlyNamedCreator:
+    // src/crate.algo.ts:285
+    // Txn.sender === Global.creatorAddress,
+    txn Sender
+    global CreatorAddress
+    ==
+    // src/crate.algo.ts:284-287
+    // assert(
+    //   Txn.sender === Global.creatorAddress,
+    //   "only the creator can call this",
+    // );
+    assert // only the creator can call this
+    // src/crate.algo.ts:288
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    intc_0 // 0
+    // src/crate.algo.ts:78-81
+    // contract_name = GlobalState<bytes>({
+    //   key: "contract_name",
+    //   initialValue: Bytes(""),
+    // });
+    bytec_1 // "contract_name"
+    // src/crate.algo.ts:288
+    // assert(this.contract_name.value !== Bytes(""), "contract_name is required");
+    app_global_get_ex
+    assert // check GlobalState exists
+    bytec_0 // ""
+    !=
+    assert // contract_name is required
+    retsub
+
+
+// src/crate.algo.ts::Crate.budgetFor(name: bytes, base: uint64, perBox: uint64) -> void:
+budgetFor:
+    // src/crate.algo.ts:298
+    // private budgetFor(name: string, base: uint64, perBox: uint64): void {
+    proto 3 0
+    // src/crate.algo.ts:299
+    // const boxes: uint64 = sbGetMeta(name).boxByteLengths.length;
+    frame_dig -3
+    callsub sbGetMeta
+    dup
+    intc_0 // 0
+    extract_uint16
+    dig 1
+    pushint 26
+    extract_uint16
+    substring3
+    intc_0 // 0
+    extract_uint16 // on error: invalid array length header
+    // src/crate.algo.ts:300
+    // ensureBudget(base + perBox * boxes, OpUpFeeSource.GroupCredit);
+    frame_dig -1
+    *
+    frame_dig -2
+    +
+    intc_0 // 0
+    callsub ensure_budget
+    retsub
