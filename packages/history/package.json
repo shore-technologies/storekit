@@ -36,7 +36,7 @@
   "devDependencies": {
     "@algosdk/localnet": "0.4.0",
     "algosdk": "^3.9.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
     "algosdk": "^3.9.0"

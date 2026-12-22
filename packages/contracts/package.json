@@ -55,7 +55,7 @@
     "@algosdk/typed-client-generator": "0.5.0",
     "@d13co/superbox": "2.0.0",
     "algosdk": "^3.9.0",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "peerDependencies": {
     "algosdk": "^3.9.0"
