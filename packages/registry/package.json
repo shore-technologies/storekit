@@ -1,0 +1,47 @@
+{
+  "name": "@store-kit/registry",
+  "version": "0.1.0-canary.0",
+  "description": "Typed client for the StoreKit Registry contract",
+  "homepage": "https://storekit.io",
+  "bugs": "https://github.com/shore-technologies/storekit/issues",
+  "license": "MIT OR Apache-2.0",
+  "author": "Shore Technologies",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shore-technologies/storekit.git",
+    "directory": "packages/registry"
+  },
+  "files": [
+    "lib",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "type": "module",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "npm run generate && tsc -p tsconfig.json",
+    "generate": "algosdk-future ../contracts/artifacts/Registry.arc56.json -o src/client.ts",
+    "test": "vitest run",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@algosdk/app-client": "^0.7.1",
+    "@algosdk/transaction-composer": "^0.5.0",
+    "@store-kit/contracts": "0.1.0-canary.0"
+  },
+  "devDependencies": {
+    "@algosdk/localnet": "0.4.0",
+    "@algosdk/typed-client-generator": "0.5.0",
+    "algosdk": "^3.9.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "algosdk": "^3.9.0"
+  }
+}
