@@ -1,0 +1,1336 @@
+#pragma version 11
+#pragma typetrack false
+
+// @algorandfoundation/algorand-typescript/arc4/index.d.ts::Contract.approvalProgram() -> uint64:
+main:
+    intcblock 1 0 2 8 TMPL_DELETABLE
+    bytecblock 0x151f7c75 "reg_" "allow_self_registration" 0x0012 0x0000 0x0002
+    txn ApplicationID
+    bnz main_after_if_else@2
+    // src/registry.algo.ts:56-59
+    // allow_self_registration = GlobalState<uint64>({
+    //   key: "allow_self_registration",
+    //   initialValue: 1,
+    // });
+    bytec_2 // "allow_self_registration"
+    // src/registry.algo.ts:58
+    // initialValue: 1,
+    intc_0 // 1
+    // src/registry.algo.ts:56-59
+    // allow_self_registration = GlobalState<uint64>({
+    //   key: "allow_self_registration",
+    //   initialValue: 1,
+    // });
+    app_global_put
+
+main_after_if_else@2:
+    // src/registry.algo.ts:49
+    // export class Registry extends Contract {
+    txn NumAppArgs
+    bz main_bare_routing@19
+    txn OnCompletion
+    !
+    assert
+    txn ApplicationID
+    assert
+    pushbytess 0xb23ca982 0x68c91002 0x3beabee6 0x9826791f 0x978be178 0xb7cdb305 0xc243c18c 0x34f32635 0x4eff516d 0xa09e7bc1 // method "set_allow_self_registration(uint64)void", method "get_allow_self_registration()uint64", method "register(string,uint64,uint64)void", method "register_from_group(string,uint64)uint64", method "lookup(address,string)uint64", method "entries_of(address)(string,uint64,uint64)[]", method "unregister(string,uint64)void", method "verify_crate(uint64)uint64", method "reclaim(uint64)void", method "delete_namespace(address)void"
+    txna ApplicationArgs 0
+    match setAllowSelfRegistration getAllowSelfRegistration register registerFromGroup lookup entriesOf unregister verifyCrate reclaim deleteNamespace
+    err
+
+main_bare_routing@19:
+    // src/registry.algo.ts:49
+    // export class Registry extends Contract {
+    intc_1 // NoOp
+    pushint 5 // DeleteApplication
+    txn OnCompletion
+    match main___algots__.defaultCreate@20 main_onDelete@21
+    err
+
+main_onDelete@21:
+    // src/registry.algo.ts:330
+    // @baremethod({ allowActions: "DeleteApplication" })
+    txn ApplicationID
+    assert
+    // src/registry.algo.ts:332
+    // assert(Txn.sender === Global.creatorAddress);
+    txn Sender
+    global CreatorAddress
+    ==
+    assert
+    // src/registry.algo.ts:333
+    // assert(TemplateVar<uint64>("DELETABLE"));
+    intc 4 // TMPL_DELETABLE
+    assert
+    // src/registry.algo.ts:336
+    // Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/registry.algo.ts:335-337
+    // const [boxes] = op.AcctParams.acctTotalBoxes(
+    //   Global.currentApplicationAddress,
+    // );
+    acct_params_get AcctTotalBoxes
+    pop
+    // src/registry.algo.ts:338
+    // assert(boxes === 0, "remove every box before deleting");
+    !
+    assert // remove every box before deleting
+    // src/registry.algo.ts:339-347
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_begin
+    // src/registry.algo.ts:341
+    // sender: Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/registry.algo.ts:342
+    // receiver: Global.creatorAddress,
+    global CreatorAddress
+    // src/registry.algo.ts:344
+    // closeRemainderTo: Global.creatorAddress,
+    dup
+    itxn_field CloseRemainderTo
+    // src/registry.algo.ts:343
+    // amount: 0,
+    intc_1 // 0
+    itxn_field Amount
+    itxn_field Receiver
+    itxn_field Sender
+    // src/registry.algo.ts:339-346
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    intc_0 // 1
+    itxn_field TypeEnum
+    // src/registry.algo.ts:345
+    // fee: 0,
+    intc_1 // 0
+    itxn_field Fee
+    // src/registry.algo.ts:339-347
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: 0,
+    //     closeRemainderTo: Global.creatorAddress,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_submit
+    // src/registry.algo.ts:330
+    // @baremethod({ allowActions: "DeleteApplication" })
+    intc_0 // 1
+    return
+
+main___algots__.defaultCreate@20:
+    // src/registry.algo.ts:49
+    // export class Registry extends Contract {
+    txn ApplicationID
+    !
+    return
+
+
+// _puya_lib.arc4.dynamic_array_concat_dynamic_element(array: bytes, new_head_and_tail: bytes, new_items_count: uint64) -> bytes:
+dynamic_array_concat_dynamic_element:
+    proto 3 1
+    frame_dig -3
+    intc_1 // 0
+    extract_uint16
+    dup
+    frame_dig -1
+    +
+    itob
+    extract 6 0
+    swap
+    frame_dig -3
+    extract 2 0
+    swap
+    intc_2 // 2
+    *
+    swap
+    frame_dig -1
+    intc_2 // 2
+    *
+    cover 2
+    intc_1 // 0
+    cover 4
+
+dynamic_array_concat_dynamic_element_for_header@1:
+    frame_dig 0
+    dig 2
+    <
+    bz dynamic_array_concat_dynamic_element_after_for@4
+    dup
+    frame_dig 0
+    dup
+    cover 2
+    extract_uint16
+    dig 4
+    +
+    itob
+    extract 6 0
+    uncover 5
+    swap
+    concat
+    cover 4
+    intc_2 // 2
+    +
+    frame_bury 0
+    b dynamic_array_concat_dynamic_element_for_header@1
+
+dynamic_array_concat_dynamic_element_after_for@4:
+    dup
+    len
+    swap
+    intc_1 // 0
+    frame_bury 0
+
+dynamic_array_concat_dynamic_element_for_header@5:
+    frame_dig 0
+    dig 4
+    <
+    bz dynamic_array_concat_dynamic_element_after_for@8
+    frame_dig -2
+    frame_dig 0
+    dup
+    cover 2
+    extract_uint16
+    dig 3
+    +
+    itob
+    extract 6 0
+    uncover 6
+    swap
+    concat
+    cover 5
+    intc_2 // 2
+    +
+    frame_bury 0
+    b dynamic_array_concat_dynamic_element_for_header@5
+
+dynamic_array_concat_dynamic_element_after_for@8:
+    cover 2
+    substring3
+    uncover 2
+    swap
+    concat
+    frame_dig -2
+    len
+    frame_dig -2
+    uncover 3
+    uncover 2
+    substring3
+    concat
+    swap
+    retsub
+
+
+// src/registry.algo.ts::Registry.setAllowSelfRegistration[routing]() -> void:
+setAllowSelfRegistration:
+    // src/registry.algo.ts:62
+    // @abimethod({ name: "set_allow_self_registration" })
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/registry.algo.ts:64
+    // assert(Txn.sender === Global.creatorAddress, "registry creator only");
+    txn Sender
+    global CreatorAddress
+    ==
+    assert // registry creator only
+    // src/registry.algo.ts:65
+    // assert(enabled <= 1, "enabled must be 0 or 1");
+    dup
+    intc_0 // 1
+    <=
+    assert // enabled must be 0 or 1
+    // src/registry.algo.ts:56-59
+    // allow_self_registration = GlobalState<uint64>({
+    //   key: "allow_self_registration",
+    //   initialValue: 1,
+    // });
+    bytec_2 // "allow_self_registration"
+    // src/registry.algo.ts:66
+    // this.allow_self_registration.value = enabled;
+    swap
+    app_global_put
+    // src/registry.algo.ts:62
+    // @abimethod({ name: "set_allow_self_registration" })
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.getAllowSelfRegistration[routing]() -> void:
+getAllowSelfRegistration:
+    // src/registry.algo.ts:72
+    // return this.allow_self_registration.value;
+    intc_1 // 0
+    // src/registry.algo.ts:56-59
+    // allow_self_registration = GlobalState<uint64>({
+    //   key: "allow_self_registration",
+    //   initialValue: 1,
+    // });
+    bytec_2 // "allow_self_registration"
+    // src/registry.algo.ts:72
+    // return this.allow_self_registration.value;
+    app_global_get_ex
+    assert // check GlobalState exists
+    // src/registry.algo.ts:70
+    // @abimethod({ name: "get_allow_self_registration", readonly: true })
+    itob
+    bytec_0 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.register[routing]() -> void:
+register:
+    // src/registry.algo.ts:103
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    intc_1 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_2 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    dup
+    btoi
+    txna ApplicationArgs 3
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    // src/registry.algo.ts:106
+    // this.canActivate(Txn.sender.bytes),
+    txn Sender
+    callsub canActivate
+    // src/registry.algo.ts:105-108
+    // assert(
+    //   this.canActivate(Txn.sender.bytes),
+    //   "public registrations are disabled",
+    // );
+    assert // public registrations are disabled
+    // src/registry.algo.ts:109
+    // assert(app_id !== 0, "app_id must be non-zero");
+    dig 1
+    assert // app_id must be non-zero
+    // src/registry.algo.ts:111
+    // this.verifyCrateApp(app_id) === 1,
+    swap
+    callsub verifyCrateApp
+    intc_0 // 1
+    ==
+    // src/registry.algo.ts:110-113
+    // assert(
+    //   this.verifyCrateApp(app_id) === 1,
+    //   "app_id is not a canonical Crate deployment",
+    // );
+    assert // app_id is not a canonical Crate deployment
+    // src/registry.algo.ts:114-118
+    // const entry = new Entry({
+    //   name: new arc4.Str(name),
+    //   app_id: new arc4.Uint64(app_id),
+    //   index: new arc4.Uint64(index),
+    // });
+    bytec_3 // 0x0012
+    uncover 2
+    concat
+    swap
+    concat
+    swap
+    concat
+    // src/registry.algo.ts:119
+    // this.append(Txn.sender.bytes, entry);
+    txn Sender
+    swap
+    callsub append
+    pop
+    // src/registry.algo.ts:120
+    // log("Registered name");
+    pushbytes "Registered name"
+    log
+    // src/registry.algo.ts:103
+    // @abimethod()
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.registerFromGroup[routing]() -> void:
+registerFromGroup:
+    pushbytes ""
+    // src/registry.algo.ts:130
+    // @abimethod({ name: "register_from_group" })
+    txna ApplicationArgs 1
+    dupn 2
+    intc_1 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_2 // 2
+    +
+    swap
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    // src/registry.algo.ts:133
+    // this.canActivate(Txn.sender.bytes),
+    txn Sender
+    callsub canActivate
+    // src/registry.algo.ts:132-135
+    // assert(
+    //   this.canActivate(Txn.sender.bytes),
+    //   "public registrations are disabled",
+    // );
+    assert // public registrations are disabled
+    // src/registry.algo.ts:137
+    // let newAppId: uint64 = 0;
+    intc_1 // 0
+    cover 2
+    // src/registry.algo.ts:138
+    // for (let i: uint64 = 0; i < Global.groupSize; i++) {
+    intc_1 // 0
+    cover 2
+
+registerFromGroup_while_top@2:
+    // src/registry.algo.ts:138
+    // for (let i: uint64 = 0; i < Global.groupSize; i++) {
+    dig 2
+    global GroupSize
+    <
+    bz registerFromGroup_block@12
+    // src/registry.algo.ts:139
+    // if (i === Txn.groupIndex) {
+    dig 2
+    txn GroupIndex
+    ==
+    bnz registerFromGroup_block@10
+    // src/registry.algo.ts:142
+    // const candidate = gtxn.ApplicationCallTxn(i);
+    dig 2
+    dup
+    gtxns TypeEnum
+    pushint 6 // appl
+    ==
+    assert // transaction type is appl
+    // src/registry.algo.ts:143
+    // const createdId = candidate.createdApp.id;
+    dup
+    gtxns CreatedApplicationID
+    bury 6
+    // src/registry.algo.ts:147
+    // candidate.appId.id === 0 &&
+    gtxns ApplicationID
+    // src/registry.algo.ts:147-148
+    // candidate.appId.id === 0 &&
+    // createdId !== 0 &&
+    bnz registerFromGroup_block@10
+    dig 4
+    bz registerFromGroup_block@10
+    // src/registry.algo.ts:149
+    // this.verifyCrateApp(createdId) === 1
+    dig 4
+    callsub verifyCrateApp
+    intc_0 // 1
+    ==
+    // src/registry.algo.ts:147-149
+    // candidate.appId.id === 0 &&
+    // createdId !== 0 &&
+    // this.verifyCrateApp(createdId) === 1
+    bz registerFromGroup_block@10
+    dig 4
+    bury 4
+
+registerFromGroup_block@12:
+    // src/registry.algo.ts:156
+    // assert(newAppId !== 0, "no matching Crate app-create found in group");
+    dig 3
+    dup
+    assert // no matching Crate app-create found in group
+    // src/registry.algo.ts:160
+    // app_id: new arc4.Uint64(newAppId),
+    itob
+    // src/registry.algo.ts:158-162
+    // const entry = new Entry({
+    //   name: new arc4.Str(name),
+    //   app_id: new arc4.Uint64(newAppId),
+    //   index: new arc4.Uint64(index),
+    // });
+    bytec_3 // 0x0012
+    dig 1
+    concat
+    uncover 2
+    concat
+    uncover 2
+    concat
+    // src/registry.algo.ts:163
+    // this.append(Txn.sender.bytes, entry);
+    txn Sender
+    swap
+    callsub append
+    pop
+    // src/registry.algo.ts:164
+    // log("Sender-owned Crate registered");
+    pushbytes "Sender-owned Crate registered"
+    log
+    // src/registry.algo.ts:130
+    // @abimethod({ name: "register_from_group" })
+    bytec_0 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_0 // 1
+    return
+
+registerFromGroup_block@10:
+    // src/registry.algo.ts:138
+    // for (let i: uint64 = 0; i < Global.groupSize; i++) {
+    dig 2
+    intc_0 // 1
+    +
+    bury 3
+    b registerFromGroup_while_top@2
+
+
+// src/registry.algo.ts::Registry.lookup[routing]() -> void:
+lookup:
+    // src/registry.algo.ts:173
+    // @abimethod({ readonly: true })
+    txna ApplicationArgs 1
+    dup
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    txna ApplicationArgs 2
+    dup
+    intc_1 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_2 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    swap
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    bytec_1 // "reg_"
+    swap
+    concat
+    dup
+    // src/registry.algo.ts:175
+    // if (!this.entries(creator.bytes).exists) {
+    box_len
+    bury 1
+    bnz lookup_after_if_else@3
+    pop
+    // src/registry.algo.ts:176
+    // return 0;
+    intc_1 // 0
+
+lookup_after_inlined_src/registry.algo.ts::Registry.lookup@9:
+    // src/registry.algo.ts:173
+    // @abimethod({ readonly: true })
+    itob
+    bytec_0 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_0 // 1
+    return
+
+lookup_after_if_else@3:
+    // src/registry.algo.ts:179
+    // for (let i: uint64 = 0; i < existing.length; i++) {
+    intc_1 // 0
+
+lookup_while_top@4:
+    // src/registry.algo.ts:178-179
+    // const existing = clone(this.entries(creator.bytes).value);
+    // for (let i: uint64 = 0; i < existing.length; i++) {
+    dig 1
+    intc_1 // 0
+    intc_2 // 2
+    box_extract
+    btoi
+    // src/registry.algo.ts:179
+    // for (let i: uint64 = 0; i < existing.length; i++) {
+    dig 1
+    >
+    bz lookup_after_while@8
+    // src/registry.algo.ts:180
+    // if (existing[i].name.native === name) {
+    intc_2 // 2
+    dig 1
+    *
+    intc_2 // 2
+    +
+    dup
+    dig 3
+    dup
+    uncover 2
+    intc_2 // 2
+    box_extract
+    btoi
+    pushint 20
+    +
+    dup2
+    intc_2 // 2
+    box_extract
+    btoi
+    intc_2 // 2
+    +
+    box_extract
+    extract 2 0
+    dig 4
+    ==
+    bz lookup_after_if_else@7
+    bury 1
+    // src/registry.algo.ts:180-181
+    // if (existing[i].name.native === name) {
+    //   return existing[i].app_id.asUint64();
+    swap
+    dup
+    uncover 2
+    intc_2 // 2
+    box_extract
+    btoi
+    pushint 4
+    +
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    // src/registry.algo.ts:181
+    // return existing[i].app_id.asUint64();
+    btoi
+    // src/registry.algo.ts:173
+    // @abimethod({ readonly: true })
+    b lookup_after_inlined_src/registry.algo.ts::Registry.lookup@9
+
+lookup_after_if_else@7:
+    pop
+    // src/registry.algo.ts:179
+    // for (let i: uint64 = 0; i < existing.length; i++) {
+    intc_0 // 1
+    +
+    b lookup_while_top@4
+
+lookup_after_while@8:
+    popn 2
+    // src/registry.algo.ts:184
+    // return 0;
+    intc_1 // 0
+    // src/registry.algo.ts:173
+    // @abimethod({ readonly: true })
+    b lookup_after_inlined_src/registry.algo.ts::Registry.lookup@9
+
+
+// src/registry.algo.ts::Registry.entriesOf[routing]() -> void:
+entriesOf:
+    // src/registry.algo.ts:188
+    // @abimethod({ name: "entries_of", readonly: true })
+    txna ApplicationArgs 1
+    dup
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    bytec_1 // "reg_"
+    swap
+    concat
+    dup
+    // src/registry.algo.ts:190
+    // if (this.entries(creator.bytes).exists) {
+    box_len
+    bury 1
+    bz entriesOf_after_if_else@3
+    // src/registry.algo.ts:191
+    // return clone(this.entries(creator.bytes).value);
+    box_get
+    assert // Box must have value
+
+entriesOf_after_inlined_src/registry.algo.ts::Registry.entriesOf@4:
+    // src/registry.algo.ts:188
+    // @abimethod({ name: "entries_of", readonly: true })
+    bytec_0 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_0 // 1
+    return
+
+entriesOf_after_if_else@3:
+    pop
+    // src/registry.algo.ts:193
+    // return new arc4.DynamicArray<Entry>();
+    bytec 4 // 0x0000
+    // src/registry.algo.ts:188
+    // @abimethod({ name: "entries_of", readonly: true })
+    b entriesOf_after_inlined_src/registry.algo.ts::Registry.entriesOf@4
+
+
+// src/registry.algo.ts::Registry.unregister[routing]() -> void:
+unregister:
+    intc_1 // 0
+    pushbytes ""
+    dupn 2
+    // src/registry.algo.ts:203
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    intc_1 // 0
+    extract_uint16 // on error: invalid array length header
+    intc_2 // 2
+    +
+    dig 1
+    len
+    ==
+    assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
+    extract 2 0
+    txna ApplicationArgs 2
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/registry.algo.ts:206
+    // this.canActivate(Txn.sender.bytes),
+    txn Sender
+    callsub canActivate
+    // src/registry.algo.ts:205-208
+    // assert(
+    //   this.canActivate(Txn.sender.bytes),
+    //   "public registrations are disabled",
+    // );
+    assert // public registrations are disabled
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    bytec_1 // "reg_"
+    // src/registry.algo.ts:209
+    // const namespace = Txn.sender.bytes;
+    txn Sender
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    concat
+    dup
+    // src/registry.algo.ts:210
+    // if (!this.entries(namespace).exists) {
+    box_len
+    bury 1
+    bz unregister_after_inlined_src/registry.algo.ts::Registry.unregister@18
+    // src/registry.algo.ts:213
+    // const existing = clone(this.entries(namespace).value);
+    dupn 2
+    box_get
+    swap
+    bury 9
+    assert // Box must have value
+    // src/registry.algo.ts:213-214
+    // const existing = clone(this.entries(namespace).value);
+    // const length: uint64 = existing.length;
+    intc_1 // 0
+    intc_2 // 2
+    box_extract
+    btoi
+    bury 4
+    // src/registry.algo.ts:215
+    // for (let i: uint64 = 0; i < length; i++) {
+    intc_1 // 0
+    bury 5
+
+unregister_while_top@4:
+    // src/registry.algo.ts:215
+    // for (let i: uint64 = 0; i < length; i++) {
+    dig 4
+    dig 4
+    <
+    bz unregister_after_inlined_src/registry.algo.ts::Registry.unregister@18
+    // src/registry.algo.ts:216-217
+    // const entry = clone(existing[i]);
+    // if (entry.name.native === name && entry.app_id.asUint64() === app_id) {
+    intc_2 // 2
+    dig 5
+    *
+    intc_2 // 2
+    +
+    dup
+    bury 7
+    dig 1
+    dup
+    uncover 2
+    intc_2 // 2
+    box_extract
+    btoi
+    pushint 20
+    +
+    dup2
+    intc_2 // 2
+    box_extract
+    btoi
+    intc_2 // 2
+    +
+    box_extract
+    // src/registry.algo.ts:217
+    // if (entry.name.native === name && entry.app_id.asUint64() === app_id) {
+    extract 2 0
+    dig 3
+    ==
+    bz unregister_after_if_else@16
+    // src/registry.algo.ts:216-217
+    // const entry = clone(existing[i]);
+    // if (entry.name.native === name && entry.app_id.asUint64() === app_id) {
+    dupn 2
+    dig 7
+    intc_2 // 2
+    box_extract
+    btoi
+    pushint 4
+    +
+    intc_3 // 8
+    box_extract // on error: index out of bounds
+    // src/registry.algo.ts:217
+    // if (entry.name.native === name && entry.app_id.asUint64() === app_id) {
+    btoi
+    dig 2
+    ==
+    bz unregister_after_if_else@16
+    // src/registry.algo.ts:218
+    // const mbrBefore: uint64 = Global.currentApplicationAddress.minBalance;
+    global CurrentApplicationAddress
+    acct_params_get AcctMinBalance
+    assert // account funded
+    // src/registry.algo.ts:219
+    // const rebuilt = new arc4.DynamicArray<Entry>();
+    bytec 4 // 0x0000
+    // src/registry.algo.ts:220
+    // for (let j: uint64 = 0; j < length; j++) {
+    intc_1 // 0
+
+unregister_while_top@8:
+    // src/registry.algo.ts:220
+    // for (let j: uint64 = 0; j < length; j++) {
+    dup
+    dig 7
+    <
+    bz unregister_after_while@12
+    // src/registry.algo.ts:221
+    // if (j !== i) {
+    dup
+    dig 8
+    !=
+    bz unregister_after_if_else@11
+    dig 9
+    dup
+    extract 2 0
+    swap
+    intc_1 // 0
+    extract_uint16
+    dig 2
+    dup
+    cover 2
+    intc_2 // 2
+    *
+    dig 3
+    swap
+    extract_uint16
+    dig 3
+    len
+    uncover 3
+    intc_0 // 1
+    +
+    dup
+    intc_2 // 2
+    *
+    dig 5
+    swap
+    extract_uint16
+    uncover 4
+    uncover 2
+    -
+    select
+    substring3
+    // src/registry.algo.ts:222
+    // rebuilt.push(clone(existing[j]));
+    bytec 5 // 0x0002
+    swap
+    concat
+    uncover 2
+    swap
+    intc_0 // 1
+    callsub dynamic_array_concat_dynamic_element
+    swap
+
+unregister_after_if_else@11:
+    // src/registry.algo.ts:220
+    // for (let j: uint64 = 0; j < length; j++) {
+    intc_0 // 1
+    +
+    b unregister_while_top@8
+
+unregister_after_while@12:
+    pop
+    // src/registry.algo.ts:225
+    // if (rebuilt.length === 0) {
+    dup
+    intc_1 // 0
+    extract_uint16 // on error: invalid array length header
+    bnz unregister_else_body@14
+    pop
+    // src/registry.algo.ts:226
+    // this.entries(namespace).delete();
+    dig 1
+    box_del
+    pop
+
+unregister_after_if_else@15:
+    // src/registry.algo.ts:230
+    // this.refundFreedBalance(mbrBefore);
+    callsub refundFreedBalance
+    // src/registry.algo.ts:231
+    // log("Unregistered entry");
+    pushbytes "Unregistered entry"
+    log
+
+unregister_after_inlined_src/registry.algo.ts::Registry.unregister@18:
+    // src/registry.algo.ts:203
+    // @abimethod()
+    intc_0 // 1
+    return
+
+unregister_else_body@14:
+    // src/registry.algo.ts:228
+    // this.entries(namespace).value = clone(rebuilt);
+    dig 2
+    dup
+    box_del
+    pop
+    swap
+    box_put
+    b unregister_after_if_else@15
+
+unregister_after_if_else@16:
+    // src/registry.algo.ts:215
+    // for (let i: uint64 = 0; i < length; i++) {
+    dig 4
+    intc_0 // 1
+    +
+    bury 5
+    b unregister_while_top@4
+
+
+// src/registry.algo.ts::Registry.verifyCrate[routing]() -> void:
+verifyCrate:
+    // src/registry.algo.ts:263
+    // @abimethod({ name: "verify_crate", readonly: true })
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/registry.algo.ts:265
+    // return this.verifyCrateApp(app_id);
+    callsub verifyCrateApp
+    // src/registry.algo.ts:263
+    // @abimethod({ name: "verify_crate", readonly: true })
+    itob
+    bytec_0 // 0x151f7c75
+    swap
+    concat
+    log
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.reclaim[routing]() -> void:
+reclaim:
+    // src/registry.algo.ts:269
+    // @abimethod()
+    txna ApplicationArgs 1
+    dup
+    len
+    intc_3 // 8
+    ==
+    assert // invalid number of bytes for arc4.uint64
+    btoi
+    // src/registry.algo.ts:271
+    // assert(Txn.sender === Global.creatorAddress);
+    txn Sender
+    global CreatorAddress
+    ==
+    assert
+    // src/registry.algo.ts:272-279
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_begin
+    // src/registry.algo.ts:274
+    // sender: Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/registry.algo.ts:275
+    // receiver: Global.creatorAddress,
+    global CreatorAddress
+    uncover 2
+    itxn_field Amount
+    itxn_field Receiver
+    itxn_field Sender
+    // src/registry.algo.ts:272-278
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    intc_0 // 1
+    itxn_field TypeEnum
+    // src/registry.algo.ts:277
+    // fee: 0,
+    intc_1 // 0
+    itxn_field Fee
+    // src/registry.algo.ts:272-279
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_submit
+    // src/registry.algo.ts:269
+    // @abimethod()
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.deleteNamespace[routing]() -> void:
+deleteNamespace:
+    intc_1 // 0
+    // src/registry.algo.ts:289
+    // @abimethod({ name: "delete_namespace" })
+    txna ApplicationArgs 1
+    dup
+    len
+    pushint 32
+    ==
+    assert // invalid number of bytes for arc4.static_array<arc4.uint8, 32>
+    // src/registry.algo.ts:291
+    // if (Txn.sender !== Global.creatorAddress) {
+    txn Sender
+    global CreatorAddress
+    !=
+    bz deleteNamespace_after_if_else@3
+    // src/registry.algo.ts:293
+    // Txn.sender.bytes === namespace.bytes,
+    txn Sender
+    dig 1
+    ==
+    // src/registry.algo.ts:292-295
+    // assert(
+    //   Txn.sender.bytes === namespace.bytes,
+    //   "registry creator or namespace owner only",
+    // );
+    assert // registry creator or namespace owner only
+    // src/registry.algo.ts:297
+    // this.canActivate(Txn.sender.bytes),
+    txn Sender
+    callsub canActivate
+    // src/registry.algo.ts:296-299
+    // assert(
+    //   this.canActivate(Txn.sender.bytes),
+    //   "public registrations are disabled",
+    // );
+    assert // public registrations are disabled
+
+deleteNamespace_after_if_else@3:
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    bytec_1 // "reg_"
+    swap
+    concat
+    dup
+    bury 2
+    // src/registry.algo.ts:301
+    // if (this.entries(namespace.bytes).exists) {
+    box_len
+    bury 1
+    bz deleteNamespace_after_if_else@5
+    // src/registry.algo.ts:302
+    // const mbrBefore: uint64 = Global.currentApplicationAddress.minBalance;
+    global CurrentApplicationAddress
+    acct_params_get AcctMinBalance
+    assert // account funded
+    // src/registry.algo.ts:303
+    // this.entries(namespace.bytes).delete();
+    dig 1
+    box_del
+    pop
+    // src/registry.algo.ts:304
+    // this.refundFreedBalance(mbrBefore);
+    callsub refundFreedBalance
+    // src/registry.algo.ts:305
+    // log("Namespace box deleted");
+    pushbytes "Namespace box deleted"
+    log
+
+deleteNamespace_after_if_else@5:
+    // src/registry.algo.ts:289
+    // @abimethod({ name: "delete_namespace" })
+    intc_0 // 1
+    return
+
+
+// src/registry.algo.ts::Registry.canActivate(sender: bytes) -> uint64:
+canActivate:
+    // src/registry.algo.ts:76
+    // private canActivate(sender: bytes): boolean {
+    proto 1 1
+    // src/registry.algo.ts:77
+    // if (sender === Global.creatorAddress.bytes) {
+    frame_dig -1
+    global CreatorAddress
+    ==
+    bz canActivate_after_if_else@2
+    // src/registry.algo.ts:78
+    // return true;
+    intc_0 // 1
+    retsub
+
+canActivate_after_if_else@2:
+    // src/registry.algo.ts:80
+    // return this.allow_self_registration.value === 1;
+    intc_1 // 0
+    // src/registry.algo.ts:56-59
+    // allow_self_registration = GlobalState<uint64>({
+    //   key: "allow_self_registration",
+    //   initialValue: 1,
+    // });
+    bytec_2 // "allow_self_registration"
+    // src/registry.algo.ts:80
+    // return this.allow_self_registration.value === 1;
+    app_global_get_ex
+    assert // check GlobalState exists
+    intc_0 // 1
+    ==
+    retsub
+
+
+// src/registry.algo.ts::Registry.append(namespace: bytes, entry: bytes) -> bytes:
+append:
+    // src/registry.algo.ts:84
+    // private append(namespace: bytes, entry: Entry): void {
+    proto 2 1
+    // src/registry.algo.ts:50
+    // entries = BoxMap<bytes, arc4.DynamicArray<Entry>>({ keyPrefix: "reg_" });
+    bytec_1 // "reg_"
+    frame_dig -2
+    concat
+    dup
+    // src/registry.algo.ts:85
+    // if (this.entries(namespace).exists) {
+    box_len
+    bury 1
+    bz append_else_body@2
+    // src/registry.algo.ts:86
+    // const existing = clone(this.entries(namespace).value);
+    dup
+    box_get
+    assert // Box must have value
+    // src/registry.algo.ts:87
+    // existing.push(clone(entry));
+    bytec 5 // 0x0002
+    frame_dig -1
+    concat
+    intc_0 // 1
+    callsub dynamic_array_concat_dynamic_element
+    // src/registry.algo.ts:88
+    // this.entries(namespace).value = clone(existing);
+    dig 1
+    box_del
+    pop
+    box_put
+
+append_after_if_else@3:
+    frame_dig -1
+    retsub
+
+append_else_body@2:
+    // src/registry.algo.ts:90-92
+    // this.entries(namespace).value = new arc4.DynamicArray<Entry>(
+    //   clone(entry),
+    // );
+    pushbytes 0x00010002
+    frame_dig -1
+    concat
+    swap
+    dup
+    box_del
+    pop
+    swap
+    box_put
+    b append_after_if_else@3
+
+
+// src/registry.algo.ts::Registry.verifyCrateApp(appId: uint64) -> uint64:
+verifyCrateApp:
+    // src/registry.algo.ts:243
+    // private verifyCrateApp(appId: uint64): uint64 {
+    proto 1 1
+    // src/registry.algo.ts:254
+    // app.approvalProgram === expectedApproval &&
+    frame_dig -1
+    app_params_get AppApprovalProgram
+    assert // application exists
+    // src/registry.algo.ts:249-251
+    // const expectedApproval = compiled.approvalProgram[0].concat(
+    //   compiled.approvalProgram[1],
+    // );
+    pushbytes base64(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)
+    // src/registry.algo.ts:254
+    // app.approvalProgram === expectedApproval &&
+    ==
+    // src/registry.algo.ts:254-255
+    // app.approvalProgram === expectedApproval &&
+    // app.clearStateProgram === expectedClear
+    bz verifyCrateApp_after_if_else@3
+    // src/registry.algo.ts:255
+    // app.clearStateProgram === expectedClear
+    frame_dig -1
+    app_params_get AppClearStateProgram
+    assert // application exists
+    // src/registry.algo.ts:245-247
+    // const compiled = compile(Crate, {
+    //   templateVars: { DELETABLE: Uint64(1) },
+    // });
+    pushbytes base64(C4EBQw==)
+    // src/registry.algo.ts:255
+    // app.clearStateProgram === expectedClear
+    ==
+    // src/registry.algo.ts:254-255
+    // app.approvalProgram === expectedApproval &&
+    // app.clearStateProgram === expectedClear
+    bz verifyCrateApp_after_if_else@3
+    // src/registry.algo.ts:257
+    // return 1;
+    intc_0 // 1
+    retsub
+
+verifyCrateApp_after_if_else@3:
+    // src/registry.algo.ts:259
+    // return 0;
+    intc_1 // 0
+    retsub
+
+
+// src/registry.algo.ts::Registry.refundFreedBalance(mbrBefore: uint64) -> void:
+refundFreedBalance:
+    // src/registry.algo.ts:310
+    // private refundFreedBalance(mbrBefore: uint64): void {
+    proto 1 0
+    // src/registry.algo.ts:311
+    // const mbrAfter: uint64 = Global.currentApplicationAddress.minBalance;
+    global CurrentApplicationAddress
+    acct_params_get AcctMinBalance
+    swap
+    dup
+    uncover 2
+    assert // account funded
+    // src/registry.algo.ts:312
+    // if (mbrBefore > mbrAfter) {
+    frame_dig -1
+    <
+    bz refundFreedBalance_after_if_else@3
+    // src/registry.algo.ts:313-320
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: mbrBefore - mbrAfter,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_begin
+    // src/registry.algo.ts:315
+    // sender: Global.currentApplicationAddress,
+    global CurrentApplicationAddress
+    // src/registry.algo.ts:316
+    // receiver: Global.creatorAddress,
+    global CreatorAddress
+    // src/registry.algo.ts:317
+    // amount: mbrBefore - mbrAfter,
+    frame_dig -1
+    frame_dig 0
+    -
+    itxn_field Amount
+    itxn_field Receiver
+    itxn_field Sender
+    // src/registry.algo.ts:313-319
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: mbrBefore - mbrAfter,
+    //     fee: 0,
+    //   })
+    intc_0 // 1
+    itxn_field TypeEnum
+    // src/registry.algo.ts:318
+    // fee: 0,
+    intc_1 // 0
+    itxn_field Fee
+    // src/registry.algo.ts:313-320
+    // itxn
+    //   .payment({
+    //     sender: Global.currentApplicationAddress,
+    //     receiver: Global.creatorAddress,
+    //     amount: mbrBefore - mbrAfter,
+    //     fee: 0,
+    //   })
+    //   .submit();
+    itxn_submit
+
+refundFreedBalance_after_if_else@3:
+    retsub
