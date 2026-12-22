@@ -25,8 +25,8 @@
     canvas &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
-    // The canvas lies over the whole page, so it is a child of the body.
-    document.body.append(canvas);
+    // Keep the canvas inside the page's stacking context, under the notice.
+    (document.querySelector(".main-pane") ?? document.body).append(canvas);
     void startHarvest(canvas);
   }
 </script>
@@ -37,7 +37,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    /* Over the text of the page, under its header. */
+    /* Over the page text, under its notice and header. */
     z-index: 3;
     pointer-events: none;
   }
