@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible problem in StoreKit or its documentation.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        StoreKit is experimental and canary-only. Do not include mnemonics,
+        private keys, or personal data in this report.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Include the smallest code sample or steps that reproduce it.
+      render: typescript
+    validations:
+      required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: Package and version
+      placeholder: "@store-kit/core 0.1.0-canary..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Runtime and network
+      placeholder: "Node 22, TestNet, browser name/version"
+    validations:
+      required: false
