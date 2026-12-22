@@ -917,9 +917,9 @@ export const GB_ROW = {
 };
 
 // ---------------------------------------------------------------------------
-// A private network: shore-net
+// A private network: shorenet
 // Source: the job of the network in the lab of Shore Technologies
-// (`jobs/chain/shore-net.nomad.hcl` and `jobs/chain/shore-net/` of the
+// (`jobs/chain/shorenet.nomad.hcl` and `jobs/chain/shorenet/` of the
 // repository lab.shore-tech.net, which is not public), read 2026-12-20, and
 // `storekit.config.ts` of this repository.
 // ---------------------------------------------------------------------------
@@ -927,7 +927,7 @@ export const GB_ROW = {
 export const SHORENET = {
   /** The name in `storekit.config.ts`, where it is the default network. */
   name: "shorenet-v1",
-  genesis: "shore-net-v1",
+  genesis: "shorenet-v1",
   image: "algorand/algod:5.0.4-stable",
   /** One allocation with one algod: not a relay, with networking disabled, archival. */
   nodes: 1,

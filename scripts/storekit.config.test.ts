@@ -74,12 +74,12 @@ test("shorenet-v1 reads its token and mnemonic from the environment", () => {
   expect(network.indexer).toBeUndefined();
   // What a browser uses: an algod without a token, and the dispenser.
   expect(network.publicAlgod).toEqual({
-    server: "https://shorenet-v1.algod.shore-tech.net",
+    server: "https://shorenet-v1-algod.shore-tech.net",
     port: 443,
     token: "",
   });
   expect(network.dispenser).toBe(
-    "https://shorenet-v1.dispenser.shore-tech.net/dispense",
+    "https://shorenet-v1-dispenser.shore-tech.net/dispense",
   );
 });
 
