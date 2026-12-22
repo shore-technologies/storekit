@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./lib",
+    "rootDir": "./src"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "lib",
+    "**/*.test.ts",
+    "**/*.fixtures.ts",
+    "**/*.spec.ts",
+    "**/*.bench.ts"
+  ]
+}
