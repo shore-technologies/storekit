@@ -1,0 +1,176 @@
+/**
+ * JSON-Schema → ARC4 packing for store-kit.
+ *
+ * This module is intentionally opt-in. Stores created without a `schema`
+ * option continue to use the existing JSON-string-per-box packing:
+ * everything here is bypassed.
+ *
+ * The schema document is a pure CLIENT-SIDE concern: nothing about it
+ * is persisted on-chain. Callers that need on-chain schema discovery
+ * should deploy a sibling Crate app of `type === "schema"` and point
+ * their `object`-type stores at it via `setSchemaAppId`.
+ *
+ * @module store-kit/objects/schema
+ *
+ * @example
+ * ```typescript
+ * import { compile, encodeARC4, decodeARC4 } from "@store-kit/objects/schema";
+ *
+ * const node = compile({
+ *   type: "object",
+ *   properties: {
+ *     count:   { type: "integer", format: "uint64" },
+ *     species: { type: "string" },
+ *   },
+ * });
+ * const bytes = encodeARC4({ count: 5n, species: "Grizzly" }, node);
+ * const back  = decodeARC4(bytes, node);
+ * ```
+ */
+export * from "./types.js";
+export * from "./compile.js";
+export * from "./codec.js";
+export * from "./resolve.js";
+export * from "./hash.js";
+
+/**
+ * Convenience class collecting a compiled schema and the helper methods
+ * store-kit needs to drive the pack/unpack pipeline. `Store` keeps an
+ * instance of this so the schema is compiled exactly once.
+ */
+import type { JSONSchema, CompiledArray, CompiledNode } from "./types.js";
+import { compile } from "./compile.js";
+import { resolve, splitPath, type ResolveResult } from "./resolve.js";
+import { decodeARC4, encodeARC4 } from "./codec.js";
+import { canonicalSchemaBytes, schemaHash } from "./hash.js";
+import { escapeSegment } from "../paths.js";
+
+/**
+ * Optional configuration for a store's schema.
+ *
+ * Two shapes are accepted for backward compatibility:
+ *   - A bare `JSONSchema` object (preferred).
+ *   - `{schema, url?}`:  the `url` field is retained for callers that
+ *     previously persisted it on-chain, but is now purely informational
+ *     and no longer used by the contract.
+ */
+export interface SchemaConfig {
+  schema: JSONSchema;
+  /** @deprecated Schema URL is no longer persisted on-chain; informational only. */
+  url?: string;
+}
+
+export class CompiledSchema {
+  readonly raw: JSONSchema;
+  readonly root: CompiledNode;
+  /** sha256(canonicalSchemaJson): 32 bytes; informational, NOT persisted on-chain. */
+  readonly hash: Uint8Array;
+  /** Canonical UTF-8 JSON bytes (informational; used for local debugging). */
+  readonly bytes: Uint8Array;
+  /** Schema URL as a string. Informational only (no on-chain side-effect). */
+  readonly url: string;
+
+  constructor(config: SchemaConfig | JSONSchema, url?: string) {
+    // Accept either a bare `JSONSchema` or a `{schema, url?}` wrapper.
+    let schema: JSONSchema;
+    let resolvedUrl: string | undefined;
+    if (
+      config &&
+      typeof config === "object" &&
+      "schema" in (config as any) &&
+      (config as any).schema &&
+      typeof (config as any).schema === "object"
+    ) {
+      const cfg = config as SchemaConfig;
+      schema = cfg.schema;
+      resolvedUrl = cfg.url;
+    } else {
+      schema = config as JSONSchema;
+      resolvedUrl = url;
+    }
+    this.raw = schema;
+    this.root = compile(schema);
+    this.hash = schemaHash(schema);
+    this.bytes = canonicalSchemaBytes(schema);
+    this.url = resolvedUrl ?? "";
+  }
+
+  /**
+   * Resolve a state path against the compiled schema. Returns `null` when
+   * the path falls outside the schema (partial-schema fallback).
+   */
+  resolve(path: string): ResolveResult | null {
+    return resolve(this.root, path);
+  }
+
+  /**
+   * The record list of `path`: the size in bytes and the ARC-4 type of one
+   * record. `null` when the path is not an array marked `x-storekit-packed`.
+   */
+  packed(path: string): { recordSize: number; recordType: string } | null {
+    const node = this.resolve(path)?.node;
+    if (!node || node.kind !== "array" || !(node as CompiledArray).packed) {
+      return null;
+    }
+    const items = (node as CompiledArray).items;
+    return {
+      recordSize: encodeARC4(undefined, items).length,
+      recordType: items.arc4,
+    };
+  }
+
+  /** The paths of every array marked `x-storekit-packed`. */
+  packedPaths(): string[] {
+    const found: string[] = [];
+    const walk = (node: CompiledNode, path: string) => {
+      if (node.kind === "array") {
+        if ((node as CompiledArray).packed) found.push(path);
+        return;
+      }
+      if (node.kind === "struct") {
+        for (const field of node.fields) {
+          const name = escapeSegment(field.name);
+          walk(field.node, path ? `${path}.${name}` : name);
+        }
+      }
+    };
+    walk(this.root, "");
+    return found;
+  }
+
+  /**
+   * Returns whether the given path is covered by this schema (i.e.
+   * should be packed as raw ARC4 bytes and routed through `set_bytes`).
+   */
+  covers(path: string): boolean {
+    return this.resolve(path) !== null;
+  }
+
+  /**
+   * Encode `value` for the path's resolved type into raw ARC4 bytes.
+   * Returns `null` when there is no schema match for the path: caller
+   * should fall back to legacy JSON packing.
+   *
+   * When the path is inside a `whole` subtree, the caller is expected to
+   * pass the value at `boxRoot` (i.e. the entire subtree), not the leaf
+   * value; this is enforced by `toPaths`.
+   */
+  encodePathBytes(path: string, value: unknown): Uint8Array | null {
+    const r = this.resolve(path);
+    if (!r) return null;
+    return encodeARC4(value, r.node);
+  }
+
+  /**
+   * Decode raw ARC4 bytes back to a JS value for `path`. Returns `null`
+   * when the path is not in the schema: caller should fall back to JSON.
+   */
+  decodePathBytes(path: string, bytes: Uint8Array): unknown | null {
+    const r = this.resolve(path);
+    if (!r) return null;
+    return decodeARC4(bytes, r.node);
+  }
+}
+
+export type { ResolveResult };
+export { splitPath };

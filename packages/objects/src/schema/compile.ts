@@ -1,0 +1,212 @@
+import type {
+  CompiledArray,
+  CompiledNode,
+  CompiledScalar,
+  CompiledString,
+  CompiledStruct,
+  JSONSchema,
+  StoreBoxStrategy,
+} from "./types.js";
+
+/**
+ * Thrown when a schema node cannot be mapped to an ARC4 type.
+ *
+ * The Store treats these as fatal at construction time so misconfigured
+ * schemas never silently fall through to JSON packing. If you want JSON
+ * fallback for an entire subtree, simply omit the schema node: partial
+ * schemas are first-class.
+ */
+export class SchemaCompileError extends Error {
+  constructor(
+    message: string,
+    public path: string,
+  ) {
+    super(`[schema:${path || "/"}] ${message}`);
+    this.name = "SchemaCompileError";
+  }
+}
+
+const UINT_BITS: Record<string, number> = {
+  uint8: 8,
+  uint16: 16,
+  uint32: 32,
+  uint64: 64,
+  uint128: 128,
+  uint256: 256,
+  uint512: 512,
+};
+
+/**
+ * Compile a JSON-Schema fragment into a {@link CompiledNode}. The `box`
+ * strategy is inherited from the nearest ancestor that sets
+ * `x-storekit-box`; the default is `"leaves"`.
+ *
+ * @throws {SchemaCompileError} on unsupported nodes (e.g. `type: integer`
+ *   without `format`, missing `items`, missing `properties`).
+ */
+export function compile(
+  schema: JSONSchema,
+  opts: { path?: string; inheritedBox?: StoreBoxStrategy } = {},
+): CompiledNode {
+  const path = opts.path ?? "";
+  const box: StoreBoxStrategy =
+    schema["x-storekit-box"] ?? opts.inheritedBox ?? "leaves";
+
+  switch (schema.type) {
+    case "integer": {
+      const bits = UINT_BITS[schema.format];
+      if (!bits) {
+        throw new SchemaCompileError(
+          `integer requires format uint8|uint16|uint32|uint64|uint128|uint256|uint512 (got '${schema.format}')`,
+          path,
+        );
+      }
+      const node: CompiledScalar = {
+        kind: "uint",
+        bits,
+        arc4: `uint${bits}`,
+        box,
+      };
+      return node;
+    }
+
+    case "boolean": {
+      const node: CompiledScalar = { kind: "bool", arc4: "bool", box };
+      return node;
+    }
+
+    case "string": {
+      const isStatic =
+        typeof schema.minLength === "number" &&
+        typeof schema.maxLength === "number" &&
+        schema.minLength === schema.maxLength;
+      const node: CompiledString = isStatic
+        ? {
+            kind: "string",
+            staticLength: schema.minLength!,
+            arc4: `byte[${schema.minLength}]`,
+            box,
+          }
+        : { kind: "string", arc4: "string", box };
+      return node;
+    }
+
+    case "array": {
+      if (!schema.items) {
+        throw new SchemaCompileError("array requires 'items'", path);
+      }
+      if (schema["x-storekit-packed"]) {
+        return compilePacked(schema, path, opts.inheritedBox);
+      }
+      const items = compile(schema.items, {
+        path: `${path}[*]`,
+        inheritedBox: box,
+      });
+      const isStatic =
+        typeof schema.minItems === "number" &&
+        typeof schema.maxItems === "number" &&
+        schema.minItems === schema.maxItems;
+      const node: CompiledArray = isStatic
+        ? {
+            kind: "array",
+            items,
+            staticLength: schema.minItems!,
+            arc4: `${items.arc4}[${schema.minItems}]`,
+            box,
+          }
+        : { kind: "array", items, arc4: `${items.arc4}[]`, box };
+      return node;
+    }
+
+    case "object": {
+      if (!schema.properties) {
+        throw new SchemaCompileError("object requires 'properties'", path);
+      }
+      const fields: CompiledStruct["fields"] = [];
+      for (const name of Object.keys(schema.properties)) {
+        const child = compile(schema.properties[name]!, {
+          path: path ? `${path}.${name}` : name,
+          inheritedBox: box,
+        });
+        fields.push({ name, node: child });
+      }
+      const arc4 = `(${fields.map((f) => f.node.arc4).join(",")})`;
+      const node: CompiledStruct = { kind: "struct", fields, arc4, box };
+      return node;
+    }
+
+    default: {
+      throw new SchemaCompileError(
+        `unsupported type '${(schema as { type?: string }).type}'`,
+        path,
+      );
+    }
+  }
+}
+
+/** Whether every value of the node has the same number of bytes. */
+export function isFixedSize(node: CompiledNode): boolean {
+  switch (node.kind) {
+    case "uint":
+    case "bool":
+      return true;
+    case "string":
+      return node.staticLength !== undefined;
+    case "array":
+      return node.staticLength !== undefined && isFixedSize(node.items);
+    case "struct":
+      return node.fields.every((field) => isFixedSize(field.node));
+  }
+}
+
+/**
+ * Compile an array marked `x-storekit-packed`. The array is one unit to the
+ * path helpers, as a `whole` subtree is, but it is stored as a record list.
+ */
+function compilePacked(
+  schema: Extract<JSONSchema, { type: "array" }>,
+  path: string,
+  inheritedBox: StoreBoxStrategy | undefined,
+): CompiledArray {
+  if (path === "") {
+    throw new SchemaCompileError("the root cannot be a packed array", path);
+  }
+  if (path.includes("[*]")) {
+    throw new SchemaCompileError(
+      "a packed array cannot be inside another array",
+      path,
+    );
+  }
+  if (inheritedBox === "whole") {
+    throw new SchemaCompileError(
+      "a packed array cannot be inside a 'whole' box",
+      path,
+    );
+  }
+  if (
+    typeof schema.minItems === "number" &&
+    schema.minItems === schema.maxItems
+  ) {
+    throw new SchemaCompileError(
+      "a packed array cannot have a fixed number of items",
+      path,
+    );
+  }
+  const items = compile(schema.items, {
+    path: `${path}[*]`,
+    inheritedBox: "whole",
+  });
+  if (!isFixedSize(items)) {
+    throw new SchemaCompileError(
+      `the items of a packed array must have a fixed size (got '${items.arc4}')`,
+      path,
+    );
+  }
+  return {
+    kind: "array",
+    items,
+    arc4: `${items.arc4}[]`,
+    box: "whole",
+    packed: true,
+  };
+}
