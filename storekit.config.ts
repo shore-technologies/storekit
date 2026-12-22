@@ -59,7 +59,7 @@ export const networks = {
     kmd: { server: "http://localhost", port: 4002, token: LOCALNET_TOKEN },
   },
   /**
-   * The Shore Technologies private network (genesis `shore-net-v1`), the
+   * The Shore Technologies private network (genesis `shorenet-v1`), the
    * default. It has no Indexer, so history and time travel do not work on it.
    *
    * `algod` is the node inside the lab network, for scripts; it needs a
@@ -75,11 +75,11 @@ export const networks = {
     },
     mnemonicEnv: "STOREKIT_MNEMONIC",
     publicAlgod: {
-      server: "https://shorenet-v1.algod.shore-tech.net",
+      server: "https://shorenet-v1-algod.shore-tech.net",
       port: 443,
       token: "",
     },
-    dispenser: "https://shorenet-v1.dispenser.shore-tech.net/dispense",
+    dispenser: "https://shorenet-v1-dispenser.shore-tech.net/dispense",
   },
   testnet: {
     label: "TestNet",
