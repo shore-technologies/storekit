@@ -91,6 +91,21 @@ deletes the store. Copy the output to `MEASURED` in
 `docs/src/data/justification.ts` when the contract or the Store changes what
 a save sends.
 
+### 🩹 Dependency advisories
+
+`npm audit --omit=dev` must report nothing: that is what an application
+installs with the packages. The `overrides` of the root `package.json` lift
+dependencies of the build tools past an advisory where the tool itself has no
+release that does: `cross-spawn`, `glob`, `minimatch` and `tar` under
+`@algorandfoundation/puya-ts`, and `css-what` under `svgo`. Remove an override
+when the tool depends on a fixed version itself. `typedoc` needs `minimatch`
+10, which has no fixed release, so `npm audit` still reports that advisory for
+the tools that build the API reference.
+
+npm applies a new override only to a lock file that it writes from nothing:
+delete `package-lock.json` and every `node_modules` directory, then run
+`npm install`.
+
 ### 📚 Documentation site
 
 The docs build fails on an internal link to a page or heading that does not

@@ -33,7 +33,6 @@
     "@store-kit/contracts": "0.1.0-canary.0"
   },
   "devDependencies": {
-    "@algosdk/localnet": "0.4.0",
     "@algosdk/transaction-composer": "^0.5.0",
     "algosdk": "^3.9.0",
     "typescript": "^6.0.3"

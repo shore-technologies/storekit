@@ -34,7 +34,6 @@
     "js-sha256": "^1.1.0"
   },
   "devDependencies": {
-    "@algosdk/localnet": "0.4.0",
     "algosdk": "^3.9.0",
     "typescript": "^6.0.3"
   },
