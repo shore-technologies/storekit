@@ -4,7 +4,7 @@
   "description": "Typed client for the StoreKit Registry contract",
   "homepage": "https://storekit.io",
   "bugs": "https://github.com/shore-technologies/storekit/issues",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "author": "Shore Technologies",
   "repository": {
     "type": "git",
@@ -13,8 +13,7 @@
   },
   "files": [
     "lib",
-    "LICENSE-MIT",
-    "LICENSE-APACHE"
+    "LICENSE"
   ],
   "type": "module",
   "types": "./lib/index.d.ts",

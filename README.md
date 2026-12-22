@@ -4,7 +4,7 @@
 
 # StoreKit
 
-[![CI](https://github.com/shore-technologies/storekit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shore-technologies/storekit/actions/workflows/ci.yml) [![npm channel](https://img.shields.io/badge/npm-canary-CB3837?logo=npm)](https://www.npmjs.com/org/store-kit) [![Docs](https://img.shields.io/badge/docs-storekit.io-db5133)](https://storekit.io) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#-license)
+[![CI](https://github.com/shore-technologies/storekit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shore-technologies/storekit/actions/workflows/ci.yml) [![npm channel](https://img.shields.io/badge/npm-canary-CB3837?logo=npm)](https://www.npmjs.com/org/store-kit) [![Docs](https://img.shields.io/badge/docs-storekit.io-db5133)](https://storekit.io) [![License](https://img.shields.io/badge/license-MIT-blue)](#-license)
 
 StoreKit is a reactive store whose state is kept in the boxes of an Algorand
 application. Change the object, save, and every frontend that reads the store
@@ -113,13 +113,8 @@ The main checks are `npm run build`, `npm test`, `npm run lint`,
 
 ## 📄 License
 
-Licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
-
-at your option.
+Licensed under the MIT license ([LICENSE](LICENSE)).
 
 ### 🤝 Contribution
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you shall be licensed as above, without any additional terms or conditions.

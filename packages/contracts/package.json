@@ -4,7 +4,7 @@
   "description": "StoreKit smart contracts in Algorand TypeScript, their compiled artifacts and typed clients",
   "homepage": "https://storekit.io",
   "bugs": "https://github.com/shore-technologies/storekit/issues",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "author": "Shore Technologies",
   "repository": {
     "type": "git",
@@ -14,8 +14,7 @@
   "files": [
     "artifacts",
     "lib",
-    "LICENSE-MIT",
-    "LICENSE-APACHE"
+    "LICENSE"
   ],
   "type": "module",
   "exports": {

@@ -1,7 +1,7 @@
 {
   "name": "store-kit",
   "private": true,
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "author": "Shore Technologies",
   "repository": {
     "type": "git",
