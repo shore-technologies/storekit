@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "packages/core/src/**/*.ts",
+    "packages/core/test/**/*.ts",
+    "packages/objects/src/**/*.ts",
+    "packages/history/src/**/*.ts",
+    "packages/registry/src/**/*.ts",
+    "scripts/**/*.ts",
+    "storekit.config.ts"
+  ]
+}

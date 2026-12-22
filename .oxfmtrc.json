@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "ignorePatterns": [
+    "**/.astro/**",
+    "**/*.hbs",
+    "**/artifacts/**",
+    "**/dist/**",
+    "**/lib/**",
+    "**/node_modules/**",
+    "packages/contracts/src/superbox/**",
+    "packages/core/src/crate/client.ts",
+    "packages/registry/src/client.ts",
+    ".junie/**"
+  ]
+}

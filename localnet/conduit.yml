@@ -1,0 +1,20 @@
+log-level: INFO
+retry-count: 10
+retry-delay: "5s"
+hide-banner: true
+metrics:
+  mode: OFF
+  addr: ":9999"
+  prefix: "conduit"
+importer:
+  name: localnet_algod
+  config:
+    lead-node-url: "http://algod:8080"
+    follower-node-url: "http://algod:8081"
+    token: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+processors:
+exporter:
+  name: postgresql
+  config:
+    connection-string: "host=indexer-db port=5432 user=algorand password=algorand dbname=indexerdb"
+    max-conn: 20

@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "import", "react", "vitest"],
+  "env": {
+    "node": true,
+    "browser": true,
+    "astro": true,
+    "vitest": true
+  },
+  "ignorePatterns": [
+    "**/.astro/**",
+    "**/artifacts/**",
+    "**/dist/**",
+    "**/lib/**",
+    "**/node_modules/**",
+    "packages/contracts/src/superbox/**",
+    ".junie/**"
+  ],
+  "settings": {
+    "react": {
+      "version": "19.0.0"
+    }
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "import/no-unassigned-import": "off",
+    "eslint/no-await-in-loop": "off",
+    "eslint/no-underscore-dangle": "off",
+    "react/react-in-jsx-scope": "off",
+    "react/set-state-in-effect": "warn",
+    "vitest/no-conditional-expect": "warn",
+    "vitest/no-disabled-tests": "warn"
+  }
+}
