@@ -10,8 +10,8 @@ on chain. At the end you have a store, a component that follows it and a
 button that saves it.
 
 <Aside type="caution" title="Experimental">
-  StoreKit is published on the npm `canary` channel only. The API and the
-  contracts can change while [ARC-87](/arc-87/) is a Draft.
+  Every version of StoreKit on npm is a canary. The API and the contracts can
+  change while [ARC-87](/arc-87/) is a Draft.
 </Aside>
 
 ## 🧰 Before you start
@@ -29,7 +29,8 @@ To see a store work before you write any code, open the
 
 Install the store, the Algorand SDK and
 [use-wallet](https://github.com/TxnLab/use-wallet), which connects the user's
-wallet. No version is tagged `latest` yet, so name the `canary` channel.
+wallet. The `canary` tag names the newest build; until the first stable
+release, `latest` points at the same version.
 
 ```sh
 npm install @store-kit/core@canary algosdk @txnlab/use-wallet

@@ -1,6 +1,7 @@
 # Publishes the five @store-kit packages to the npm canary dist-tag with npm
 # trusted publishing: the job exchanges its GitHub OIDC token for a short-lived
-# npm credential, so no npm token is stored in this repository.
+# npm credential, so no npm token is stored in this repository. Until there is
+# a stable release, the latest dist-tag follows the canary.
 #
 # Called by ci.yml after the checks pass. npm validates the workflow that was
 # triggered, not the one that runs `npm publish`, so the trusted publisher of
@@ -10,7 +11,7 @@
 #   Repository            storekit
 #   Workflow filename     ci.yml
 #   Environment name      (empty)
-#   Allowed actions       npm publish
+#   Allowed actions       npm publish, npm dist-tag
 #
 # CONTRIBUTING.md has the one-time setup.
 name: Publish canary packages
@@ -56,14 +57,15 @@ jobs:
           # A release build never restores a dependency cache.
           package-manager-cache: false
 
+      # Trusted publishing needs npm 11.5.1; moving a dist-tag with it, 11.21.0.
       - name: 🧰 Require an npm CLI with trusted publishing
         shell: bash
         run: |
           set -euo pipefail
-          required=11.5.1
+          required=11.21.0
           current="$(npm --version)"
           if [[ "$(printf '%s\n%s\n' "$required" "$current" | sort --version-sort | head -n 1)" != "$required" ]]; then
-            echo "::error::npm ${current} cannot publish with trusted publishing; npm ${required} or later is required"
+            echo "::error::npm ${current} cannot move a dist-tag with trusted publishing; npm ${required} or later is required"
             exit 1
           fi
 
@@ -95,6 +97,7 @@ jobs:
       - name: 🔨 Build packages
         run: npm run build
 
+      # The next index after the highest one on npm: 0.1.0-canary.<n>.
       - name: 🔖 Stamp one lockstep canary version
         id: stamp
         run: node scripts/stamp-canary.mjs
@@ -108,5 +111,18 @@ jobs:
             npm publish --workspace "$package" --access public --tag canary --provenance
           done
 
+      - name: 🔖 Point the latest dist-tag at the canary
+        shell: bash
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+        run: |
+          set -euo pipefail
+          for package in $PACKAGES; do
+            if ! npm dist-tag add "${package}@${VERSION}" latest; then
+              echo "::error::${package}@${VERSION} is published with the canary dist-tag, but latest did not move; allow npm dist-tag for the trusted publisher of the package, see Canary publishing in CONTRIBUTING.md, and re-run this job, which publishes the next version"
+              exit 1
+            fi
+          done
+
       - name: 🔖 Record published version
-        run: echo "Published all five packages at ${{ steps.stamp.outputs.version }} with the canary dist-tag." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Published all five packages at ${{ steps.stamp.outputs.version }} with the canary and latest dist-tags." >> "$GITHUB_STEP_SUMMARY"

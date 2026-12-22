@@ -123,8 +123,14 @@ All five `@store-kit/*` packages share one version and are published from `main`
 to the npm `canary` dist-tag by GitHub Actions. The workflow uses npm
 [trusted publishing](https://docs.npmjs.com/trusted-publishers): it exchanges
 its GitHub OIDC token for a short-lived npm credential and publishes with
-provenance. Do not add an npm token to GitHub secrets. Nothing is published to
-`latest` before the first stable release.
+provenance. Do not add an npm token to GitHub secrets.
+
+A canary has the version `0.1.0-canary.<n>`. The first one is
+`0.1.0-canary.0`, and each publish takes the next number: one more than the
+highest that any of the five packages has on npm
+(`scripts/stamp-canary.mjs`). An application pins a build by that version.
+There is no stable release yet, so the workflow also points the `latest`
+dist-tag at each canary, and an install without a tag resolves.
 
 ### 🔧 One-time setup
 
@@ -149,19 +155,22 @@ Maintainers of the `store-kit` npm organization do this once, in order.
    the package, then Settings, then Trusted Publisher, and choose GitHub
    Actions:
 
-   | Field                | Value                |
-   | -------------------- | -------------------- |
-   | Organization or user | `shore-technologies` |
-   | Repository           | `storekit`           |
-   | Workflow filename    | `ci.yml`             |
-   | Environment name     | leave empty          |
-   | Allowed actions      | allow `npm publish`  |
+   | Field                | Value                                  |
+   | -------------------- | -------------------------------------- |
+   | Organization or user | `shore-technologies`                   |
+   | Repository           | `storekit`                             |
+   | Workflow filename    | `ci.yml`                               |
+   | Environment name     | leave empty                            |
+   | Allowed actions      | allow `npm publish` and `npm dist-tag` |
 
    The filename is `ci.yml`, not `publish.yml`: npm validates the workflow that
    was triggered, and `ci.yml` calls `publish.yml`. A new configuration allows
-   only `npm stage publish` until `npm publish` is selected. npm does not check
-   the values when they are saved; a mistake shows as an authentication error
-   in the publish job.
+   only `npm stage publish` until `npm publish` is selected, and
+   `npm dist-tag` is off until it is selected; the workflow needs it to move
+   `latest`. `npm trust github` of npm 12.2.3 has a flag for `npm publish`
+   but none for `npm dist-tag`, so select that one on npmjs.com. npm does not
+   check the values when they are saved; a mistake shows as an authentication
+   error in the publish job.
 
 3. **Publish from `main` within two days.** A new trusted publisher expires
    unless it completes a publish within two days. Push to `main`, or re-run the
@@ -173,5 +182,8 @@ Maintainers of the `store-kit` npm organization do this once, in order.
    publishing keeps working, and every later canary comes from the workflow.
 
 Trusted publishing needs npm 11.5.1 or later on a GitHub-hosted runner, and
-provenance needs the repository to stay public. The publish job checks the npm
-version and that all five packages exist before it builds.
+moving a dist-tag with it needs npm 11.21.0. Provenance needs the repository
+to stay public. The publish job checks the npm version and that all five
+packages exist before it builds. A re-run of the job publishes the next
+version; a version that only some packages got stays on npm and nothing
+points at it.

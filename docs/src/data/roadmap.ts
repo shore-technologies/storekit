@@ -51,7 +51,7 @@ export const tracks = {
         state: "planned",
         gate: "ARC-87 settles and the `objects`/`core` APIs are frozen",
         items: [
-          "Publish the `latest` npm tag.",
+          "Publish a stable version; until then the `latest` npm tag follows the canary.",
           "Decide whether the deprecated `get` and `get_bytes` calls of the Crate contract stay; a box is read from algod or with the box opcodes.",
           "Nightly fuzz runs of the packages and of the Crate contract pass.",
           "Add versioned documentation and release branches.",

@@ -1,6 +1,6 @@
 The API reference is generated from the TypeScript sources of the packages.
-Each module below is one import path. The packages are published on the npm
-`canary` channel only, and the API can change before the first stable release.
+Each module below is one import path. Every version of the packages on npm is
+a canary, and the API can change before the first stable release.
 
 | Module                      | Import from                  |
 | --------------------------- | ---------------------------- |

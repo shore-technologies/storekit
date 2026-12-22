@@ -18,12 +18,15 @@ other contracts and indexers can read it.
 
 ## 🚀 Quick start
 
-Install the canary explicitly. There is no `latest` tag yet, so a bare install
-without `@canary` will not resolve.
+Install the canary. Until the first stable release the `latest` tag points at
+the same version, so an install without `@canary` resolves to it as well.
 
 ```sh
 npm install @store-kit/core@canary
 ```
+
+To stay on one build, name its version: `@store-kit/core@0.1.0-canary.<n>`.
+Each publish takes the next `<n>`.
 
 ```ts
 import { Store } from "@store-kit/core";

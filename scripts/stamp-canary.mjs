@@ -26,20 +26,29 @@ if (manifests.length !== 5) {
   );
 }
 
-const sha = process.env.GITHUB_SHA;
-if (!/^[a-f0-9]{40}$/i.test(sha ?? "")) {
-  throw new Error("GITHUB_SHA must be a full 40-character commit SHA.");
+// A canary is the next in line: one more than the highest index that any of
+// the five packages has on npm. A publish that stopped half-way leaves its
+// index to the packages that got it, and the next one takes a new index.
+const base = "0.1.0-canary.";
+let highest = -1;
+for (const name of packageNames) {
+  const url = `https://registry.npmjs.org/${name.replace("/", "%2f")}`;
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`${url} answered ${response.status}.`);
+  }
+  const { versions } = await response.json();
+  for (const published of Object.keys(versions ?? {})) {
+    const index = published.startsWith(base)
+      ? published.slice(base.length)
+      : "";
+    if (/^(0|[1-9][0-9]*)$/.test(index)) {
+      highest = Math.max(highest, Number(index));
+    }
+  }
 }
 
-const now = new Date();
-const timestamp = [
-  now.getUTCFullYear(),
-  String(now.getUTCMonth() + 1).padStart(2, "0"),
-  String(now.getUTCDate()).padStart(2, "0"),
-  String(now.getUTCHours()).padStart(2, "0"),
-  String(now.getUTCMinutes()).padStart(2, "0"),
-].join("");
-const version = `0.1.0-canary.${timestamp}.${sha.slice(0, 7)}`;
+const version = `${base}${highest + 1}`;
 
 for (const { path, manifest } of manifests) {
   manifest.version = version;
