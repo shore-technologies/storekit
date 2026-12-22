@@ -1,0 +1,44 @@
+{
+  "name": "@store-kit/history",
+  "version": "0.1.0-canary.0",
+  "description": "History and replay utilities for StoreKit applications",
+  "homepage": "https://storekit.io",
+  "bugs": "https://github.com/shore-technologies/storekit/issues",
+  "license": "MIT OR Apache-2.0",
+  "author": "Shore Technologies",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shore-technologies/storekit.git",
+    "directory": "packages/history"
+  },
+  "files": [
+    "lib",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "type": "module",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@store-kit/objects": "0.1.0-canary.0",
+    "js-sha256": "^1.1.0"
+  },
+  "devDependencies": {
+    "@algosdk/localnet": "0.4.0",
+    "algosdk": "^3.9.0",
+    "typescript": "^6.0.3"
+  },
+  "peerDependencies": {
+    "algosdk": "^3.9.0"
+  }
+}
