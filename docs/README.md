@@ -27,7 +27,6 @@ Inside of your Astro + Starlight project, you'll see the following folders and f
 │   └── content.config.ts
 ├── astro.config.mjs
 ├── package.json
-├── tailwind.config.mjs
 └── tsconfig.json
 ```
 

@@ -1,0 +1,149 @@
+---
+title: ARC-87
+description: "Key Name Specification: how an object maps to addressable on-chain keys."
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+[ARC-87](https://github.com/algorandfoundation/arc87) (Draft, Standards Track)
+standardizes the **key names** used to store complex data (JSON, blobs) in
+application state, so any reader can address a single value directly on-chain.
+StoreKit follows the `o_` prefix and escaping rules described by the draft.
+
+## 📏 Rules
+
+All rules are about key names:
+
+- **SHOULD** be prefixed with `o_` (for discovery/indexing).
+- **MUST** separate nested object keys with `.`.
+- **SHOULD** index collections with `[N]`; readers **MUST** also accept `.N`
+  (`o_blobs[1]` and `o_blobs.1` address the same value).
+- **SHALL** escape a segment that contains `.`, `[`, `]`, `$` or `{` by
+  wrapping the literal segment as `${literal}`; readers **MUST NOT** interpret
+  `.` or `[N]` inside an escaped span.
+
+<Aside>
+  Because `.N` is accepted on read, an object key `"1"` and an array index `[1]`
+  produce the same key name. Telling them apart is up to the schema or
+  application; the reference implementation treats a numeric segment as an array
+  index when the parent container is unknown.
+</Aside>
+
+## 🧱 Objects
+
+```json
+{
+  "alice": "APZK5I5UAURBDSGFBEHYK3B235CDGYGXG6BAGC34ZHGDPQOJTBM5OSG6IE",
+  "bob": "BX2RWWE77PA7JNNIPWUBQYX44LDHDE6EBRFEPLJUOMBNLT4ATQ3SA7UGEQ",
+  "metadata": { "rp": "algorand.co" }
+}
+```
+
+| key             | value                                                        |
+| --------------- | ------------------------------------------------------------ |
+| `o_alice`       | `APZK5I5UAURBDSGFBEHYK3B235CDGYGXG6BAGC34ZHGDPQOJTBM5OSG6IE` |
+| `o_bob`         | `BX2RWWE77PA7JNNIPWUBQYX44LDHDE6EBRFEPLJUOMBNLT4ATQ3SA7UGEQ` |
+| `o_metadata.rp` | `algorand.co`                                                |
+
+## 🧺 Collections and blobs
+
+A value larger than one box is chunked into a collection:
+
+```json
+{ "index": 2, "mime": "text/plain", "blobs": ["...", "..."] }
+```
+
+| key          | value        |
+| ------------ | ------------ |
+| `o_index`    | `2`          |
+| `o_mime`     | `text/plain` |
+| `o_blobs[0]` | `...`        |
+| `o_blobs[1]` | `...`        |
+
+## 🔣 Escaping
+
+```json
+{ "a.b": "dotted", "c[0]": "indexed" }
+```
+
+| key         | value     |
+| ----------- | --------- |
+| `o_${a.b}`  | `dotted`  |
+| `o_${c[0]}` | `indexed` |
+
+The `${literal}` span is opaque to readers and is unwrapped to the original
+segment when the object is assembled.
+
+## 🚫 Out of scope
+
+- **Long keys.** A box name is at most 64 bytes, prefix included. Templating
+  longer paths is left to a future specification; the reference implementation
+  rejects them.
+- **Value encoding.** Values that are ARC-4 encoded need knowledge of their
+  types to decode; mapping ARC-4 containers to key paths is left to a future
+  specification.
+- **Private data** is not addressed.
+
+## 📦 How StoreKit lays out a store
+
+One store is one Crate application; every leaf of the object is one box whose
+name is the prefix plus the leaf's path. For example, the
+[Get started](/get-started/) store with a list added:
+
+```ts
+new Store({ count: 5, type: "Grizzly", tags: ["brown", "big"] });
+```
+
+| box name    | value       |
+| ----------- | ----------- |
+| `o_count`   | `5`         |
+| `o_type`    | `"Grizzly"` |
+| `o_tags[0]` | `"brown"`   |
+| `o_tags[1]` | `"big"`     |
+
+- Nested keys are joined with `.` and array items written as `[N]`; on read both
+  `[N]` and `.N` are accepted.
+- Without a schema each value is the UTF-8 JSON of the leaf. With a JSON
+  Schema, covered paths hold raw ARC-4 bytes, and `x-storekit-box: "whole"`
+  packs a subtree into one box.
+- Names are limited to 64 bytes and values to 32 KiB (`MAX_KEY_SIZE`,
+  `MAX_BOX_SIZE`).
+- Every write logs an ARC-28 event: `Written(string,uint64,byte[32])` with
+  the path, the length of the box after the call and the SHA-256 of the bytes
+  that the call wrote, or `Removed(string)` with the path of a deleted box.
+
+<Aside type="caution" title="Compatibility with earlier deployments">
+  StoreKit writes the `o_` prefix and escapes reserved path segments. It does
+  not read boxes written with the former experimental key layout; there is no
+  legacy fallback or migration tool. Migrate or redeploy those stores before
+  switching an application to the current packages.
+</Aside>
+
+Because every value is directly addressable, reading a store needs nothing but
+the app's boxes, and reading the boxes **at a past round** gives the store's
+past state. See [Time travel](/time-travel/).
+
+## 🧮 Record lists
+
+A schema can mark an array as packed. StoreKit then keeps the array as a
+record list. Its box names are in the notation of ARC-87, with a prefix of
+their own, so the same parser reads them. Its values are **not** ARC-87: a
+box holds many records, and a record has no key name.
+
+| box name           | value                                             |
+| ------------------ | ------------------------------------------------- |
+| `p_sightings.meta` | metadata: sizes of the data boxes and of a record |
+| `p_sightings[0]`   | the first records, one after the other            |
+| `p_sightings[1]`   | the next records, when the first box is full      |
+
+- The prefix is `p_`, so a reader that looks for `o_` keys does not see a list.
+- The index in a name is the number of a data box, not of a record.
+- A record is found by its index only. A reader needs the metadata box to
+  know where a record is, and the ARC-4 type of a record to decode it.
+- The items must have a fixed size. A data box holds at most 2,048 bytes.
+- The layout is that of [Superbox](https://github.com/tasosbit/puya-ts-superbox),
+  a library, not a standard. Only the names of the boxes differ from it.
+
+The fields of the same store beside the list stay ARC-87 boxes. See
+[Packed arrays](/get-started/#packed-arrays) for the schema, and
+[Justification](/justification/) for what each layout costs.

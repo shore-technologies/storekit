@@ -1,0 +1,63 @@
+---
+title: Registry
+description: Publish and discover Crate stores by creator and name with the experimental Registry contract.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+The Registry contract maps a namespace address to a list of
+`(name, app_id, index)` entries. Each caller writes only to their own
+namespace. Two registration paths are supported, both gated by a
+byte-for-byte check against the embedded Crate bytecode:
+
+- **`register(name, app_id, index)`** appends an already-deployed Crate to
+  your namespace.
+- **`register_from_group(name, index)`** runs in an atomic group with an
+  `ApplicationCreate` of a Crate; the first matching create in the group is
+  recorded.
+
+<Aside type="caution" title="Experimental">
+  The Registry is experimental and no instance is deployed for public use. A
+  change to Crate changes the programs that the Registry compares with, so the
+  Registry is deployed again with each such change.
+</Aside>
+
+## 🔍 Look a store up
+
+`@store-kit/registry` is the typed client of the contract. Reads are calls
+that any account can simulate.
+
+```ts
+import { RegistryClient } from "@store-kit/registry";
+
+// `algod` is an algosdk Algodv2 client; `registryId` is the app id of a Registry.
+const registry = new RegistryClient({ appId: registryId, algod });
+
+// The app id that `creator` registered as "bear-store", or 0n.
+const { returnValue: appId } = await registry.call.lookup({
+  args: { creator, name: "bear-store" },
+  sender,
+});
+
+// Every entry of the namespace of `creator`.
+const { returnValue: entries } = await registry.call.entries_of({
+  args: { creator },
+  sender,
+});
+```
+
+## ✅ Check that an app is a Crate
+
+`verify_crate` compares the programs of an application with the Crate
+programs that are compiled into the Registry. It returns `1n` for a store
+that this build of StoreKit deployed and `0n` for any other application.
+
+```ts
+const { returnValue } = await registry.call.verify_crate({
+  args: { app_id: appId },
+  sender,
+});
+```
+
+To register, unregister and browse entries with a wallet, use the
+[playground](https://playground.storekit.io).

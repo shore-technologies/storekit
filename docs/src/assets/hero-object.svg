@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" xml:space="preserve">
+<style>
+text{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:14px;white-space:pre}
+.panel{fill:#263341;stroke:#3a4b5e;stroke-width:2}
+.key{fill:#eef3f7}
+.punct{fill:#a7b4c2}
+.value{fill:#fccc44}
+.wait{opacity:0.7}
+.mark{fill:rgba(228, 164, 51, 0.22)}
+.chip rect{fill:#263341;stroke:#e4a433;stroke-width:1.5}
+.chip text{fill:#fccc44;font-size:12.5px;text-anchor:middle}
+/* The light theme. A browser gives an image the colour scheme of the element
+   that shows it, which Starlight sets with its theme; an older browser gives
+   it that of the system. */
+@media (prefers-color-scheme: light){
+.panel{fill:#f6f8fa;stroke:#c3ccd6}
+.key{fill:#1d2b38}
+.punct{fill:#55657a}
+.value{fill:#a43424}
+.mark{fill:rgba(228, 164, 51, 0.3)}
+.chip rect{fill:#fff6e0;stroke:#d08f1e}
+.chip text{fill:#1d2b38}
+}
+.mark,.chip{opacity:0}
+</style>
+<rect class="panel" x="1" y="1" width="478" height="153" rx="14"/>
+<g class="state s0">
+<rect class="mark k0" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k0" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k0" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">watermelon:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r0" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r0" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r0" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">corn:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">assorted:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c0-0"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[0].*</text></g>
+<g class="chip c0-1"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[1].*</text></g>
+<g class="chip c0-2"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[2].*</text></g>
+</g>
+</svg>

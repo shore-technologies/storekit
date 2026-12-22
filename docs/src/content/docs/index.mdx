@@ -1,58 +1,269 @@
 ---
-title: Quick Start
-description: Experiment with different objects on-chain
+title: StoreKit
+description: StoreKit is a reactive store whose state is kept in the boxes of an Algorand application. Change the object, save, and every frontend that reads the store follows.
 template: splash
+head:
+  - tag: title
+    content: StoreKit | Reactive state, stored on chain
+  - tag: meta
+    attrs:
+      property: og:title
+      content: StoreKit | Reactive state, stored on chain
+  - tag: meta
+    attrs:
+      property: og:type
+      content: website
+hero:
+  title: StoreKit
+  tagline: Reactive state, stored on chain
+  image:
+    alt: An object whose keys hold arrays of produce. Each array is split into its box names, becomes its vegetables and drops into the StoreKit crate.
+    file: ../../assets/hero-crate.svg
+  caption: Your data, with a blockchain as its backend
+  install: npm install @store-kit/core@canary
+  actions:
+    - text: Get started
+      link: /get-started/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/shore-technologies/storekit
+      icon: external
+      variant: minimal
+  license:
+    text: MIT or Apache 2.0 license
+    link: https://github.com/shore-technologies/storekit#-license
+  more:
+    text: A sync engine for blockchains
+    link: "#what"
 ---
 
-import { Aside, LinkCard } from '@astrojs/starlight/components';
-import PreviewIsland from '@/components/preview.island.tsx';
+import CallToAction from "@/components/CallToAction.astro";
+import Frameworks from "@/components/Frameworks.astro";
+import Harvest from "@/components/Harvest.astro";
+import Journey from "@/components/Journey.astro";
+import Points from "@/components/Points.astro";
+import Section from "@/components/Section.astro";
+import Wallets from "@/components/Wallets.astro";
 
-<Aside type="danger">This project is in an experimental state, it is only to illustrate what can be built.
-  It is not production grade or officially endorsed.</Aside>
+<Section
+  id="what"
+  opening
+  title="A sync engine for blockchains"
+  lead="Change an object in your app. StoreKit writes what changed to the chain and brings every reader up to date."
+>
+  <Points
+    items={[
+      {
+        title: "Reactive",
+        description:
+          "The store is a TanStack Store. A listener runs when the part of the state that it reads changes: after an edit, after a save, and when the chain changes under it.",
+      },
+      {
+        title: "Stored on chain",
+        description:
+          "Every field of the object is one box, named by its path. A save writes only the fields that changed and pays for their storage in the same transaction group.",
+      },
+      {
+        title: "Readable by anyone",
+        description:
+          "The box names follow ARC-87, so another contract reads a field with one box read, and an explorer rebuilds the object without your code.",
+      },
+    ]}
+  />
+</Section>
 
-<PreviewIsland client:only="react"/>
+<Section
+  id="frontends"
+  band
+  title="One store, wherever state is read"
+  lead="Subscribe with the TanStack Store adapter that you already use, or with plain TypeScript."
+>
+  <Frameworks
+    label="Where a store is read"
+    href="/get-started/#4-show-it-in-your-user-interface"
+    items={[
+      {
+        name: "React",
+        logo: "react",
+        color: "#087ea4",
+        darkColor: "#61dafb",
+        kind: "Hook",
+        package: "@tanstack/react-store",
+      },
+      {
+        name: "Vue",
+        logo: "vue",
+        color: "#42b883",
+        kind: "Composable",
+        package: "@tanstack/vue-store",
+      },
+      {
+        name: "Solid",
+        logo: "solid",
+        color: "#2c4f7c",
+        darkColor: "#76b3e1",
+        kind: "Primitive",
+        package: "@tanstack/solid-store",
+      },
+      {
+        name: "Svelte",
+        logo: "svelte",
+        color: "#ff3e00",
+        kind: "Runes",
+        package: "@tanstack/svelte-store",
+      },
+      {
+        name: "Angular",
+        logo: "angular",
+        kind: "Signal",
+        package: "@tanstack/angular-store",
+      },
+      {
+        name: "Node.js and others",
+        logo: "nodejs",
+        color: "#5fa04e",
+        kind: "Listener",
+        package: "@store-kit/core",
+      },
+    ]}
+  />
+</Section>
 
-<LinkCard
-  title="Find out more"
-  href="/justification"
-  icon="pencil"
-  description="References and justification for this project"
+<Section
+  id="more"
+  title="More than a store"
+  lead="Follow a store from its first state to its place in the history of the chain."
+>
+  <Journey
+    label="What happens to a change"
+    steps={[
+      {
+        kind: "Create",
+        scene: "create",
+        title: "Start with an empty crate",
+        detail:
+          "Give the store its first state and a name. It looks for its application on chain, and sends nothing: the first save deploys it.",
+        example: [
+          "const store = new Store(",
+          "  { apples: 0, melons: 0, pumpkins: 0 },",
+          '  { name: "crate" },',
+          ").setManager(manager);",
+          "",
+          "await store.init();",
+        ].join("\n"),
+      },
+      {
+        kind: "Edit",
+        scene: "edit",
+        title: "Change the object",
+        detail:
+          "Set fields as you do in any store. StoreKit notes which fields changed, and sends nothing yet.",
+        example: [
+          "store.setState((crate) => ({",
+          "  ...crate,",
+          "  apples: 12,",
+          "  melons: 3,",
+          "  pumpkins: 2,",
+          "}));",
+        ].join("\n"),
+      },
+      {
+        kind: "Save",
+        scene: "save",
+        title: "Save what changed",
+        detail:
+          "One call writes the changed fields, each to its own box, and pays for their storage in the same transaction group.",
+        example: [
+          "await store.save();",
+          "// writes o_apples, o_melons and o_pumpkins",
+        ].join("\n"),
+      },
+      {
+        kind: "Sync",
+        scene: "sync",
+        title: "Every reader follows",
+        detail:
+          "Whatever reads the field runs again: in this window, and in every other application that watches the store on chain.",
+        example: [
+          "watchChain(store);",
+          "",
+          "const apples = useSelector(",
+          "  store,",
+          "  (crate) => crate.apples,",
+          ");",
+        ].join("\n"),
+      },
+      {
+        kind: "Merge",
+        scene: "merge",
+        title: "Merge what does not collide",
+        detail:
+          "When the chain changed while you edited, the fields that one side changed merge. For a field that both changed, you choose which value stays.",
+        example: [
+          "for (const { path } of store.conflicts.values()) {",
+          '  // "local" keeps your value',
+          '  store.resolveConflict(path, "remote");',
+          "}",
+        ].join("\n"),
+      },
+      {
+        kind: "Replay",
+        scene: "replay",
+        title: "Go back to any round",
+        detail:
+          "Every write is one application call with its path, so the chain keeps the history of the store. Replay it, and read the object as it was.",
+        example: [
+          "const history = await fetchStoreHistory(",
+          "  indexer,",
+          "  appId,",
+          ");",
+          "const then = stateFromBoxes(",
+          "  replay(history, { round: 1234n }),",
+          ");",
+        ].join("\n"),
+},
+]}
 />
 
-<h4>Running this experiment locally</h4>
+</Section>
 
-Clone this repository
+<Wallets
+  id="wallets"
+  band
+  title="Wallets by use-wallet"
+  lead="StoreKit signs nothing itself. It works with the wallet that the user connected with use-wallet, the Algorand wallet library of TxnLab."
+  links={[
+    {
+      label: "use-wallet documentation",
+      href: "https://txnlab.gitbook.io/use-wallet",
+    },
+    {
+      label: "use-wallet on GitHub",
+      href: "https://github.com/TxnLab/use-wallet",
+    },
+  ]}
+  label="Wallets that use-wallet supports"
+  wallets={[
+    { name: "Pera", icon: "pera" },
+    { name: "Lute", icon: "lute" },
+    { name: "Exodus", icon: "exodus" },
+    { name: "Defly", icon: "defly" },
+    { name: "Passkey", icon: "passkey" },
+    { name: "WalletConnect", icon: "walletconnect" },
+  ]}
+  more="And every other wallet that use-wallet supports."
+/>
 
-```bash
-git clone git@github.com:awesome-algorand/store-kit.git
-```
+<CallToAction
+  title="Build your first store"
+  description="The guide takes you from an empty project to a component that saves its state on chain."
+  primaryLabel="Get started"
+  primaryHref="/get-started/"
+  secondaryLabel="Why StoreKit"
+  secondaryHref="/justification/"
+>
+  StoreKit is experimental and published on the npm `canary` channel only; see
+  the [roadmap](/roadmap/).
+</CallToAction>
 
-Change into the directory
-
-```bash
-cd store-kit
-```
-
-Install the dependencies
-
-```bash
-algokit bootstrap all
-```
-
-Ensure algokit is running
-
-```bash
-algokit localnet start
-```
-
-Run the demo
-
-```bash
-algokit project deploy
-```
-
-Run the documentation
-
-```bash
-npm run dev
-```
+<Harvest />

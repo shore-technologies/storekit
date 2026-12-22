@@ -1,0 +1,403 @@
+---
+title: Get started
+description: Install StoreKit, connect a wallet, create a store, show it in your user interface and save it on chain.
+---
+
+import { Aside, TabItem, Tabs } from "@astrojs/starlight/components";
+
+This guide builds a small application: a counter of bears whose state is kept
+on chain. At the end you have a store, a component that follows it and a
+button that saves it.
+
+<Aside type="caution" title="Experimental">
+  StoreKit is published on the npm `canary` channel only. The API and the
+  contracts can change while [ARC-87](/arc-87/) is a Draft.
+</Aside>
+
+## 🧰 Before you start
+
+You need Node.js 22.23.4 or later and a project with a bundler, such as Vite.
+To try the guide without real funds, run a LocalNet: a standard one on the
+ports 4001, 4002 and 8980, or the one of the
+[StoreKit repository](https://github.com/shore-technologies/storekit)
+(`npm run localnet:up`, which needs Docker with Compose).
+
+To see a store work before you write any code, open the
+[playground](https://playground.storekit.io).
+
+## 📥 1. Install
+
+Install the store, the Algorand SDK and
+[use-wallet](https://github.com/TxnLab/use-wallet), which connects the user's
+wallet. No version is tagged `latest` yet, so name the `canary` channel.
+
+```sh
+npm install @store-kit/core@canary algosdk @txnlab/use-wallet
+```
+
+The store is a [TanStack Store](https://tanstack.com/store). Add the TanStack
+Store adapter of your frontend; StoreKit has no package of its own for a
+framework.
+
+<Tabs syncKey="frontend">
+<TabItem label="React">
+
+```sh
+npm install @tanstack/react-store
+```
+
+</TabItem>
+<TabItem label="Vue">
+
+```sh
+npm install @tanstack/vue-store
+```
+
+</TabItem>
+<TabItem label="Solid">
+
+```sh
+npm install @tanstack/solid-store
+```
+
+</TabItem>
+<TabItem label="Svelte">
+
+```sh
+npm install @tanstack/svelte-store
+```
+
+</TabItem>
+<TabItem label="Angular">
+
+```sh
+npm install @tanstack/angular-store
+```
+
+</TabItem>
+</Tabs>
+
+## 👛 2. Connect a wallet
+
+StoreKit signs with the wallet that the user connected in use-wallet. Create
+one `WalletManager` for the application. Since version 5 of use-wallet, each wallet is an adapter package.
+This one uses the KMD wallet of a LocalNet:
+
+```sh
+npm install @txnlab/use-wallet-kmd
+```
+
+```ts title="wallet.ts"
+import { NetworkId, WalletManager } from "@txnlab/use-wallet";
+import { kmd } from "@txnlab/use-wallet-kmd";
+
+export const manager = new WalletManager({
+  wallets: [kmd()],
+  defaultNetwork: NetworkId.LOCALNET,
+});
+```
+
+For a public network, add the adapters of the wallets that you support and
+name the network. Show the wallets and connect one as the
+[use-wallet documentation](https://txnlab.gitbook.io/use-wallet) describes for
+your framework.
+
+## 📦 3. Create the store
+
+A store holds one object. Give it the first state, a name and the wallet
+manager. The name is required: it is written to the application, and the store
+finds its application again by the account and the name.
+
+```ts title="store.ts"
+import { Store } from "@store-kit/core";
+import { manager } from "./wallet";
+
+export const store = new Store(
+  { count: 5, type: "Grizzly" },
+  { name: "bear-store" },
+).setManager(manager);
+```
+
+The store takes the account, the network and the algod client from the
+manager, and follows it when the user changes any of them. Nothing is on chain
+yet: the store is an ordinary reactive store until its first save.
+
+## 🎨 4. Show it in your user interface
+
+Read the store as you read any TanStack Store: with `useSelector` of the
+adapter, and a selector for the part that the component shows. The component
+draws again when that part changes. Change the state with `setState`.
+
+The store has a second store, `store.meta`, with what a user interface shows
+besides the state: the status, the app id, whether there are unsaved changes,
+the conflicts and the last error. Read it the same way.
+
+`watchChain` follows the chain while the component is alive, so a change that
+another device saved arrives in the store. It returns the function that stops
+it.
+
+<Tabs syncKey="frontend">
+<TabItem label="React">
+
+```tsx title="Bears.tsx"
+import { useEffect } from "react";
+import { useSelector } from "@tanstack/react-store";
+import { watchChain } from "@store-kit/core";
+import { store } from "./store";
+
+export function Bears() {
+  const count = useSelector(store, (state) => state.count);
+  const dirty = useSelector(store.meta, (meta) => meta.dirty);
+  useEffect(() => watchChain(store), []);
+
+  const add = () => store.setState((s) => ({ ...s, count: s.count + 1 }));
+
+  return (
+    <>
+      <button onClick={add}>{count} bears</button>
+      <button disabled={!dirty} onClick={() => store.save()}>
+        Save
+      </button>
+    </>
+  );
+}
+```
+
+</TabItem>
+<TabItem label="Vue">
+
+```vue title="Bears.vue"
+<script setup lang="ts">
+import { onScopeDispose } from "vue";
+import { useSelector } from "@tanstack/vue-store";
+import { watchChain } from "@store-kit/core";
+import { store } from "./store";
+
+const count = useSelector(store, (state) => state.count);
+const dirty = useSelector(store.meta, (meta) => meta.dirty);
+onScopeDispose(watchChain(store));
+
+const add = () => store.setState((s) => ({ ...s, count: s.count + 1 }));
+</script>
+
+<template>
+  <button @click="add">{{ count }} bears</button>
+  <button :disabled="!dirty" @click="store.save()">Save</button>
+</template>
+```
+
+</TabItem>
+<TabItem label="Solid">
+
+```tsx title="Bears.tsx"
+import { onCleanup } from "solid-js";
+import { useSelector } from "@tanstack/solid-store";
+import { watchChain } from "@store-kit/core";
+import { store } from "./store";
+
+export function Bears() {
+  const count = useSelector(store, (state) => state.count);
+  const dirty = useSelector(store.meta, (meta) => meta.dirty);
+  onCleanup(watchChain(store));
+
+  const add = () => store.setState((s) => ({ ...s, count: s.count + 1 }));
+
+  return (
+    <>
+      <button onClick={add}>{count()} bears</button>
+      <button disabled={!dirty()} onClick={() => store.save()}>
+        Save
+      </button>
+    </>
+  );
+}
+```
+
+</TabItem>
+<TabItem label="Svelte">
+
+```svelte title="Bears.svelte"
+<script lang="ts">
+  import { useSelector } from "@tanstack/svelte-store";
+  import { watchChain } from "@store-kit/core";
+  import { store } from "./store";
+
+  const count = useSelector(store, (state) => state.count);
+  const dirty = useSelector(store.meta, (meta) => meta.dirty);
+  $effect(() => watchChain(store));
+
+  const add = () => store.setState((s) => ({ ...s, count: s.count + 1 }));
+</script>
+
+<button onclick={add}>{count.current} bears</button>
+<button disabled={!dirty.current} onclick={() => store.save()}>Save</button>
+```
+
+</TabItem>
+<TabItem label="Angular">
+
+```ts title="bears.component.ts"
+import { Component, DestroyRef, inject } from "@angular/core";
+import { injectSelector } from "@tanstack/angular-store";
+import { watchChain } from "@store-kit/core";
+import { store } from "./store";
+
+@Component({
+  selector: "app-bears",
+  template: `
+    <button (click)="add()">{{ count() }} bears</button>
+    <button [disabled]="!dirty()" (click)="store.save()">Save</button>
+  `,
+})
+export class BearsComponent {
+  store = store;
+  count = injectSelector(store, (state) => state.count);
+  dirty = injectSelector(store.meta, (meta) => meta.dirty);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(watchChain(store));
+  }
+
+  add() {
+    store.setState((s) => ({ ...s, count: s.count + 1 }));
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+Earlier releases of TanStack Store named the hook `useStore`. It is still
+there, as a deprecated name of `useSelector`. Without a framework, use
+`store.subscribe` and `store.meta.subscribe`.
+
+## 🚀 5. Deploy and save
+
+After the user connects a wallet, `init` looks for the application that this
+account created with this name. It only reads the chain and sends no
+transaction.
+
+```ts
+await store.init();
+```
+
+- If the application exists, the store loads its state and `store.appId` is
+  its id.
+- If there is none, the store keeps its local state and `store.appId` is
+  `null`.
+
+In both cases the status in `store.meta` is `ready`.
+
+The first `save` of a store without an application deploys it: it creates the
+application, writes its name and writes the whole state. Until then
+`store.meta` reports the store as `dirty`, because nothing of its state is on
+chain, so the Save button above is enabled. A store with an empty state has
+nothing to write, and its `save` creates nothing.
+
+```ts
+await store.save(); // creates the application, then writes o_count and o_type
+```
+
+From then on, `save` writes the fields that changed. Each field is one box
+whose name is `o_` and the path of the field, so the store above has the boxes
+`o_count` and `o_type`. A save also pays the minimum balance of new boxes and
+takes back the balance of removed ones, in the same transaction group.
+
+```ts
+store.setState((bear) => ({ ...bear, count: 6 }));
+await store.save(); // one call: set o_count
+```
+
+## 🔍 6. Read it somewhere else
+
+The object can be read from any algod node, with no wallet. The application id
+is `store.appId`.
+
+```ts
+import { fromBoxes } from "@store-kit/objects";
+
+const bear = await fromBoxes(algod, appId);
+// { count: 6, type: "Grizzly" }
+```
+
+## 🧮 Packed arrays
+
+One box per field makes every value addressable by its name, and costs one
+box for each. A long array of small records of the same shape can be kept as a
+record list instead: a few large boxes that hold the records back to back.
+Give the store a JSON Schema and mark the array:
+
+```ts
+import { Store } from "@store-kit/core";
+
+const store = new Store(
+  { name: "Bo", sightings: [{ at: 1766275200, grams: 180000 }] },
+  {
+    schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        sightings: {
+          type: "array",
+          "x-storekit-packed": true,
+          items: {
+            type: "object",
+            properties: {
+              at: { type: "integer", format: "uint64" },
+              grams: { type: "integer", format: "uint64" },
+            },
+          },
+        },
+      },
+    },
+  },
+);
+```
+
+You change the array as any other part of the state, and `save` sends what
+changed: new records at the end are appended, a changed record is replaced
+where it is, and a removed record is deleted, which moves the later records
+down by one.
+
+- The items must have a fixed size: integers, booleans, strings with
+  `minLength` equal to `maxLength`, and objects or fixed-length arrays of
+  these.
+- A list takes no insert. A record put in the middle is written as changes to
+  the records after it.
+- The records have no key names. They are outside [ARC-87](/arc-87/#record-lists),
+  a record is found by its index, and a call on a list logs no event.
+- Deleting records leaves room in the boxes that held them. That room is not
+  filled again; nothing compacts a list yet.
+
+## 🌐 Networks
+
+The store uses the algod client of the network that use-wallet is set to, and
+follows the wallet to another network. A store on one network is not on the
+next one: after a change of network the store looks for its application
+again. To use your own node, give its address in the `networks` option of the
+`WalletManager`. Without a wallet, pass any `algosdk` `Algodv2` client to
+`setAlgod` and an account to `setAccount`.
+
+The StoreKit repository keeps the networks of its tests in
+`storekit.config.ts`: `localnet`, `testnet`, `fnet`, `mainnet` and
+`shorenet-v1`, the private network of Shore Technologies.
+
+## 🔩 What is underneath
+
+StoreKit builds its transactions with `algosdk` and the `@algosdk/*` packages
+of [`algosdk-future-ts`](https://github.com/algorandfoundation/algosdk-future-ts),
+which their authors describe as a proof of concept. The contract of a store is
+Crate, in `@store-kit/contracts`.
+
+Every write of a field logs an ARC-28 event with the path, the length of the
+box and the SHA-256 of the bytes written, so a program can follow a store
+without the Crate interface. `decodeStoreEvent` in `@store-kit/history` reads
+them.
+
+## 🧭 Next
+
+- [Justification](/justification/): what this way of storing costs, with
+  numbers.
+- [Time Travel](/time-travel/): the state of a store at any past round.
+- [ARC-87](/arc-87/): the key names.
+- [API reference](/api/readme/).

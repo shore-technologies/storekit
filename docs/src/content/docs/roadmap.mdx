@@ -1,0 +1,26 @@
+---
+title: Roadmap
+description: Stages and gates for StoreKit's standard, SDK, and platform work.
+---
+
+import Roadmap from "@/components/Roadmap.astro";
+
+StoreKit is canary-only while ARC-87 remains Draft. The roadmap has two
+tracks: the standard and its SDK, and the platform around them. A stage is
+reached when its gate is met. The roadmap uses gates, not dates: scope and
+order may change as the standard and real deployments teach us more.
+
+## 📜 Standard and SDK
+
+<Roadmap track="standard" />
+
+## 🚢 Platform
+
+<Roadmap track="platform" />
+
+## 🔧 Carried engineering work
+
+- Measure the minimum-balance delta on Store updates.
+- Refine object detection and parent-key handling in `objects/paths.ts`.
+- Improve error reporting for upstream client exceptions.
+- Replace the Store spec's wallet mock with a reusable test fixture.

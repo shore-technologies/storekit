@@ -1,0 +1,55 @@
+---
+// Replaces Starlight's default site title through the `components` option in
+// astro.config.mjs. It renders the supplied crate illustration and the name.
+//
+// The mark is the same file that the `logo` option in astro.config.mjs names.
+import { Image } from "astro:assets";
+import logo from "../assets/logo.png";
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const lead = siteTitle.slice(0, -3);
+const emphasis = siteTitle.slice(-3);
+---
+
+<a href={siteTitleHref} class="site-title sl-flex" aria-label={siteTitle}>
+  <span class="mark">
+    <Image src={logo} alt="" height={96} loading="eager" />
+  </span>
+  <span class="name" translate="no">
+    {lead}
+    <span class="emphasis">{emphasis}</span>
+  </span>
+</a>
+
+<style>
+  .site-title {
+    align-items: center;
+    gap: var(--sl-nav-gap);
+    font-size: var(--sl-text-h4);
+    font-weight: 700;
+    color: var(--sl-color-white);
+    text-decoration: none;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  /* A flex container draws no space between the two halves of the name. */
+  .name {
+    display: flex;
+    overflow: hidden;
+  }
+  /* The wordmark emphasis uses the same accent as the docs theme. */
+  .emphasis {
+    color: var(--sl-color-text-accent);
+  }
+  .mark {
+    flex: 0 0 auto;
+    display: block;
+    height: calc(var(--sl-nav-height) - 2 * var(--sl-nav-pad-y));
+    line-height: 0;
+  }
+  .mark :global(img) {
+    display: block;
+    height: 100%;
+    width: auto;
+  }
+</style>

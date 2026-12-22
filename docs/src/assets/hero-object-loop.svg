@@ -1,0 +1,275 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 190" xml:space="preserve">
+<style>
+text{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:14px;white-space:pre}
+.panel{fill:#263341;stroke:#3a4b5e;stroke-width:2}
+.key{fill:#eef3f7}
+.punct{fill:#a7b4c2}
+.value{fill:#fccc44}
+.wait{opacity:0.7}
+.mark{fill:rgba(228, 164, 51, 0.22)}
+.chip rect{fill:#263341;stroke:#e4a433;stroke-width:1.5}
+.chip text{fill:#fccc44;font-size:12.5px;text-anchor:middle}
+/* The light theme. A browser gives an image the colour scheme of the element
+   that shows it, which Starlight sets with its theme; an older browser gives
+   it that of the system. */
+@media (prefers-color-scheme: light){
+.panel{fill:#f6f8fa;stroke:#c3ccd6}
+.key{fill:#1d2b38}
+.punct{fill:#55657a}
+.value{fill:#a43424}
+.mark{fill:rgba(228, 164, 51, 0.3)}
+.chip rect{fill:#fff6e0;stroke:#d08f1e}
+.chip text{fill:#1d2b38}
+}
+/* Without motion: the last key, stored. */
+.state,.mark,.chip{opacity:0}
+.last{opacity:1}
+.last .row{opacity:0.45}
+.state,.mark,.chip,.row{animation-duration:29.8s;animation-iteration-count:infinite;animation-timing-function:linear}
+.c0-0{animation-name:c0-0}
+@keyframes c0-0 {0%,1.846%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}3.02%{opacity:1;transform:translate(90.5px,173px) scale(1);animation-timing-function:linear}4.362%{opacity:1;transform:translate(90.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}5.201%,100%{opacity:0;transform:translate(304.2px,173px) scale(0.5)}}
+.c0-1{animation-name:c0-1}
+@keyframes c0-1 {0%,1.846%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}3.02%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}4.362%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}5.201%,100%{opacity:0;transform:translate(218.2px,173px) scale(0.5)}}
+.c0-2{animation-name:c0-2}
+@keyframes c0-2 {0%,1.846%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}3.02%{opacity:1;transform:translate(389.5px,173px) scale(1);animation-timing-function:linear}4.362%{opacity:1;transform:translate(389.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}5.201%,100%{opacity:0;transform:translate(147.4px,173px) scale(0.5)}}
+.s0{animation-name:s0}
+@keyframes s0 {0%,11.074%{opacity:1;transform:translateY(0)}11.079%,96.975%{opacity:0;transform:translateY(0)}96.98%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}98.154%,100%{opacity:1;transform:translateY(0)}}
+.k0{animation-name:k0}
+@keyframes k0 {0%,1.342%{opacity:0}1.846%,5.201%{opacity:1}6.04%,100%{opacity:0}}
+.r0{animation-name:r0}
+@keyframes r0 {0%,5.201%{opacity:1}5.872%,100%{opacity:0.45}}
+.c1-0{animation-name:c1-0}
+@keyframes c1-0 {0%,11.577%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}12.752%{opacity:1;transform:translate(135.5px,173px) scale(1);animation-timing-function:linear}14.094%{opacity:1;transform:translate(135.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}14.933%,100%{opacity:0;transform:translate(274.6px,173px) scale(0.5)}}
+.c1-1{animation-name:c1-1}
+@keyframes c1-1 {0%,11.577%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}12.752%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}14.094%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}14.933%,100%{opacity:0;transform:translate(320.9px,173px) scale(0.5)}}
+.c1-2{animation-name:c1-2}
+@keyframes c1-2 {0%,11.577%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}12.752%{opacity:1;transform:translate(344.5px,173px) scale(1);animation-timing-function:linear}14.094%{opacity:1;transform:translate(344.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}14.933%,100%{opacity:0;transform:translate(231.9px,173px) scale(0.5)}}
+.s1{animation-name:s1}
+@keyframes s1 {0%,11.069%{opacity:0;transform:translateY(0)}11.074%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}12.248%,20.805%{opacity:1;transform:translateY(0)}20.81%,100%{opacity:0;transform:translateY(0)}}
+.k1{animation-name:k1}
+@keyframes k1 {0%,11.074%{opacity:0}11.577%,14.933%{opacity:1}15.772%,100%{opacity:0}}
+.r1{animation-name:r1}
+@keyframes r1 {0%,14.933%{opacity:1}15.604%,100%{opacity:0.45}}
+.c2-0{animation-name:c2-0}
+@keyframes c2-0 {0%,21.309%{opacity:0;transform:translate(229px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}22.483%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:linear}23.826%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}24.664%,100%{opacity:0;transform:translate(193.2px,173px) scale(0.5)}}
+.c2-1{animation-name:c2-1}
+@keyframes c2-1 {0%,21.309%{opacity:0;transform:translate(229px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}22.483%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}23.826%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}24.664%,100%{opacity:0;transform:translate(294.3px,173px) scale(0.5)}}
+.c2-2{animation-name:c2-2}
+@keyframes c2-2 {0%,21.309%{opacity:0;transform:translate(224.8px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}22.483%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:linear}23.826%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}24.664%,100%{opacity:0;transform:translate(338.5px,173px) scale(0.5)}}
+.s2{animation-name:s2}
+@keyframes s2 {0%,20.8%{opacity:0;transform:translateY(0)}20.805%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}21.98%,30.537%{opacity:1;transform:translateY(0)}30.542%,100%{opacity:0;transform:translateY(0)}}
+.k2{animation-name:k2}
+@keyframes k2 {0%,20.805%{opacity:0}21.309%,24.664%{opacity:1}25.503%,100%{opacity:0}}
+.r2{animation-name:r2}
+@keyframes r2 {0%,24.664%{opacity:1}25.336%,100%{opacity:0.45}}
+.c3-0{animation-name:c3-0}
+@keyframes c3-0 {0%,31.04%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}32.215%{opacity:1;transform:translate(128px,173px) scale(1);animation-timing-function:linear}33.557%{opacity:1;transform:translate(128px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}34.396%,100%{opacity:0;transform:translate(254.7px,173px) scale(0.5)}}
+.c3-1{animation-name:c3-1}
+@keyframes c3-1 {0%,31.04%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}32.215%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}33.557%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}34.396%,100%{opacity:0;transform:translate(303.7px,173px) scale(0.5)}}
+.c3-2{animation-name:c3-2}
+@keyframes c3-2 {0%,31.04%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}32.215%{opacity:1;transform:translate(352px,173px) scale(1);animation-timing-function:linear}33.557%{opacity:1;transform:translate(352px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}34.396%,100%{opacity:0;transform:translate(209.5px,173px) scale(0.5)}}
+.s3{animation-name:s3}
+@keyframes s3 {0%,30.532%{opacity:0;transform:translateY(0)}30.537%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}31.711%,40.268%{opacity:1;transform:translateY(0)}40.273%,100%{opacity:0;transform:translateY(0)}}
+.k3{animation-name:k3}
+@keyframes k3 {0%,30.537%{opacity:0}31.04%,34.396%{opacity:1}35.235%,100%{opacity:0}}
+.r3{animation-name:r3}
+@keyframes r3 {0%,34.396%{opacity:1}35.067%,100%{opacity:0.45}}
+.c4-0{animation-name:c4-0}
+@keyframes c4-0 {0%,40.772%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}41.946%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:linear}43.289%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}44.128%,100%{opacity:0;transform:translate(247.9px,173px) scale(0.5)}}
+.c4-1{animation-name:c4-1}
+@keyframes c4-1 {0%,40.772%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}41.946%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}43.289%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}44.128%,100%{opacity:0;transform:translate(286.4px,173px) scale(0.5)}}
+.c4-2{animation-name:c4-2}
+@keyframes c4-2 {0%,40.772%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}41.946%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:linear}43.289%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}44.128%,100%{opacity:0;transform:translate(318.7px,173px) scale(0.5)}}
+.s4{animation-name:s4}
+@keyframes s4 {0%,40.263%{opacity:0;transform:translateY(0)}40.268%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}41.443%,50%{opacity:1;transform:translateY(0)}50.005%,100%{opacity:0;transform:translateY(0)}}
+.k4{animation-name:k4}
+@keyframes k4 {0%,40.268%{opacity:0}40.772%,44.128%{opacity:1}44.966%,100%{opacity:0}}
+.r4{animation-name:r4}
+@keyframes r4 {0%,44.128%{opacity:1}44.799%,100%{opacity:0.45}}
+.c5-0{animation-name:c5-0}
+@keyframes c5-0 {0%,50.503%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}51.678%{opacity:1;transform:translate(120.5px,173px) scale(1);animation-timing-function:linear}53.02%{opacity:1;transform:translate(120.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}53.859%,100%{opacity:0;transform:translate(295.7px,173px) scale(0.5)}}
+.c5-1{animation-name:c5-1}
+@keyframes c5-1 {0%,50.503%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}51.678%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}53.02%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}53.859%,100%{opacity:0;transform:translate(267.7px,173px) scale(0.5)}}
+.c5-2{animation-name:c5-2}
+@keyframes c5-2 {0%,50.503%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}51.678%{opacity:1;transform:translate(359.5px,173px) scale(1);animation-timing-function:linear}53.02%{opacity:1;transform:translate(359.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}53.859%,100%{opacity:0;transform:translate(243.8px,173px) scale(0.5)}}
+.s5{animation-name:s5}
+@keyframes s5 {0%,49.995%{opacity:0;transform:translateY(0)}50%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}51.174%,59.732%{opacity:1;transform:translateY(0)}59.737%,100%{opacity:0;transform:translateY(0)}}
+.k5{animation-name:k5}
+@keyframes k5 {0%,50%{opacity:0}50.503%,53.859%{opacity:1}54.698%,100%{opacity:0}}
+.r5{animation-name:r5}
+@keyframes r5 {0%,53.859%{opacity:1}54.53%,100%{opacity:0.45}}
+.c6-0{animation-name:c6-0}
+@keyframes c6-0 {0%,60.235%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}61.409%{opacity:1;transform:translate(120.5px,173px) scale(1);animation-timing-function:linear}62.752%{opacity:1;transform:translate(120.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}63.591%,100%{opacity:0;transform:translate(195.2px,173px) scale(0.5)}}
+.c6-1{animation-name:c6-1}
+@keyframes c6-1 {0%,60.235%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}61.409%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}62.752%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}63.591%,100%{opacity:0;transform:translate(256.4px,173px) scale(0.5)}}
+.c6-2{animation-name:c6-2}
+@keyframes c6-2 {0%,60.235%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}61.409%{opacity:1;transform:translate(359.5px,173px) scale(1);animation-timing-function:linear}62.752%{opacity:1;transform:translate(359.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}63.591%,100%{opacity:0;transform:translate(227.2px,173px) scale(0.5)}}
+.s6{animation-name:s6}
+@keyframes s6 {0%,59.727%{opacity:0;transform:translateY(0)}59.732%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}60.906%,69.463%{opacity:1;transform:translateY(0)}69.468%,100%{opacity:0;transform:translateY(0)}}
+.k6{animation-name:k6}
+@keyframes k6 {0%,59.732%{opacity:0}60.235%,63.591%{opacity:1}64.43%,100%{opacity:0}}
+.r6{animation-name:r6}
+@keyframes r6 {0%,63.591%{opacity:1}64.262%,100%{opacity:0.45}}
+.c7-0{animation-name:c7-0}
+@keyframes c7-0 {0%,69.966%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}71.141%{opacity:1;transform:translate(113px,173px) scale(1);animation-timing-function:linear}72.483%{opacity:1;transform:translate(113px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}73.322%,100%{opacity:0;transform:translate(247.4px,173px) scale(0.5)}}
+.c7-1{animation-name:c7-1}
+@keyframes c7-1 {0%,69.966%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}71.141%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}72.483%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}73.322%,100%{opacity:0;transform:translate(179.4px,173px) scale(0.5)}}
+.c7-2{animation-name:c7-2}
+@keyframes c7-2 {0%,69.966%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}71.141%{opacity:1;transform:translate(367px,173px) scale(1);animation-timing-function:linear}72.483%{opacity:1;transform:translate(367px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}73.322%,100%{opacity:0;transform:translate(309.8px,173px) scale(0.5)}}
+.s7{animation-name:s7}
+@keyframes s7 {0%,69.458%{opacity:0;transform:translateY(0)}69.463%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}70.638%,79.195%{opacity:1;transform:translateY(0)}79.2%,100%{opacity:0;transform:translateY(0)}}
+.k7{animation-name:k7}
+@keyframes k7 {0%,69.463%{opacity:0}69.966%,73.322%{opacity:1}74.161%,100%{opacity:0}}
+.r7{animation-name:r7}
+@keyframes r7 {0%,73.322%{opacity:1}73.993%,100%{opacity:0.45}}
+.c8-0{animation-name:c8-0}
+@keyframes c8-0 {0%,79.698%{opacity:0;transform:translate(157.6px,43px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}80.872%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:linear}82.215%{opacity:1;transform:translate(105.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}83.054%,100%{opacity:0;transform:translate(233px,173px) scale(0.5)}}
+.c8-1{animation-name:c8-1}
+@keyframes c8-1 {0%,79.698%{opacity:0;transform:translate(157.6px,62px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}80.872%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:linear}82.215%{opacity:1;transform:translate(240px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}83.054%,100%{opacity:0;transform:translate(198.4px,173px) scale(0.5)}}
+.c8-2{animation-name:c8-2}
+@keyframes c8-2 {0%,79.698%{opacity:0;transform:translate(157.6px,81px) scale(0.6);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}80.872%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:linear}82.215%{opacity:1;transform:translate(374.5px,173px) scale(1);animation-timing-function:cubic-bezier(0.55,0.055,0.675,0.19)}83.054%,100%{opacity:0;transform:translate(265px,173px) scale(0.5)}}
+.s8{animation-name:s8}
+@keyframes s8 {0%,79.19%{opacity:0;transform:translateY(0)}79.195%{opacity:0;transform:translateY(10px);animation-timing-function:cubic-bezier(0.215,0.61,0.355,1)}80.369%,96.98%{opacity:1;transform:translateY(0)}96.985%,100%{opacity:0;transform:translateY(0)}}
+.k8{animation-name:k8}
+@keyframes k8 {0%,79.195%{opacity:0}79.698%,83.054%{opacity:1}83.893%,100%{opacity:0}}
+.r8{animation-name:r8}
+@keyframes r8 {0%,83.054%{opacity:1}83.725%,100%{opacity:0.45}}
+@media (prefers-reduced-motion: reduce){.state,.mark,.chip,.row{animation:none}}
+</style>
+<rect class="panel" x="1" y="1" width="478" height="153" rx="14"/>
+<g class="state s0">
+<rect class="mark k0" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k0" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k0" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">watermelon:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r0" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r0" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r0" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">corn:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">assorted:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c0-0"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[0].*</text></g>
+<g class="chip c0-1"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[1].*</text></g>
+<g class="chip c0-2"><rect x="-71.8" y="-12" width="143.5" height="24" rx="7"/><text y="4.3" textLength="127.5" lengthAdjust="spacingAndGlyphs">o_watermelon[2].*</text></g>
+</g>
+<g class="state s1">
+<rect class="mark k1" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k1" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k1" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">corn:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r1" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r1" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r1" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">assorted:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">apple:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c1-0"><rect x="-49.3" y="-12" width="98.5" height="24" rx="7"/><text y="4.3" textLength="82.5" lengthAdjust="spacingAndGlyphs">o_corn[0].*</text></g>
+<g class="chip c1-1"><rect x="-49.3" y="-12" width="98.5" height="24" rx="7"/><text y="4.3" textLength="82.5" lengthAdjust="spacingAndGlyphs">o_corn[1].*</text></g>
+<g class="chip c1-2"><rect x="-49.3" y="-12" width="98.5" height="24" rx="7"/><text y="4.3" textLength="82.5" lengthAdjust="spacingAndGlyphs">o_corn[2].*</text></g>
+</g>
+<g class="state s2">
+<rect class="mark k2" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k2" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k2" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">assorted:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r2" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">type: </tspan><tspan class="value">&quot;pumpkin&quot;</tspan><tspan class="punct">, quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r2" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">type: </tspan><tspan class="value">&quot;lettuce&quot;</tspan><tspan class="punct">, quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r2" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">type: </tspan><tspan class="value">&quot;carrot&quot;</tspan><tspan class="punct">, quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">apple:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">zucchini:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c2-0"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_assorted[0].*</text></g>
+<g class="chip c2-1"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_assorted[1].*</text></g>
+<g class="chip c2-2"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_assorted[2].*</text></g>
+</g>
+<g class="state s3">
+<rect class="mark k3" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k3" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k3" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">apple:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r3" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r3" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r3" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">zucchini:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">cherry:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c3-0"><rect x="-53" y="-12" width="106" height="24" rx="7"/><text y="4.3" textLength="90" lengthAdjust="spacingAndGlyphs">o_apple[0].*</text></g>
+<g class="chip c3-1"><rect x="-53" y="-12" width="106" height="24" rx="7"/><text y="4.3" textLength="90" lengthAdjust="spacingAndGlyphs">o_apple[1].*</text></g>
+<g class="chip c3-2"><rect x="-53" y="-12" width="106" height="24" rx="7"/><text y="4.3" textLength="90" lengthAdjust="spacingAndGlyphs">o_apple[2].*</text></g>
+</g>
+<g class="state s4">
+<rect class="mark k4" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k4" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k4" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">zucchini:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r4" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r4" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r4" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">cherry:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">carrot:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c4-0"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_zucchini[0].*</text></g>
+<g class="chip c4-1"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_zucchini[1].*</text></g>
+<g class="chip c4-2"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_zucchini[2].*</text></g>
+</g>
+<g class="state s5">
+<rect class="mark k5" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k5" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k5" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">cherry:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r5" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r5" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r5" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">carrot:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">lettuce:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c5-0"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_cherry[0].*</text></g>
+<g class="chip c5-1"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_cherry[1].*</text></g>
+<g class="chip c5-2"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_cherry[2].*</text></g>
+</g>
+<g class="state s6">
+<rect class="mark k6" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k6" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k6" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">carrot:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r6" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r6" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r6" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">lettuce:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">cucumber:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c6-0"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_carrot[0].*</text></g>
+<g class="chip c6-1"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_carrot[1].*</text></g>
+<g class="chip c6-2"><rect x="-56.8" y="-12" width="113.5" height="24" rx="7"/><text y="4.3" textLength="97.5" lengthAdjust="spacingAndGlyphs">o_carrot[2].*</text></g>
+</g>
+<g class="state s7">
+<rect class="mark k7" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k7" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k7" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">lettuce:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r7" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r7" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r7" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">cucumber:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">watermelon:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c7-0"><rect x="-60.5" y="-12" width="121" height="24" rx="7"/><text y="4.3" textLength="105" lengthAdjust="spacingAndGlyphs">o_lettuce[0].*</text></g>
+<g class="chip c7-1"><rect x="-60.5" y="-12" width="121" height="24" rx="7"/><text y="4.3" textLength="105" lengthAdjust="spacingAndGlyphs">o_lettuce[1].*</text></g>
+<g class="chip c7-2"><rect x="-60.5" y="-12" width="121" height="24" rx="7"/><text y="4.3" textLength="105" lengthAdjust="spacingAndGlyphs">o_lettuce[2].*</text></g>
+</g>
+<g class="state s8 last">
+<rect class="mark k8" x="10" y="33.5" width="460" height="17" rx="5"/>
+<rect class="mark k8" x="10" y="52.5" width="460" height="17" rx="5"/>
+<rect class="mark k8" x="10" y="71.5" width="460" height="17" rx="5"/>
+<text x="24" y="28"><tspan class="key">cucumber:</tspan><tspan class="punct"> [</tspan></text>
+<text class="row r8" x="40" y="47"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;L&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r8" x="40" y="66"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;A&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;M&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text class="row r8" x="40" y="85"><tspan class="punct">{ </tspan><tspan class="punct">quality: </tspan><tspan class="value">&quot;B&quot;</tspan><tspan class="punct">, size: </tspan><tspan class="value">&quot;S&quot;</tspan><tspan class="punct"> },</tspan></text>
+<text x="24" y="104"><tspan class="punct">],</tspan></text>
+<text class="wait" x="24" y="123"><tspan class="key">watermelon:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<text class="wait" x="24" y="142"><tspan class="key">corn:</tspan><tspan class="punct"> [ … ],</tspan></text>
+<g class="chip c8-0"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_cucumber[0].*</text></g>
+<g class="chip c8-1"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_cucumber[1].*</text></g>
+<g class="chip c8-2"><rect x="-64.3" y="-12" width="128.5" height="24" rx="7"/><text y="4.3" textLength="112.5" lengthAdjust="spacingAndGlyphs">o_cucumber[2].*</text></g>
+</g>
+</svg>

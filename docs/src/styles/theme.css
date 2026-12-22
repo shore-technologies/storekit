@@ -1,0 +1,112 @@
+/*
+ * StoreKit theme for Starlight.
+ *
+ * The crate illustration supplies the red, amber, leaf and ink colours;
+ * sky and plum remain for chart distinction. Contrast ratios below are WCAG 2.
+ */
+:root {
+  --storekit-red: #db5133;
+  --storekit-red-dark: #a43424;
+  --storekit-red-shadow: #b43c24;
+  --storekit-red-light: #ec7454;
+  --storekit-red-accessible-light: #f0805c;
+  --storekit-sky: #4b93b8;
+  --storekit-grass: #7cb45c;
+  --storekit-leaf-dark: #3c6c3c;
+  --storekit-amber: #e4a433;
+  --storekit-corn: #fccc44;
+  --storekit-apple: #dc4444;
+  --storekit-plum: #9b7fd4;
+  --storekit-ink: #1c242c;
+  --storekit-navy: #263341;
+  /* The version status of the header: amber for the canary, green for a release. */
+  --storekit-status-canary: var(--storekit-amber);
+  --storekit-status-release: var(--storekit-grass);
+}
+
+/* Dark text is 14.1:1 on the page; the accessible logo highlight is 5.9:1 on ink and 4.9:1 on navy. */
+:root {
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eef3f7;
+  --sl-color-gray-2: #c5d0db;
+  --sl-color-gray-3: #a7b4c2;
+  --sl-color-gray-4: #55657a;
+  --sl-color-gray-5: #2a3846;
+  --sl-color-gray-6: var(--storekit-navy);
+  --sl-color-black: var(--storekit-ink);
+  /* The logo highlight is lifted slightly for AA text contrast on the navy. */
+  --sl-color-accent-low: #4a1e12;
+  --sl-color-accent: var(--storekit-red);
+  --sl-color-accent-high: var(--storekit-red-accessible-light);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+}
+
+/* Light theme. The base red is 4.0:1 on white; links and accent text use the dark red at 6.8:1. */
+:root[data-theme="light"] {
+  --sl-color-white: #1d2b38;
+  --sl-color-gray-1: #26384a;
+  --sl-color-gray-2: #3a4b5e;
+  --sl-color-gray-3: #55657a;
+  --sl-color-gray-4: #8493a5;
+  --sl-color-gray-5: #c3ccd6;
+  --sl-color-gray-6: #e3e8ee;
+  --sl-color-gray-7: #f6f8fa;
+  --sl-color-black: #ffffff;
+  /* The dark slat shade has 6.8:1 contrast on white. */
+  --sl-color-accent-low: #fbe3dc;
+  --sl-color-accent: var(--storekit-red);
+  --sl-color-accent-high: var(--storekit-red-dark);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+  --sl-color-bg-accent: var(--sl-color-accent-high);
+  --storekit-status-canary: #9a6b00;
+  --storekit-status-release: var(--storekit-leaf-dark);
+}
+
+/*
+ * A slat stripe along the foot of the header, in the red and amber of the mark.
+ */
+.page > .header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--storekit-red) 0 1rem,
+    var(--storekit-amber) 1rem 2rem
+  );
+}
+
+/*
+ * Scroll bars in the red of the mark: of the page, the sidebar, a code block
+ * and a table. The property is inherited, so one rule covers them all; a
+ * browser that does not know it keeps its own scroll bars.
+ */
+:root {
+  scrollbar-color: color-mix(in srgb, var(--sl-color-accent) 75%, transparent)
+    transparent;
+}
+
+/*
+ * The carets of the sidebar groups, of the table of contents on a narrow
+ * screen and of the theme selector, and the arrows of the previous and next
+ * links, in the colour of a link.
+ */
+.sidebar-pane .caret,
+mobile-starlight-toc .caret,
+starlight-theme-select .caret,
+.pagination-links svg {
+  color: var(--sl-color-text-accent);
+}
+
+/*
+ * A page fades into the next one. The browser does this between two pages of
+ * the site without a script; a browser that does not know the rule changes the
+ * page as before.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}

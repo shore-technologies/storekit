@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="card-title card-desc">
+  <title id="card-title">StoreKit</title>
+  <desc id="card-desc">StoreKit, reactive state stored on chain.</desc>
+  <defs>
+    <linearGradient id="card-ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c242c" />
+      <stop offset="1" stop-color="#263341" />
+    </linearGradient>
+    <pattern id="card-awning" width="80" height="18" patternUnits="userSpaceOnUse">
+      <rect width="40" height="18" fill="#db5133" />
+      <rect x="40" width="40" height="18" fill="#e4a433" />
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#card-ground)" />
+  <rect width="1200" height="18" fill="url(#card-awning)" />
+  <text x="96" y="300" font-family="sans-serif" font-size="112" font-weight="700" fill="#eef3f7">Store<tspan fill="#ec7454">Kit</tspan></text>
+  <text x="100" y="372" font-family="sans-serif" font-size="38" fill="#c5d0db">Reactive state, stored on chain</text>
+  <text x="100" y="540" font-family="sans-serif" font-size="24" fill="#a7b4c2">storekit.io · ARC-87 objects for Algorand</text>
+</svg>
