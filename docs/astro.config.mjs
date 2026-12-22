@@ -84,7 +84,7 @@ export default defineConfig({
           },
           entryPoints: [
             "../packages/core/src/index.ts",
-            "../packages/core/src/crate/index.ts",
+            "../packages/contracts/clients/crate/index.ts",
             "../packages/objects/src/index.ts",
             "../packages/history/src/index.ts",
             "../packages/registry/src/index.ts",

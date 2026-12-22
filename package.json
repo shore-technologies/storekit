@@ -19,7 +19,7 @@
   "scripts": {
     "dev": "npm run dev --workspace docs",
     "build": "npm run build --if-present --workspaces && npm run format",
-    "build:ts": "tsc -p packages/objects/tsconfig.json && tsc -p packages/history/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/registry/tsconfig.json",
+    "build:ts": "tsc -p packages/objects/tsconfig.json && tsc -p packages/contracts/clients/tsconfig.json && tsc -p packages/history/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/registry/tsconfig.json",
     "build:site": "npm run build:ts && npm run build --workspace docs",
     "localnet:up": "docker compose -f compose.localnet.yml up -d && tsx scripts/wait-localnet.ts",
     "localnet:down": "docker compose -f compose.localnet.yml down --remove-orphans",

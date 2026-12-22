@@ -47,13 +47,13 @@ of React, Vue, Solid, Svelte or Angular.
 
 ## 📦 Packages
 
-| Package                | Purpose                                                  |
-| ---------------------- | -------------------------------------------------------- |
-| `@store-kit/core`      | Reactive Store, adapters, and the Crate typed client     |
-| `@store-kit/objects`   | ARC-87 paths, object state, codecs, and schema utilities |
-| `@store-kit/contracts` | Crate and Registry TEAL, ARC-56, and ARC-32 artifacts    |
-| `@store-kit/history`   | Indexer replay and algod time-travel helpers             |
-| `@store-kit/registry`  | Typed client for the experimental Registry contract      |
+| Package                | Purpose                                                        |
+| ---------------------- | -------------------------------------------------------------- |
+| `@store-kit/core`      | Reactive Store and its wallet and chain adapters               |
+| `@store-kit/objects`   | ARC-87 paths, object state, codecs, and schema utilities       |
+| `@store-kit/contracts` | Crate and Registry TEAL, ARC-56, ARC-32, and the typed clients |
+| `@store-kit/history`   | Indexer replay and algod time-travel helpers                   |
+| `@store-kit/registry`  | Typed client for the experimental Registry contract            |
 
 All five packages use lockstep canary versions. Install the same channel for any
 package you add, for example `npm install @store-kit/history@canary`.

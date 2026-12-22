@@ -1,6 +1,6 @@
 # `@store-kit/registry`
 
-Generated typed client for the experimental Registry contract. A Registry
+Typed client for the experimental Registry contract. A Registry
 maps a namespace address to named Crate application entries and verifies the
 registered program bytes.
 
@@ -21,8 +21,9 @@ const { appId } = await RegistryClient.bareCreate({
 const registry = new RegistryClient({ appId, algod });
 ```
 
-The package depends on the lockstep `@store-kit/contracts` artifacts and
-requires the `algosdk` peer. The client is generated with
+The package exports the client of the lockstep `@store-kit/contracts` package,
+`@store-kit/contracts/registry`, and requires the `algosdk` peer. The client is
+generated with
 [`algosdk-future-ts`](https://github.com/algorandfoundation/algosdk-future-ts),
 which upstream describes as a proof of concept. See the
 [Registry guide](https://storekit.io/registry/) before deploying or publishing

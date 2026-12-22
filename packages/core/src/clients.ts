@@ -1,5 +1,5 @@
 import algosdk, { isValidAddress, type Algodv2 } from "algosdk";
-import { CrateClient } from "./crate/index.js";
+import { CrateClient } from "@store-kit/contracts/crate";
 
 export class NotFoundError extends Error {}
 

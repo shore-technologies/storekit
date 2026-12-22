@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import algosdk, { type Algodv2 } from "algosdk";
 import { TransactionComposer } from "@algosdk/transaction-composer";
 import * as stateUtils from "@store-kit/objects";
-import { CrateClient } from "./crate/index.js";
+import { CrateClient } from "@store-kit/contracts/crate";
 import { Store } from "./Store.js";
 import { ChainAdapter } from "./adapters/ChainAdapter.js";
 import { watchChain } from "./adapters/watch.js";

@@ -387,7 +387,8 @@ The StoreKit repository keeps the networks of its tests in
 StoreKit builds its transactions with `algosdk` and the `@algosdk/*` packages
 of [`algosdk-future-ts`](https://github.com/algorandfoundation/algosdk-future-ts),
 which their authors describe as a proof of concept. The contract of a store is
-Crate, in `@store-kit/contracts`.
+Crate, in `@store-kit/contracts`; its typed client is
+`@store-kit/contracts/crate`.
 
 Every write of a field logs an ARC-28 event with the path, the length of the
 box and the SHA-256 of the bytes written, so a program can follow a store

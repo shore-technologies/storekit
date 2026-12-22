@@ -54,9 +54,10 @@ their endpoints from that file, and nothing secret is kept in it.
   `STOREKIT_MNEMONIC`.
 
 Contract sources live in `packages/contracts/src`; generated artifacts live in
-`packages/contracts/artifacts`. Run `npm run build --workspace
-@store-kit/contracts` after a source change, then review the ARC specs and TEAL
-diff. Registry compares an app with the Crate programs that are compiled into
+`packages/contracts/artifacts`, and the typed clients that the build generates
+from the ARC-56 files live in `packages/contracts/clients`. Run `npm run build
+--workspace @store-kit/contracts` after a source change, then review the ARC
+specs, the TEAL and the client diff. Registry compares an app with the Crate programs that are compiled into
 it, so a change to Crate changes both programs: stores deployed from an earlier
 build are no longer canonical, and the Registry must be deployed again.
 

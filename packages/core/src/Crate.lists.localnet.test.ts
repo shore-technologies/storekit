@@ -18,7 +18,7 @@ import {
 } from "@store-kit/objects";
 import { describe, expect, test } from "vitest";
 import { createLocalnet } from "../test/localnet.js";
-import { APP_SPEC, CrateClient } from "./crate/index.js";
+import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
 
 const encoder = new TextEncoder();
 const RECORD = 16;

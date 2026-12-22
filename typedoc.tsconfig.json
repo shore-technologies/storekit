@@ -2,9 +2,18 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@store-kit/contracts/crate": [
+        "./packages/contracts/clients/crate/index.ts"
+      ],
+      "@store-kit/contracts/registry": [
+        "./packages/contracts/clients/registry/index.ts"
+      ]
+    }
   },
   "include": [
+    "packages/contracts/clients/**/*.ts",
     "packages/core/src/**/*.ts",
     "packages/objects/src/**/*.ts",
     "packages/history/src/**/*.ts",

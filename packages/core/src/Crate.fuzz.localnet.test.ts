@@ -11,7 +11,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { fuzz } from "../../../scripts/fuzz.js";
 import { createLocalnet } from "../test/localnet.js";
-import { APP_SPEC, CrateClient } from "./crate/index.js";
+import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
 
 type Command =
   | { kind: "set"; path: string; value: string }

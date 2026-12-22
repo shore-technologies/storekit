@@ -9,7 +9,7 @@ shipped canary behavior from future design ideas.
 
 - `@store-kit/objects` provides ARC-87 paths, state codecs, and optional schema utilities.
 - `@store-kit/core` supplies the reactive Store and its chain/wallet adapters.
-- `@store-kit/contracts` contains compiled artifacts; typed clients are generated in their consumers.
+- `@store-kit/contracts` contains compiled artifacts and the typed clients generated from them.
 - `@store-kit/history` reconstructs past state; `@store-kit/registry` is experimental.
 - The docs demo is a reference surface, not a production-ready application.
 
