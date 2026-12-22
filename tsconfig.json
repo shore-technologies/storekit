@@ -2,7 +2,8 @@
   "compilerOptions": {
     "strict": true,
     "skipLibCheck": true,
-    "moduleResolution": "node",
+    "types": ["node"],
+    "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
     "module": "esnext",
     "target": "esnext",

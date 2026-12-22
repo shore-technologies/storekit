@@ -1,0 +1,57 @@
+# The StoreKit LocalNet: algod, KMD and Indexer for the tests
+# and the docs demo. The published ports and the token are those of the
+# `localnet` network in storekit.config.ts; change both together. They are the
+# usual LocalNet ports, so stop any other LocalNet on this host first.
+name: storekit-localnet
+
+services:
+  algod:
+    image: algorand/algod:latest
+    init: true
+    environment:
+      START_KMD: "1"
+      TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      ADMIN_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      KMD_TOKEN: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      GOSSIP_PORT: "10000"
+    ports:
+      - "127.0.0.1:4001:8080"
+      - "127.0.0.1:4002:7833"
+    volumes:
+      - ./localnet/algod_config.json:/etc/algorand/config.json:ro
+      - ./localnet/algod_network_template.json:/etc/algorand/template.json:ro
+
+  indexer-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: algorand
+      POSTGRES_PASSWORD: algorand
+      POSTGRES_DB: indexerdb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+  conduit:
+    image: algorandfoundation/conduit-localnet:latest
+    restart: unless-stopped
+    volumes:
+      - ./localnet/conduit.yml:/etc/algorand/conduit.yml:ro
+    depends_on:
+      indexer-db:
+        condition: service_healthy
+      algod:
+        condition: service_started
+
+  indexer:
+    image: algorand/indexer:latest
+    command: daemon --enable-all-parameters
+    environment:
+      INDEXER_POSTGRES_CONNECTION_STRING: "host=indexer-db port=5432 user=algorand password=algorand dbname=indexerdb sslmode=disable"
+    ports:
+      - "127.0.0.1:8980:8980"
+    restart: unless-stopped
+    depends_on:
+      conduit:
+        condition: service_started

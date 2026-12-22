@@ -1,0 +1,9 @@
+.git
+.junie
+**/node_modules
+packages/*/lib
+**/dist
+**/*.tsbuildinfo
+coverage
+docs/stats.html
+*.log

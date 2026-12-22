@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": [
+    "packages/core/src/**/*.ts",
+    "packages/objects/src/**/*.ts",
+    "packages/history/src/**/*.ts",
+    "packages/registry/src/**/*.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts",
+    "**/*.fixtures.ts",
+    "**/*.spec.ts",
+    "**/*.bench.ts"
+  ]
+}
