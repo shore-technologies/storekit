@@ -395,11 +395,17 @@ describe("Store deployment lifecycle", () => {
     await store.save();
     chain.groups.length = 0;
 
+    expect(store.meta.state.appId).toBe(7n);
+
     await store.destroy(store.state);
     expect(chain.groups).toEqual([["delete"]]);
     expect(store.appId).toBeNull();
     expect(store.client).toBeNull();
     expect(store.status).toBe("ready");
+    // The state is the one it was, so nothing but the application changed:
+    // a user interface that follows `meta` must learn that it is gone.
+    expect(store.meta.state.appId).toBeNull();
+    expect(store.meta.state.client).toBeNull();
     // Nothing is on chain any more.
     expect(store.dirty).toBe(true);
     expect(store.deltas.size).toBe(0);

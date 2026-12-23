@@ -2487,5 +2487,8 @@ export class Store<TState extends object>
     } finally {
       this._suppressDelta = false;
     }
+    // A state that is the one it was publishes nothing, and `meta` must
+    // still say that the application is gone.
+    this.touch();
   }
 }
