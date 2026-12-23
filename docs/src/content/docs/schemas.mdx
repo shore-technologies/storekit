@@ -322,9 +322,44 @@ The pattern of a contract compiled against a layout hash `H`:
 3. To prove that a tag still names `H`, read the box `v_<tag>` of the schema
    app: it is the 32 bytes of the hash.
 
-In puya-ts, with the struct that `toPuyaTs` generates for the `Bear` shape
-above, the reader is the `BearReader` contract of `@store-kit/contracts`,
-which the LocalNet tests call against a store:
+In puya-ts the struct is generated, not written by hand. `toPuyaTs` prints
+the `arc4.Struct` classes of a schema with the fields in the order of the
+layout, which is not the order of the document. Write its output to a file
+beside the contract, and generate it again when the schema changes:
+
+```ts
+import { writeFileSync } from "node:fs";
+import { toPuyaTs } from "@store-kit/objects/schema";
+
+writeFileSync("bear-store.algo.ts", toPuyaTs(schema, { name: "BearStore" }));
+```
+
+For the schema of [References](#references) it generates:
+
+```ts
+import { arc4 } from "@algorandfoundation/algorand-typescript";
+
+export class Bear extends arc4.Struct<{
+  count: arc4.Uint64;
+  species: arc4.Str;
+}> {}
+
+export class BearStore extends arc4.Struct<{
+  cubs: arc4.DynamicArray<Bear>;
+  lead: Bear;
+}> {}
+```
+
+- `name` is the name of the struct of the whole document; a shape under
+  `$defs` keeps its own name.
+- `toArc56Structs` gives the same shapes as the `structs` of an ARC-56 app
+  spec, for the client of the contract that reads:
+  [Generate contract types](#generate-contract-types).
+- A contract compiled with these classes is compiled against one layout.
+  `layoutHashHex(schema)` is the `H` to give it.
+
+The `BearReader` contract of `@store-kit/contracts`, which the LocalNet tests
+call against a store, holds the same `Bear` struct and reads it:
 
 ```ts
 import {
