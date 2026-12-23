@@ -16,6 +16,7 @@ import {
   type JSONSchema,
   type JSONSchemaObject,
 } from "@store-kit/objects/schema";
+import { schemaBoxName } from "@store-kit/objects";
 import { createLocalnet } from "../test/localnet.js";
 import { BearReaderClient } from "../../contracts/clients/bear-reader/client.js";
 import { SchemaMismatchError, Store } from "./Store.js";
@@ -346,6 +347,59 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
         if (locationSchemaApp.appId !== null) {
           await locationSchemaApp.destroy(locationSchemaApp.state);
         }
+      }
+    },
+  );
+
+  // One group carries a document up to about 25 KiB; a longer one is
+  // published in groups of its own before the save.
+  test.each([
+    ["in the group of the save", 120],
+    ["in groups of its own", 570],
+  ])(
+    "a new store publishes a schema document above 4,096 bytes %s",
+    { timeout: 240_000 },
+    async (_how, fields) => {
+      const localnet = createLocalnet();
+      const { algod } = localnet;
+      const deployer = await localnet.generateAccount({ fund: 80_000_000n });
+      const schema = {
+        type: "object" as const,
+        properties: Object.fromEntries(
+          Array.from({ length: fields }, (_, index) => [
+            `field_number_${String(index).padStart(4, "0")}`,
+            { type: "integer" as const, format: "uint64" as const },
+          ]),
+        ),
+      };
+      const document = new CompiledSchema(schema);
+      expect(document.bytes.length).toBeGreaterThan(4096);
+      expect(document.bytes.length).toBeLessThanOrEqual(32768);
+
+      const store = new Store<Record<string, unknown>>(
+        { field_number_0000: 1 },
+        { schema },
+      );
+      store.setAlgod(algod).setAccount(deployer, false);
+      try {
+        await store.init(`large-schema-${fields}-${Date.now()}`);
+        await store.save();
+        expect(store.dirty).toBe(false);
+        expect(store.schemaDirty).toBe(false);
+        const box = await algod
+          .getApplicationBoxByName(
+            store.appId!,
+            schemaBoxName(document.layoutHash),
+          )
+          .do();
+        expect(box.value).toEqual(document.bytes);
+        // The save leaves the app account at its minimum.
+        const account = await algod
+          .accountInformation(store.client!.appAddress.toString())
+          .do();
+        expect(account.amount).toBe(account.minBalance);
+      } finally {
+        if (store.appId !== null) await store.destroy(store.state);
       }
     },
   );

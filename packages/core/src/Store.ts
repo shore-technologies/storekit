@@ -2938,6 +2938,19 @@ export class Store<TState extends object>
           });
           slots--;
         }
+        // The Crate stores a document only when it has a name, and the name
+        // of a new application is still pending here.
+        if (this.pendingContractName !== null) {
+          atc.addMethodCall(
+            this.client!.params.set_contract_name({
+              args: {
+                name: new TextEncoder().encode(this.pendingContractName),
+              },
+              sender: this.deployer!,
+            }),
+          );
+          slots--;
+        }
         if (
           this.pendingContractType === "schema" ||
           this.pendingContractType === "schema-object"
@@ -2997,6 +3010,10 @@ export class Store<TState extends object>
         for (const id of result.txIDs) {
           this.lastSubmittedTxIds.set(id, confirmedRound);
         }
+      }
+      if (firstGroup && this.pendingContractName !== null) {
+        this.contractName = this.pendingContractName;
+        this.pendingContractName = null;
       }
       if (firstGroup && this.pendingContractType) {
         this.contractType = this.pendingContractType;

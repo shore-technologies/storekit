@@ -313,6 +313,17 @@ describe("Store deployment lifecycle", () => {
     expect(
       calls.filter((call) => call.startsWith("append_schema ")).length,
     ).toBeGreaterThan(0);
+    // The Crate stores a document only when it has a name: the name goes
+    // out once, before the first chunk.
+    const first = chain.groups[0];
+    const named = first.indexOf("set_contract_name large-schema");
+    expect(named).toBeGreaterThanOrEqual(0);
+    expect(named).toBeLessThan(
+      first.findIndex((call) => call.startsWith("set_schema ")),
+    );
+    expect(
+      calls.filter((call) => call.startsWith("set_contract_name ")),
+    ).toHaveLength(1);
     expect(store.dirty).toBe(false);
   });
 
