@@ -245,13 +245,30 @@ export class Registry extends Contract {
     const compiled = compile(Crate, {
       templateVars: { DELETABLE: Uint64(1) },
     });
-    // The compiler gives a program as pages; the chain holds one run of bytes.
-    const expectedApproval = compiled.approvalProgram[0].concat(
-      compiled.approvalProgram[1],
-    );
+    const expectedPages = compiled.approvalProgram;
+    let expectedLength: uint64 = 0;
+    for (const page of expectedPages) expectedLength += page.length;
+    const actualApproval = app.approvalProgram;
+    if (actualApproval.length !== expectedLength) return 0;
+    let actualOffset: uint64 = 0;
+    for (const page of expectedPages) {
+      let pageOffset: uint64 = 0;
+      while (pageOffset < page.length) {
+        let length: uint64 = page.length - pageOffset;
+        if (length > 2048) length = 2048;
+        if (
+          op.extract(actualApproval, actualOffset, length) !==
+          op.extract(page, pageOffset, length)
+        ) {
+          return 0;
+        }
+        actualOffset += length;
+        pageOffset += length;
+      }
+    }
     const expectedClear = compiled.clearStateProgram[0];
     if (
-      app.approvalProgram === expectedApproval &&
+      actualOffset === expectedLength &&
       app.clearStateProgram === expectedClear
     ) {
       return 1;
