@@ -56,6 +56,8 @@ function valueOf(node: JSONSchema): fc.Arbitrary<unknown> {
           ]),
         ),
       );
+    default:
+      throw new TypeError("the generator yields no '$ref' node");
   }
 }
 

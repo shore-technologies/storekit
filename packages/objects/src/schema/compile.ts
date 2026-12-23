@@ -5,6 +5,7 @@ import type {
   CompiledString,
   CompiledStruct,
   JSONSchema,
+  JSONSchemaRef,
   StoreBoxStrategy,
   StoreListLayout,
 } from "./types.js";
@@ -48,9 +49,55 @@ const UINT_BITS: Record<string, number> = {
  */
 export function compile(
   schema: JSONSchema,
-  opts: { path?: string; inheritedBox?: StoreBoxStrategy } = {},
+  opts: {
+    path?: string;
+    inheritedBox?: StoreBoxStrategy;
+    root?: JSONSchema;
+    refStack?: string[];
+  } = {},
 ): CompiledNode {
   const path = opts.path ?? "";
+  const root = opts.root ?? schema;
+
+  if ("$ref" in schema) {
+    const ref = schema as JSONSchemaRef;
+    const allowed = new Set([
+      "$ref",
+      "title",
+      "description",
+      "default",
+      "examples",
+      "x-storekit-box",
+    ]);
+    const sibling = Object.keys(schema).find((key) => !allowed.has(key));
+    if (sibling) {
+      throw new SchemaCompileError(
+        `shape keyword '${sibling}' cannot be combined with '$ref'`,
+        path,
+      );
+    }
+    const target = resolveLocalRef(ref.$ref, root, path);
+    if ((opts.refStack ?? []).includes(ref.$ref)) {
+      throw new SchemaCompileError(
+        `cyclic '$ref' '${ref.$ref}' cannot be represented by ARC4`,
+        path,
+      );
+    }
+    const merged =
+      ref["x-storekit-box"] === undefined
+        ? target
+        : ({
+            ...target,
+            "x-storekit-box": ref["x-storekit-box"],
+          } as JSONSchema);
+    return compile(merged, {
+      ...opts,
+      path,
+      root,
+      refStack: [...(opts.refStack ?? []), ref.$ref],
+    });
+  }
+
   const box: StoreBoxStrategy =
     schema["x-storekit-box"] ?? opts.inheritedBox ?? "leaves";
   if (box === "blob" && schema.type !== "string") {
@@ -133,11 +180,20 @@ export function compile(
             path,
           );
         }
-        return compileList(schema, path, opts.inheritedBox, layout);
+        return compileList(
+          schema,
+          path,
+          opts.inheritedBox,
+          layout,
+          root,
+          opts.refStack,
+        );
       }
       const items = compile(schema.items, {
         path: `${path}[*]`,
         inheritedBox: box,
+        root,
+        refStack: opts.refStack,
       });
       const isStatic =
         typeof schema.minItems === "number" &&
@@ -160,10 +216,12 @@ export function compile(
         throw new SchemaCompileError("object requires 'properties'", path);
       }
       const fields: CompiledStruct["fields"] = [];
-      for (const name of Object.keys(schema.properties)) {
+      for (const name of Object.keys(schema.properties).sort()) {
         const child = compile(schema.properties[name]!, {
           path: path ? `${path}.${name}` : name,
           inheritedBox: box,
+          root,
+          refStack: opts.refStack,
         });
         fields.push({ name, node: child });
       }
@@ -179,6 +237,56 @@ export function compile(
       );
     }
   }
+}
+
+export function resolveLocalRef(
+  ref: string,
+  root: JSONSchema,
+  path = "",
+): JSONSchema {
+  if (!ref.startsWith("#")) {
+    throw new SchemaCompileError(
+      `non-local '$ref' '${ref}' must be resolved with resolveRefs()`,
+      path,
+    );
+  }
+
+  let pointer: string;
+  try {
+    pointer = decodeURIComponent(ref.slice(1));
+  } catch {
+    throw new SchemaCompileError(`invalid JSON Pointer '${ref}'`, path);
+  }
+  if (pointer === "") return root;
+  if (!pointer.startsWith("/")) {
+    throw new SchemaCompileError(`invalid JSON Pointer '${ref}'`, path);
+  }
+
+  let value: unknown = root;
+  for (const encoded of pointer.slice(1).split("/")) {
+    if (/~(?:[^01]|$)/.test(encoded)) {
+      throw new SchemaCompileError(`invalid JSON Pointer '${ref}'`, path);
+    }
+    const key = encoded.replace(/~1/g, "/").replace(/~0/g, "~");
+    if (
+      value === null ||
+      typeof value !== "object" ||
+      !Object.prototype.hasOwnProperty.call(value, key)
+    ) {
+      throw new SchemaCompileError(
+        `'$ref' target '${ref}' was not found`,
+        path,
+      );
+    }
+    value = (value as Record<string, unknown>)[key];
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new SchemaCompileError(
+      `'$ref' target '${ref}' is not a schema`,
+      path,
+    );
+  }
+  return value as JSONSchema;
 }
 
 /** Whether every value of the node has the same number of bytes. */
@@ -221,6 +329,8 @@ function compileList(
   path: string,
   inheritedBox: StoreBoxStrategy | undefined,
   layout: StoreListLayout,
+  root: JSONSchema,
+  refStack: string[] | undefined,
 ): CompiledArray {
   if (path === "") {
     throw new SchemaCompileError("the root cannot be a packed array", path);
@@ -249,6 +359,8 @@ function compileList(
   const items = compile(schema.items, {
     path: `${path}[*]`,
     inheritedBox: "whole",
+    root,
+    refStack,
   });
   const recordSize = fixedSize(items);
   if (recordSize === null) {

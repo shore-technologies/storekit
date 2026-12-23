@@ -1,4 +1,7 @@
+import { base64ToBytes } from "algosdk";
 import type { AnyStore, RemoteAdapter } from "../types.js";
+import { CrateClient } from "@store-kit/contracts/crate";
+import { invalidateSchemaApp } from "@store-kit/objects/schema";
 import { watchApp, type BlockEvent } from "./blocks.js";
 
 /**
@@ -34,6 +37,7 @@ export class ChainAdapter implements RemoteAdapter {
     queue: BlockEvent[];
     processing: boolean;
     unsubscribe: (() => void) | null;
+    unsubscribeSchema: (() => void) | null;
   } | null = null;
 
   async start(store: AnyStore): Promise<void> {
@@ -57,6 +61,7 @@ export class ChainAdapter implements RemoteAdapter {
       queue: [] as BlockEvent[],
       processing: false,
       unsubscribe: null as (() => void) | null,
+      unsubscribeSchema: null as (() => void) | null,
     };
     this.session = session;
     this.active = true;
@@ -68,6 +73,21 @@ export class ChainAdapter implements RemoteAdapter {
         void this._drain(session);
       }
     });
+    const schemaAppId = store.schemaAppId;
+    if (schemaAppId > 0n) {
+      session.unsubscribeSchema = watchApp(algod, schemaAppId, () => {
+        invalidateSchemaApp(algod, schemaAppId);
+        void this._refreshSchemaHash(store, algod, schemaAppId).catch(
+          (error) => {
+            console.warn(
+              `[StoreKit] ⚠️ Could not refresh schema hash for App ${schemaAppId}:`,
+              error,
+            );
+            store.setSchemaOutdated(true);
+          },
+        );
+      });
+    }
     console.log(
       `[StoreKit] 👀 ChainAdapter subscribed to shared watcher for App ${appId}`,
     );
@@ -79,7 +99,29 @@ export class ChainAdapter implements RemoteAdapter {
     this.session = null;
     this.active = false;
     session.unsubscribe?.();
+    session.unsubscribeSchema?.();
     session.queue.length = 0;
+  }
+
+  private async _refreshSchemaHash(
+    store: AnyStore,
+    algod: NonNullable<ReturnType<AnyStore["getAlgod"]>>,
+    schemaAppId: bigint,
+  ): Promise<void> {
+    const client = new CrateClient({ appId: schemaAppId, algod });
+    const state = await client.getState.global();
+    const raw = state.keys.schema_hash;
+    const hash: Uint8Array =
+      raw instanceof Uint8Array
+        ? raw
+        : typeof raw === "string"
+          ? base64ToBytes(raw)
+          : new Uint8Array();
+    const current = store.schemaHash;
+    const matches =
+      hash.length === current.length &&
+      hash.every((byte, index) => byte === current[index]);
+    store.setSchemaOutdated(!matches);
   }
 
   private async _drain(session: NonNullable<ChainAdapter["session"]>) {

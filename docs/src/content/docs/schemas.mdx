@@ -1,0 +1,276 @@
+---
+title: Schemas
+description: Give a store a JSON Schema, share its shapes between stores and contracts, and pin the layout a contract reads.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+
+A store without a schema writes each field as JSON text. A store with a JSON
+Schema writes the fields that the schema covers as ARC-4 bytes, in a layout
+that any contract decodes with the ARC-4 type of the field. The schema is the
+unit that stores, contracts and tools share: it compiles to the same bytes
+everywhere, and the hash of that layout is on chain, so a reader can check
+that it has the right one before it decodes anything.
+
+## 🧰 The subset of JSON Schema
+
+StoreKit compiles a subset of JSON Schema to ARC-4 types. A node that the
+subset does not cover is a compile error; a field that the schema does not
+mention stays JSON text.
+
+| Schema                                               | ARC-4 type                   |
+| ---------------------------------------------------- | ---------------------------- |
+| `{ type: "integer", format: "uint64" }`              | `uint64` (`uint8`…`uint512`) |
+| `{ type: "boolean" }`                                | `bool`                       |
+| `{ type: "string" }`                                 | `string`                     |
+| `{ type: "string", minLength: 4, maxLength: 4 }`     | `byte[4]`                    |
+| `{ type: "array", items }`                           | `T[]`                        |
+| `{ type: "array", items, minItems: 2, maxItems: 2 }` | `T[2]`                       |
+| `{ type: "object", properties }`                     | `(a,b,c)`                    |
+
+- The fields of an object are in **alphabetical order** of their names, by
+  code unit, whatever order the document lists them in. The tuple of
+  `{ zeta, alpha }` is `(alpha, zeta)`. Two documents with the same fields
+  compile to the same bytes.
+- `title`, `description`, `default` and `examples` are kept on the document
+  and ignored by the compiler.
+- `x-storekit-box: "whole"` packs a subtree into one box, `"blob"` keeps a
+  string over several boxes, and `x-storekit-list` keeps an array as a record
+  list. See [Packed arrays](/get-started/#packed-arrays).
+
+<Aside type="caution" title="Stores deployed before alphabetical order">
+  Earlier releases laid the fields of an object out in the order of the
+  document. A store whose object fields were not already alphabetical decodes
+  differently with the current packages: redeploy it, or write its state again
+  with the current client, before you switch.
+</Aside>
+
+## 🔣 References
+
+A schema names a shape once and uses it where it needs it, with `$ref` and a
+JSON Pointer into the same document. Any local pointer works: `#/$defs/Bear`,
+`#/definitions/Bear` of draft-07, or `#/properties/bear` to reuse a field.
+
+```ts
+const schema = {
+  type: "object",
+  properties: {
+    lead: { $ref: "#/$defs/Bear", description: "The lead bear" },
+    cubs: { type: "array", items: { $ref: "#/$defs/Bear" } },
+  },
+  $defs: {
+    Bear: {
+      type: "object",
+      "x-storekit-box": "whole",
+      properties: {
+        species: { type: "string" },
+        count: { type: "integer", format: "uint64" },
+      },
+    },
+  },
+};
+```
+
+- Next to `$ref`, `title`, `description`, `default` and `examples` apply to
+  the use, as JSON Schema 2019-09 has it. `x-storekit-box` applies too: a use
+  of a `whole` shape is a whole box, named after the use (`o_lead`), unless
+  the use says `"leaves"`.
+- A shape keyword next to `$ref` (`type`, `properties`, `items`, `minItems`,
+  `x-storekit-list`) is a compile error: it would change the layout of a
+  shared shape in one place.
+- A reference cycle is a compile error: an ARC-4 tuple is not recursive.
+
+## 🌐 A schema app
+
+A schema can live on chain, in a Crate of type `schema` whose state is the
+document. Any store can then point at it with `schemaAppId`, and any schema
+can reference its shapes by URI:
+
+```
+storekit://<appId>#/$defs/Bear             the current document
+storekit://<appId>/v1.0.0#/$defs/Bear      the document that the tag v1.0.0 names
+storekit://<appId>/<layout hash>#/$defs/Bear   exactly that layout
+```
+
+```ts
+import { Store, publishSchemaVersion } from "@store-kit/core";
+import { resolveRefs } from "@store-kit/objects/schema";
+
+// Publish the document, then tag it.
+const schemaStore = new Store(schema, { contractType: "schema" });
+await schemaStore
+  .setAlgod(algod)
+  .setAccount(deployer, false)
+  .init("bears-schema");
+await schemaStore.save();
+await publishSchemaVersion({
+  algod,
+  sender: deployer,
+  appId: schemaStore.appId!,
+  tag: "v1.0.0",
+  schema,
+});
+
+// Use a shape of it, from any store.
+const consumer = await resolveRefs(
+  {
+    type: "object",
+    properties: {
+      lead: { $ref: `storekit://${schemaStore.appId}/v1.0.0#/$defs/Bear` },
+    },
+  },
+  { algod },
+);
+const store = new Store(
+  { lead: { species: "Grizzly", count: 5 } },
+  {
+    schema: consumer,
+    schemaAppId: schemaStore.appId!,
+  },
+);
+```
+
+- `resolveRefs` reads the schema app and replaces each `storekit://` reference
+  with the shape it names, so the result is a plain local document for
+  `compile`. The documents it reads are cached per algod client; the
+  `ChainAdapter` of a store that points at a schema app drops the cache when
+  the app changes.
+- A tag is written once: `set_version` fails when the tag exists, so
+  `storekit://<appId>/v1.0.0` always names the same layout. A tag is a box
+  `v_<tag>` of the schema app, beside the `o_` boxes of the document, so the
+  document can have a field named `v1.0.0` of its own.
+- A reference with a tag or a hash fails with `SchemaPinError` when the
+  document the app holds compiles to another layout: the owner moved on, and
+  the consumer keeps the layout it was built for until it chooses to follow.
+- Only `storekit://` is read. A `$ref` to `https://` or to a file is refused:
+  the compiler reads no network and no file system.
+
+## 🧩 Use schema types in ABI calls
+
+`CompiledSchema` and the schema helpers expose the same ARC-4 type used to
+write a covered field. `toABIValue` turns the named object into the positional
+tuple an ABI method argument expects; unsigned integers stay `bigint`.
+
+```ts
+import {
+  abiTypeOf,
+  CompiledSchema,
+  fromABIValue,
+  toABIValue,
+} from "@store-kit/objects/schema";
+
+const compiled = new CompiledSchema(schema);
+const value = { species: "Grizzly", count: 5n };
+const type = abiTypeOf(compiled, "lead");
+const tuple = toABIValue(compiled, "lead", value);
+const bytes = type.encode(tuple);
+const decoded = fromABIValue(compiled, "lead", type.decode(bytes));
+```
+
+`arc4TypeOf(compiled, "lead")` returns the canonical type string, such as
+`(uint64,string)`. Helpers throw `SchemaPathError` for paths the schema does
+not cover; an uncovered JSON field has no contract-facing ARC-4 type.
+
+## 🧬 Generate contract types
+
+Generate a puya-ts `arc4.Struct` class or the named struct fragment for an
+ARC-56 app spec from the same schema. The generated fields use the compiler's
+alphabetical tuple order, including fixed-width integers, static strings and
+arrays.
+
+```ts
+import { toArc56Structs, toPuyaTs } from "@store-kit/objects/schema";
+
+const structs = toArc56Structs(schema, { name: "BearStore" });
+const source = toPuyaTs(schema, { name: "BearStore" });
+```
+
+For example, the generated `Bear` tuple can be read from another app with a
+foreign box read. The reader must check the store's `schema_hash` before it
+converts the bytes; this is the same check exercised by the `BearReader`
+contract in the LocalNet tests.
+
+## 📥 Open a store by app ID
+
+`Store.fromApp` reads an existing Crate's globals and boxes. When
+`schema_app_id` is set, it fetches and compiles that schema app's document,
+then checks it against the object's `schema_hash` before decoding the boxes.
+
+```ts
+const store = await Store.fromApp(algod, appId);
+const latest = await Store.fromApp(algod, appId, { allowOutdated: true });
+```
+
+Use `allowOutdated` only when inspecting or migrating a store whose current
+schema app has moved beyond the layout recorded by the object app. The opened
+store sets `schemaOutdated`; without that option, a hash mismatch throws
+`SchemaMismatchError`. A schema can also be supplied explicitly when its app
+is unavailable. Without either a linked schema app or a supplied schema, the
+store opens without typed ARC-4 decoding.
+
+## 🔏 The hash of a layout
+
+Every store with a schema writes the **layout hash** of it to its
+`schema_hash` global state: the SHA-256 of the document with its references
+resolved, its fields sorted and its annotations removed. Two documents that
+compile to the same bytes have the same layout hash, whether they inline a
+shape or reference it, and however they describe it. `save` writes the hash
+whenever the compiled layout changes, and `init` compares it with the one on
+chain, so `store.schemaHash` is always the hash the boxes were written with.
+
+```ts
+import {
+  layoutHash,
+  layoutHashHex,
+  schemaHash,
+} from "@store-kit/objects/schema";
+
+layoutHash(schema); // 32 bytes, what `schema_hash` holds
+layoutHashHex(schema); // the same, as the `storekit://<appId>/<hash>` form
+schemaHash(schema); // the hash of the document as written, references and all
+```
+
+- `schema_hash` is empty on a store without a schema, and on a store that
+  clears its schema with `setSchema(null)`.
+- `store.meta.schemaHash` and `store.meta.schemaOutdated` are published with
+  the rest of the metadata: `schemaOutdated` is set when the schema app that
+  the store points at holds another hash than the store, and cleared when they
+  agree again.
+
+## 🔍 Read a store from a contract
+
+A contract reads the box of a field directly, with the `app_box_*` opcodes of
+AVM 13 (consensus v42), once the Crate has opted in to foreign box reads. A
+Crate that StoreKit creates opts in, unless the store says
+`foreignReads: false`; `store.setForeignReads(false)` revokes it later. Reads
+are the only thing the flag opens: every write still goes through the methods
+of the Crate, so the history of a store stays complete.
+
+The pattern of a contract compiled against a layout hash `H`:
+
+1. Read `schema_hash` of the store with `app_global_get_ex` and fail unless
+   it is `H`. One global read, so the check is cheap enough for every call.
+2. Read the box `o_<path>` of the field with `app_box_get` and decode it as
+   the struct of the shape. A `whole` object is one tuple; a record of a list
+   is one tuple of its `record_type`.
+3. To prove that a tag still names `H`, read the box `v_<tag>` of the schema
+   app: it is the 32 bytes of the hash.
+
+The transaction that calls the contract lists the box in its access list,
+`{ appId: storeApp, name: "o_lead" }`, and the store app, as any box read
+does. `app_box_get` reads at most 4 KiB; longer boxes take `app_box_extract`
+ranges. A Crate deployed before AVM 13 has no flag to set: its `get_bytes`
+method reads a box for an inner call, and stays for that.
+
+## 🚫 Out of scope
+
+- Writes from other contracts. `AppFamilyBoxAccess` would let an app of the
+  same creator write the boxes of a store; StoreKit keeps every write behind
+  the methods of the Crate, so that the events and the history hold.
+- Schema evolution. Adding an optional field changes the tuple, and so the
+  layout hash: there is no compatible change in ARC-4 terms. Tags are cheap,
+  and a consumer pinned to a tag or a hash fails early rather than decoding
+  the wrong bytes.
+- Validation of values against the schema before a write. The compiler maps
+  shapes to types; `required`, ranges and patterns are left to the
+  application.

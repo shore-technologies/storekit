@@ -5,6 +5,8 @@ export const MIN_BALANCE = 100_000n;
 export const PER_BOX = 2500n;
 export const PER_UNIT = 400n;
 export const PREFIX = "o_";
+// The version tags of a schema app: `v_<tag>` holds a 32-byte layout hash.
+export const VERSION_PREFIX = "v_";
 // Characters that force a path segment to be escaped as `${...}`
 export const RESERVED_CHARACTERS = [".", "[", "]", "$", "{"] as const;
 

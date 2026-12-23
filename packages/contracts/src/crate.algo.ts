@@ -75,12 +75,21 @@ export class Crate extends Contract {
   /**
    * The Crate app of type `schema` whose boxes hold the JSON Schema of this
    * store; 0 when the store has no schema. Clients watch this value and the
-   * boxes of the schema app; the contract keeps no hash.
+   * boxes of the schema app; `schema_hash` holds the ARC4 layout hash.
    */
   schema_app_id = GlobalState<uint64>({
     key: "schema_app_id",
     initialValue: 0,
   });
+
+  /** ARC4 layout hash bound to this crate; empty when no schema is configured. */
+  schema_hash = GlobalState<bytes>({
+    key: "schema_hash",
+    initialValue: Bytes(""),
+  });
+
+  /** Immutable version-tag to layout-hash mapping, separate from `o_` paths. */
+  versions = BoxMap<string, bytes>({ keyPrefix: "v_" });
 
   /**
    * Protocol declaration, `storekit/1`: tells explorers and indexers that
@@ -130,6 +139,61 @@ export class Crate extends Contract {
       "only the creator can call this",
     );
     this.schema_app_id.value = app_id;
+  }
+
+  /** Keep the ARC4 layout hash consumers must compare before decoding. */
+  @abimethod({ name: "set_schema_hash" })
+  setSchemaHash(hash: bytes): void {
+    assert(
+      Txn.sender === Global.creatorAddress,
+      "only the creator can call this",
+    );
+    assert(
+      hash.length === 0 || hash.length === 32,
+      "schema_hash must be 32 bytes",
+    );
+    this.schema_hash.value = hash;
+  }
+
+  /** Return the ARC4 layout hash, or empty bytes when no schema is bound. */
+  @abimethod({ name: "get_schema_hash", readonly: true })
+  getSchemaHash(): bytes {
+    return this.schema_hash.value;
+  }
+
+  /** Enable or disable read-only access to this app's boxes from other apps. */
+  @abimethod({ name: "set_foreign_reads" })
+  setForeignReads(enabled: boolean): void {
+    assert(
+      Txn.sender === Global.creatorAddress,
+      "only the creator can call this",
+    );
+    op.AppParamsSet.appForeignBoxReads(enabled);
+  }
+
+  /** Publish a write-once version tag in the reserved `v_` box namespace. */
+  @abimethod({ name: "set_version" })
+  setVersion(tag: string, hash: bytes): void {
+    this.onlyNamedCreator();
+    assert(Bytes(tag).length > 0, "version tag must not be empty");
+    assert(Bytes(tag).length <= 62, "version tag is too long");
+    assert(hash.length === 32, "version hash must be 32 bytes");
+    assert(!this.versions(tag).exists, "version tag already exists");
+    this.versions(tag).value = hash;
+  }
+
+  /** Read the hash pinned to a version tag. */
+  @abimethod({ name: "get_version", readonly: true })
+  getVersion(tag: string): bytes {
+    assert(this.versions(tag).exists, "version tag does not exist");
+    return this.versions(tag).value;
+  }
+
+  /** Remove a version tag so the crate can be deleted. Creator only. */
+  @abimethod({ name: "remove_version" })
+  removeVersion(tag: string): void {
+    this.onlyNamedCreator();
+    if (this.versions(tag).exists) this.versions(tag).delete();
   }
 
   /** Return the human-readable contract name, or empty bytes if unset. */
@@ -200,9 +264,7 @@ export class Crate extends Contract {
     });
   }
 
-  /**
-   * @deprecated Read the box with Algod or box opcodes instead.
-   */
+  /** Read a field via Algod off chain or as a fallback for older Crates. */
   @abimethod({ readonly: true })
   get(path: string): string {
     assert(this.public(path).exists, "the box does not exist");
@@ -238,7 +300,7 @@ export class Crate extends Contract {
     emit<Written>({ path, length: value.length, digest: op.sha256(value) });
   }
 
-  /** @deprecated Read the box with Algod or box opcodes instead. */
+  /** Read raw field bytes via Algod off chain or for older Crates. */
   @abimethod({ name: "get_bytes", readonly: true })
   getBytes(path: string): bytes {
     assert(this.bin(path).exists, "the box does not exist");

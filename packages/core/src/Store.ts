@@ -2,7 +2,7 @@ import chalk, { supportsColor } from "chalk";
 
 import { TransactionComposer } from "@algosdk/transaction-composer";
 import { Store as BaseStore } from "@tanstack/store";
-import { decodeAddress, type Algodv2 } from "algosdk";
+import { base64ToBytes, decodeAddress, type Algodv2 } from "algosdk";
 
 import {
   APP_SPEC,
@@ -40,6 +40,8 @@ import {
 } from "@store-kit/objects";
 import {
   CompiledSchema,
+  fetchSchema,
+  layoutHashHex,
   type JSONSchema,
   type SchemaConfig,
 } from "@store-kit/objects/schema";
@@ -85,6 +87,19 @@ function createNote() {
   const nonce = crypto.getRandomValues(new Uint8Array(8));
   const hex = Array.from(nonce, (byte) => byte.toString(16).padStart(2, "0"));
   return new TextEncoder().encode(`storekit/1:${hex.join("")}`);
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return (
+    left.length === right.length &&
+    left.every((byte, index) => byte === right[index])
+  );
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
 function reuseUnchanged(previous: any, next: any): any {
@@ -166,12 +181,9 @@ export interface StoreOptions {
    * matching subtrees are ARC4-packed for efficient on-chain storage,
    * mirroring how struct types are packed in Algorand smart contracts.
    *
-   * The schema document is now a pure CLIENT-SIDE concern: nothing about
-   * it is persisted on-chain. Change detection happens off-chain by
-   * watching the schema document itself; if you need a discoverable
-   * pointer to where the schema lives, deploy a sibling Crate app of
-   * `type === "schema"` and set this store's `schemaAppId` to point
-   * at it.
+   * Its ARC4 layout hash is persisted in the Crate's `schema_hash` global
+   * state slot. A schema document can live in a sibling Crate app of
+   * `type === "schema"`, referenced by `schemaAppId`.
    *
    * Schema-covered paths are routed through the contract's
    * `set_bytes` ABI method as raw ARC4 bytes, so other contracts can
@@ -203,13 +215,13 @@ export interface StoreOptions {
    * `schema_app_id` global state slot.
    */
   schemaAppId?: bigint;
+  /** Enable read-only foreign box access for newly created Crates (default true). */
+  foreignReads?: boolean;
 }
 
 /**
- * @deprecated Schema drift detection is now a pure client-side concern
- * (the schema document is no longer persisted on-chain: only the
- * optional `schema_app_id` pointer is). This error type is retained for
- * backward-compatible imports but is never thrown by the new code path.
+ * Thrown or surfaced when a local schema layout differs from the Crate's
+ * `schema_hash` global state value.
  */
 export class SchemaMismatchError extends Error {
   constructor(
@@ -263,6 +275,76 @@ export class Store<TState extends object>
   /** @internal */
   static unwrap<TState extends object>(store: Store<TState>): Store<TState> {
     return store._original();
+  }
+
+  /** Open an existing Crate directly, loading its schema when one is linked. */
+  static async fromApp<TState extends object>(
+    algod: Algodv2,
+    appId: bigint,
+    options: {
+      schema?: SchemaConfig | JSONSchema | null;
+      allowOutdated?: boolean;
+      account?: Deployer;
+    } = {},
+  ): Promise<Store<TState>> {
+    const client = await getClient(algod, appId);
+    if (!client) throw new Error(`Store application ${appId} was not found`);
+
+    const store = new Store<TState>({} as TState, {
+      schema: options.schema,
+    });
+    store.algod = algod;
+    store.client = client;
+    store.appId = appId;
+    if (options.account) store.setAccount(options.account, false);
+
+    const global = (await client.getState.global())
+      .keys as CrateGlobalState["keys"];
+    const decodeGlobal = (value: Uint8Array | string | undefined) =>
+      typeof value === "string"
+        ? value
+        : new TextDecoder().decode(value ?? new Uint8Array());
+    store.contractName = decodeGlobal(global.contract_name);
+    store.contractType =
+      decodeGlobal(global.contract_type) === "schema" ? "schema" : "object";
+    store.schemaAppId = global.schema_app_id ?? 0n;
+    const rawHash = global.schema_hash;
+    store.schemaHash =
+      rawHash instanceof Uint8Array
+        ? rawHash
+        : typeof rawHash === "string"
+          ? base64ToBytes(rawHash)
+          : new Uint8Array();
+
+    if (!store.schema && store.schemaAppId !== 0n) {
+      store.schema = new CompiledSchema(
+        await fetchSchema(algod, store.schemaAppId),
+      );
+    }
+
+    if (store.schema && store.schemaHash.length > 0) {
+      const actualHash = layoutHashHex(store.schema.raw);
+      const expectedHash = bytesToHex(store.schemaHash);
+      if (actualHash !== expectedHash) {
+        if (!options.allowOutdated) {
+          throw new SchemaMismatchError(expectedHash, actualHash);
+        }
+        store.schemaOutdated = true;
+      }
+    } else if (store.schemaHash.length > 0) {
+      console.warn(
+        `${TAG} ⚠️ Store ${appId} has schema hash ${bytesToHex(store.schemaHash)} but no schema document is available; opening untyped`,
+      );
+    }
+
+    const remoteData = await fromBoxesRaw(algod, appId, {
+      schema: store.schema,
+    });
+    store.applyRemote(remoteData, { source: "fromApp" });
+    store._initialized = true;
+    store.status = "ready";
+    store.touch();
+    return store;
   }
 
   status: StoreStatus = "unknown";
@@ -399,14 +481,18 @@ export class Store<TState extends object>
   schema: CompiledSchema | null;
 
   /**
-   * Local-only contract descriptor that mirrors the contract's three
-   * global state slots (`contract_name`, `contract_type`,
-   * `schema_app_id`). Mutated via {@link setName},
-   * {@link setContractType}, and {@link setSchemaAppId}.
+   * Contract descriptor that mirrors the global state slots
+   * (`contract_name`, `contract_type`, `schema_app_id`, `schema_hash`)
+   * and selected app parameters.
    */
   contractName: string = "";
   contractType: ContractType = "object";
   schemaAppId: bigint = 0n;
+  /** The `schema_hash` global of the application, empty when none is bound. */
+  schemaHash: Uint8Array = new Uint8Array();
+  /** True when the schema app moved past the hash this store is pinned to. */
+  schemaOutdated = false;
+  foreignReads: boolean;
 
   /**
    * Pending contract-descriptor changes awaiting an on-chain push.
@@ -416,8 +502,10 @@ export class Store<TState extends object>
   pendingContractName: string | null = null;
   pendingContractType: ContractType | null = null;
   pendingSchemaAppId: bigint | null = null;
+  pendingSchemaHash: Uint8Array | null = null;
+  pendingForeignReads: boolean | null = null;
 
-  /** Monotonic counter bumped whenever {@link schema} or any pending contract field mutates. */
+  /** Monotonic counter bumped whenever schema metadata or pending fields mutate. */
   schemaVersion = 0;
 
   /**
@@ -436,15 +524,16 @@ export class Store<TState extends object>
   }
 
   /**
-   * True when any contract-descriptor field (name / type / schemaAppId)
-   * has a pending on-chain push. Surfaced in the UI so the user can
-   * Save/Deploy schema-app rebinds without needing a data delta.
+   * True when any global metadata or app-parameter update is pending.
+   * Surfaced in the UI so metadata changes can be saved without a data delta.
    */
   get schemaDirty() {
     return (
       this.pendingContractName !== null ||
       this.pendingContractType !== null ||
-      this.pendingSchemaAppId !== null
+      this.pendingSchemaAppId !== null ||
+      this.pendingSchemaHash !== null ||
+      this.pendingForeignReads !== null
     );
   }
 
@@ -642,6 +731,7 @@ export class Store<TState extends object>
     this.schema = options.schema
       ? new CompiledSchema(options.schema as any)
       : null;
+    this.foreignReads = options.foreignReads ?? true;
     if (this.schema) {
       console.log(`${TAG} 🔣 Schema compiled (client-side packing enabled)`);
     }
@@ -658,10 +748,9 @@ export class Store<TState extends object>
   /**
    * Replace (or clear) the JSON-Schema bound to this store at runtime.
    *
-   * The schema document is a pure CLIENT-SIDE concern: nothing about
-   * it is persisted on-chain. Callers that want a discoverable pointer
-   * to where the schema lives should deploy a sibling Crate app of
-   * `type === "schema"` and use {@link setSchemaAppId}.
+   * Its layout hash is persisted in global state; callers that want a
+   * discoverable schema document can use a sibling Crate app of type
+   * `schema` and {@link setSchemaAppId}.
    *
    * Pass `null` to clear. After a rotation, callers should
    * `await assemble()` since existing boxes packed under the previous
@@ -669,9 +758,7 @@ export class Store<TState extends object>
    */
   setSchema(config: SchemaConfig | JSONSchema | null): this {
     const compiled = config ? new CompiledSchema(config as any) : null;
-    // Identity comparison is fine for the dirty-bump heuristic: the
-    // schema document is not pushed on-chain, so a false positive only
-    // costs one re-render.
+    // Schema changes update the contract-facing layout hash on the next save.
     const prev = this.schema;
     if (prev === compiled) return this;
     this.schema = compiled;
@@ -692,6 +779,29 @@ export class Store<TState extends object>
       for (const key of descendants) this.removeDelta(key);
       this.recordDelta(`${PREFIX}${path}`, getIn(this.state, toSegments(path)));
     }
+    if (this.client) {
+      this.pendingSchemaHash = compiled?.layoutHash ?? new Uint8Array();
+    }
+    this.schemaVersion = (this.schemaVersion + 1) | 0;
+    this.touch();
+    return this;
+  }
+
+  /** Surface that the linked schema app no longer matches this store's hash. */
+  setSchemaOutdated(outdated: boolean): void {
+    if (this.schemaOutdated === outdated) return;
+    this.schemaOutdated = outdated;
+    this.schemaVersion = (this.schemaVersion + 1) | 0;
+    this.touch();
+  }
+
+  /** Queue the Crate's AVM 13 foreign-box-read application parameter. */
+  setForeignReads(enabled: boolean): this {
+    if (this.foreignReads === enabled && this.pendingForeignReads === enabled) {
+      return this;
+    }
+    this.foreignReads = enabled;
+    this.pendingForeignReads = enabled;
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
     return this;
@@ -837,8 +947,7 @@ export class Store<TState extends object>
       const valSize = BigInt(wireByteLength(wire));
       return acc + (PER_BOX + PER_UNIT * (keySize + valSize));
     }, BigInt(MIN_BALANCE));
-    // NOTE: The schema descriptor lives in two global-state slots
-    // (`schema_hash`, `schema_url`), not in a box. Global state
+    // NOTE: The schema descriptor lives in global state, not in a box. Global state
     // contributes to the app's *creation* MBR (already covered by the
     // base `MIN_BALANCE`), not per-key, so we do NOT add anything here
     // for the schema binding.
@@ -1427,6 +1536,14 @@ export class Store<TState extends object>
     const onChainType: ContractType =
       onChainTypeValue === "schema" ? "schema" : "object";
     const onChainAppId = global.schema_app_id ?? 0n;
+    const rawSchemaHash = global.schema_hash;
+    const onChainSchemaHash =
+      rawSchemaHash instanceof Uint8Array
+        ? rawSchemaHash
+        : typeof rawSchemaHash === "string"
+          ? base64ToBytes(rawSchemaHash)
+          : new Uint8Array();
+    const expectedSchemaHash = this._expectedSchemaHash();
 
     let changed = false;
 
@@ -1465,6 +1582,15 @@ export class Store<TState extends object>
         this.pendingSchemaAppId = this.schemaAppId;
         changed = true;
       }
+    }
+
+    this.schemaHash = onChainSchemaHash;
+    if (
+      this.pendingSchemaHash === null &&
+      !sameBytes(onChainSchemaHash, expectedSchemaHash)
+    ) {
+      this.pendingSchemaHash = expectedSchemaHash;
+      changed = true;
     }
 
     if (changed) {
@@ -1662,6 +1788,14 @@ export class Store<TState extends object>
     if (this.pendingSchemaAppId === null && this.schemaAppId !== 0n) {
       this.pendingSchemaAppId = this.schemaAppId;
     }
+    const expectedSchemaHash = this._expectedSchemaHash();
+    if (this.pendingSchemaHash === null && expectedSchemaHash.length > 0) {
+      this.pendingSchemaHash = expectedSchemaHash;
+    }
+    // Foreign reads are off on a new application, as the hash is empty.
+    if (this.pendingForeignReads === null && this.foreignReads) {
+      this.pendingForeignReads = true;
+    }
     this.schemaVersion = (this.schemaVersion + 1) | 0;
 
     // A new application has no boxes: nothing to remove and nothing to
@@ -1708,18 +1842,8 @@ export class Store<TState extends object>
       `${TAG} 🔍 Deltas to commit:`,
       deltas.map(([k, v]) => [k.replace(PREFIX, ""), v.v]),
     );
-    const hasPendingContract = this.schemaDirty;
-    if (deltas.length === 0 && !hasPendingContract) {
+    if (deltas.length === 0 && !this.schemaDirty) {
       console.log(`${TAG} Nothing to save`);
-      return;
-    }
-
-    // Contract-descriptor-only save: no deltas but pending name / type /
-    // schemaAppId changes. Each lives in a global-state slot (zero MBR
-    // impact), so the fast path is a single group of up to three
-    // `set_contract_*` app-calls: no funding / reclaim needed.
-    if (deltas.length === 0 && hasPendingContract) {
-      await this._saveContractOnly();
       return;
     }
 
@@ -1754,6 +1878,24 @@ export class Store<TState extends object>
       }
     }
     console.log(`${TAG} 📸 Committed state snapshot:`, committedState);
+
+    if (this.contractType === "schema" && this.pendingSchemaHash === null) {
+      const expectedSchemaHash = this._expectedSchemaHash(committedState);
+      if (
+        expectedSchemaHash.length > 0 &&
+        !sameBytes(expectedSchemaHash, this.schemaHash)
+      ) {
+        this.pendingSchemaHash = expectedSchemaHash;
+      }
+    }
+    const hasPendingContract = this.schemaDirty;
+    // Contract-descriptor-only save: no deltas but pending name / type /
+    // schemaAppId changes. Each lives in a global-state slot (zero MBR
+    // impact), so the fast path is a single group of metadata app-calls.
+    if (deltas.length === 0 && hasPendingContract) {
+      await this._saveContractOnly();
+      return;
+    }
 
     // Record lists. The calls of each changed list are planned against the
     // list as the chain has it now, so a save that failed half-way is
@@ -1893,6 +2035,8 @@ export class Store<TState extends object>
       this.pendingContractName,
       this.pendingContractType,
       this.pendingSchemaAppId,
+      this.pendingSchemaHash,
+      this.pendingForeignReads,
     ].filter((pending) => pending !== null).length;
     // The calls of a list buy the opcodes that they need with inner
     // transactions, and a group takes only so many: no group holds list
@@ -2055,6 +2199,17 @@ export class Store<TState extends object>
     }
   }
 
+  private _expectedSchemaHash(state: TState = this.state): Uint8Array {
+    if (this.contractType === "schema") {
+      try {
+        return new CompiledSchema(state as unknown as JSONSchema).layoutHash;
+      } catch {
+        return new Uint8Array();
+      }
+    }
+    return this.schema?.layoutHash ?? new Uint8Array();
+  }
+
   /**
    * Add one call of a list plan or of a blob plan to `atc`. Every layout is
    * the same six calls of the list engine; the call names its list by the
@@ -2199,6 +2354,24 @@ export class Store<TState extends object>
       );
       n++;
     }
+    if (this.pendingSchemaHash !== null) {
+      atc.addMethodCall(
+        this.client!.params.set_schema_hash({
+          args: { hash: this.pendingSchemaHash },
+          sender: this.deployer!,
+        }),
+      );
+      n++;
+    }
+    if (this.pendingForeignReads !== null) {
+      atc.addMethodCall(
+        this.client!.params.set_foreign_reads({
+          args: { enabled: this.pendingForeignReads },
+          sender: this.deployer!,
+        }),
+      );
+      n++;
+    }
     return n;
   }
 
@@ -2250,6 +2423,16 @@ export class Store<TState extends object>
     if (this.pendingSchemaAppId !== null) {
       this.schemaAppId = this.pendingSchemaAppId;
       this.pendingSchemaAppId = null;
+      changed = true;
+    }
+    if (this.pendingSchemaHash !== null) {
+      this.schemaHash = this.pendingSchemaHash;
+      this.pendingSchemaHash = null;
+      changed = true;
+    }
+    if (this.pendingForeignReads !== null) {
+      this.foreignReads = this.pendingForeignReads;
+      this.pendingForeignReads = null;
       changed = true;
     }
     if (changed) this.schemaVersion = (this.schemaVersion + 1) | 0;
@@ -2426,6 +2609,16 @@ export class Store<TState extends object>
             for (const op of plan.ops) {
               removals.push((composer) => this._appendListCall(composer, op));
             }
+          } else if (found.kind === "version") {
+            removals.push((composer) =>
+              composer.addMethodCall(
+                this.client!.params.remove_version({
+                  args: { tag: found.tag },
+                  boxes: [{ appIndex: 0, name }],
+                  sender: this.deployer!,
+                }),
+              ),
+            );
           } else if (found.kind === "unknown") {
             throw new Error(
               `Unexpected StoreKit box name: ${new TextDecoder().decode(name)}`,

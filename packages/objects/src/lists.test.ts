@@ -97,10 +97,11 @@ describe("list arrays in a schema", () => {
   const PATH = "bear.sightings";
 
   test("the marker gives the size, the type and the layout of a record", () => {
-    // uint64 + uint16 + bool + byte[4]
+    // Fields in alphabetical order: at, code, tagged, weight.
+    // uint64 + byte[4] + bool + uint16
     expect(schema.packed(PATH)).toEqual({
       recordSize: 15,
-      recordType: "(uint64,uint16,bool,byte[4])",
+      recordType: "(uint64,byte[4],bool,uint16)",
       layout: "orderedlist",
     });
     expect(schema.packedPaths()).toEqual([PATH]);
@@ -153,6 +154,10 @@ describe("box names", () => {
     expect(classifyBoxName("o_bear.name")).toEqual({
       kind: "field",
       path: "bear.name",
+    });
+    expect(classifyBoxName("v_v1.0.0")).toEqual({
+      kind: "version",
+      tag: "v1.0.0",
     });
     expect(classifyBoxName("s_scores.meta")).toEqual({
       kind: "list-meta",

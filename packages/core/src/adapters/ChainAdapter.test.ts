@@ -1,5 +1,7 @@
+import { bytesToBase64 } from "algosdk";
 import { expect, test, vi } from "vitest";
 import { Store } from "../Store.js";
+import { ChainAdapter } from "./ChainAdapter.js";
 import { watchChain } from "./watch.js";
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -354,6 +356,46 @@ test("remounting while the shared poll is waiting does not start another poll", 
     expect(algod.counts.statusAfterBlock).toBe(2);
   } finally {
     stopSecond();
+    await algod.mine();
+  }
+});
+
+test("ChainAdapter marks a linked schema outdated when its global hash changes", async () => {
+  const algod = makeAlgod() as any;
+  const store = readyStore(algod);
+  const schemaAppId = 88n;
+  const originalHash = new Uint8Array(32).fill(1);
+  let schemaHash = originalHash;
+  store.schemaAppId = schemaAppId;
+  store.schemaHash = originalHash;
+  algod.getApplicationByID = () => ({
+    do: async () => ({
+      params: {
+        globalState: [
+          {
+            key: bytesToBase64(new TextEncoder().encode("schema_hash")),
+            value: { type: 1, bytes: bytesToBase64(schemaHash) },
+          },
+        ],
+      },
+    }),
+  });
+
+  const adapter = new ChainAdapter();
+  await adapter.start(store);
+  try {
+    await vi.waitFor(() =>
+      expect(algod.counts.statusAfterBlock).toBeGreaterThan(0),
+    );
+    schemaHash = new Uint8Array(32).fill(2);
+    await algod.mine([{ type: "appl", apid: schemaAppId }]);
+    await vi.waitFor(() => expect(store.schemaOutdated).toBe(true));
+
+    schemaHash = originalHash;
+    await algod.mine([{ type: "appl", apid: schemaAppId }]);
+    await vi.waitFor(() => expect(store.schemaOutdated).toBe(false));
+  } finally {
+    await adapter.stop();
     await algod.mine();
   }
 });

@@ -106,6 +106,7 @@ export default defineConfig({
         {
           label: "Guides",
           items: [
+            { label: "Schemas", slug: "schemas" },
             { label: "Time Travel", slug: "time-travel" },
             { label: "Registry", slug: "registry" },
           ],

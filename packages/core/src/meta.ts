@@ -23,6 +23,8 @@ export interface StoreMeta<TState extends object> {
   lastError: Error | null;
   schemaDirty: boolean;
   schemaVersion: number;
+  schemaHash: Uint8Array;
+  schemaOutdated: boolean;
 }
 
 /**
@@ -49,6 +51,8 @@ export function readStoreMeta<TState extends object>(
     lastError: store.lastError,
     schemaDirty: store.schemaDirty,
     schemaVersion: store.schemaVersion,
+    schemaHash: store.schemaHash,
+    schemaOutdated: store.schemaOutdated,
   };
 
   if (
@@ -63,7 +67,9 @@ export function readStoreMeta<TState extends object>(
     previous.hasConflicts === next.hasConflicts &&
     previous.lastError === next.lastError &&
     previous.schemaDirty === next.schemaDirty &&
-    previous.schemaVersion === next.schemaVersion
+    previous.schemaVersion === next.schemaVersion &&
+    previous.schemaHash === next.schemaHash &&
+    previous.schemaOutdated === next.schemaOutdated
   ) {
     return previous;
   }

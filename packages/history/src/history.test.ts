@@ -452,6 +452,31 @@ describe("store-kit/history", () => {
   });
 });
 
+test("replayMeta tracks version tags and foreign box-read settings", () => {
+  const hash = new Uint8Array(32).fill(7);
+  const operations = [
+    decodeStoreCall(call("set_version", "v1.0.0", hash)),
+    decodeStoreCall(call("set_foreign_reads", true)),
+    decodeStoreCall(call("remove_version", "v1.0.0")),
+  ];
+  expect(operations).toEqual([
+    { kind: "version", tag: "v1.0.0", hash },
+    { kind: "meta", field: "foreign_reads", value: true },
+    { kind: "version", tag: "v1.0.0", hash: null },
+  ]);
+  const meta = replayMeta(
+    operations.map((op, index) => ({
+      round: BigInt(index + 1),
+      offset: index,
+      seq: 0,
+      txId: `meta-${index}`,
+      sender: SENDER,
+      op: op!,
+    })),
+  );
+  expect(meta).toMatchObject({ foreignReads: true, versions: {} });
+});
+
 describe("store events", () => {
   const sha = (bytes: Uint8Array) =>
     new Uint8Array(createHash("sha256").update(bytes).digest());

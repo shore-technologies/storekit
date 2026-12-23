@@ -11,7 +11,7 @@
  * - `type`        : `"integer" | "boolean" | "string" | "array" | "object"`
  * - `format`      : `"uint8" | "uint16" | "uint32" | "uint64" | "uint128" |
  *                    "uint256" | "uint512"` (required for `type: integer`)
- * - `properties`  : object struct fields (ordered by insertion)
+ * - `properties`  : object struct fields (ordered alphabetically)
  * - `required`    : ignored at encode time (all fields encoded); presence is
  *                    informational only
  * - `items`       : array element schema
@@ -41,6 +41,28 @@ export interface JSONSchemaBase {
   description?: string;
   /** Free-form title; unused at encode time. */
   title?: string;
+  /** Annotation keywords, unused at encode time. */
+  default?: unknown;
+  examples?: unknown[];
+  /** Named schema fragments addressable by local JSON Pointers. */
+  $defs?: Record<string, JSONSchema>;
+  /** Draft-07 name for named schema fragments. */
+  definitions?: Record<string, JSONSchema>;
+}
+
+export interface JSONSchemaRef extends JSONSchemaBase {
+  $ref: string;
+  type?: never;
+  properties?: never;
+  items?: never;
+  format?: never;
+  required?: never;
+  minItems?: never;
+  maxItems?: never;
+  minLength?: never;
+  maxLength?: never;
+  "x-storekit-packed"?: never;
+  "x-storekit-list"?: never;
 }
 
 export interface JSONSchemaInteger extends JSONSchemaBase {
@@ -89,6 +111,7 @@ export interface JSONSchemaObject extends JSONSchemaBase {
 }
 
 export type JSONSchema =
+  | JSONSchemaRef
   | JSONSchemaInteger
   | JSONSchemaBoolean
   | JSONSchemaString
@@ -136,6 +159,6 @@ export interface CompiledArray extends CompiledNodeBase {
 
 export interface CompiledStruct extends CompiledNodeBase {
   kind: "struct";
-  /** Ordered list of fields. Order is preserved from `properties` insertion. */
+  /** Ordered list of fields, sorted by name using code-unit order. */
   fields: Array<{ name: string; node: CompiledNode }>;
 }

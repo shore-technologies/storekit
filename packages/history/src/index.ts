@@ -76,9 +76,14 @@ export const STORE_METHODS = {
   remove: "remove(string)void",
   get: "get(string)string",
   get_bytes: "get_bytes(string)byte[]",
+  set_foreign_reads: "set_foreign_reads(bool)void",
+  set_version: "set_version(string,byte[])void",
+  get_version: "get_version(string)byte[]",
+  remove_version: "remove_version(string)void",
   set_contract_name: "set_contract_name(byte[])void",
   set_contract_type: "set_contract_type(byte[])void",
   set_schema_app_id: "set_schema_app_id(uint64)void",
+  set_schema_hash: "set_schema_hash(byte[])void",
   reclaim: "reclaim(uint64)void",
   list_create: "list_create(string,uint64,uint64,string)void",
   list_insert: "list_insert(string,uint64,bool,uint64,byte[],byte[])void",
@@ -183,6 +188,9 @@ export type StoreOp =
   | { kind: "remove"; path: string }
   | { kind: "meta"; field: "contract_name" | "contract_type"; value: string }
   | { kind: "meta"; field: "schema_app_id"; value: bigint }
+  | { kind: "meta"; field: "schema_hash"; value: Uint8Array }
+  | { kind: "meta"; field: "foreign_reads"; value: boolean }
+  | { kind: "version"; tag: string; hash: Uint8Array | null }
   | { kind: "reclaim"; amount: bigint }
   | {
       /** A call of the list engine: a record list or a blob. */
@@ -348,6 +356,26 @@ export function decodeStoreCall(
       };
     case "set_schema_app_id":
       return { kind: "meta", field: "schema_app_id", value: uint64(args[1]) };
+    case "set_schema_hash":
+      return { kind: "meta", field: "schema_hash", value: dynBytes(args[1]) };
+    case "set_foreign_reads":
+      return {
+        kind: "meta",
+        field: "foreign_reads",
+        value: bool(args[1]),
+      };
+    case "set_version":
+      return {
+        kind: "version",
+        tag: utf8(dynBytes(args[1])),
+        hash: dynBytes(args[2]),
+      };
+    case "remove_version":
+      return {
+        kind: "version",
+        tag: utf8(dynBytes(args[1])),
+        hash: null,
+      };
     case "reclaim":
       return { kind: "reclaim", amount: uint64(args[1]) };
     case "list_create":
@@ -547,6 +575,10 @@ export interface StoreMeta {
   contractName?: string;
   contractType?: string;
   schemaAppId?: bigint;
+  /** The ARC-4 layout hash of the schema, empty when none is bound. */
+  schemaHash?: Uint8Array;
+  foreignReads?: boolean;
+  versions?: Record<string, Uint8Array>;
 }
 
 export interface ReplayUntil {
@@ -663,13 +695,22 @@ export function replayMeta(
         contractName: "",
         contractType: "object",
         schemaAppId: 0n,
+        schemaHash: new Uint8Array(),
+        foreignReads: false,
+        versions: {},
       });
     } else if (op.kind === "delete") {
       Object.assign(meta, { exists: false, deletedRound: round });
     } else if (op.kind === "meta") {
       if (op.field === "schema_app_id") meta.schemaAppId = op.value;
+      else if (op.field === "schema_hash") meta.schemaHash = op.value;
+      else if (op.field === "foreign_reads") meta.foreignReads = op.value;
       else if (op.field === "contract_name") meta.contractName = op.value;
       else meta.contractType = op.value;
+    } else if (op.kind === "version") {
+      meta.versions ??= {};
+      if (op.hash) meta.versions[op.tag] = op.hash;
+      else delete meta.versions[op.tag];
     }
   }
   return meta;
@@ -796,6 +837,8 @@ export interface StoreAppInfo {
   contractName?: string;
   contractType?: string;
   schemaAppId?: bigint;
+  /** The ARC-4 layout hash of the schema, when the store binds one. */
+  schemaHash?: Uint8Array;
 }
 
 const toBytes = (v: Uint8Array | string) =>
@@ -838,6 +881,12 @@ export function inspectStoreApp(app: {
     const v = globals.get(k);
     return v?.type === 2 ? BigInt(v.uint ?? 0) : undefined;
   };
+  const rawOf = (k: string) => {
+    const v = globals.get(k);
+    return v?.type === 1 && v.bytes !== undefined
+      ? toBytes(v.bytes)
+      : undefined;
+  };
 
   const program = app.approvalProgram
     ? toBytes(app.approvalProgram)
@@ -856,6 +905,7 @@ export function inspectStoreApp(app: {
     contractName: bytesOf("contract_name"),
     contractType: bytesOf("contract_type"),
     schemaAppId: uintOf("schema_app_id"),
+    schemaHash: rawOf("schema_hash"),
   };
 }
 

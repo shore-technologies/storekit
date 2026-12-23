@@ -13,5 +13,6 @@
 export * from "./Store.js";
 export * from "./groups.js";
 export * from "./meta.js";
+export * from "./schemaVersions.js";
 export * from "./types.js";
 export * from "./adapters/index.js";

@@ -26,6 +26,10 @@
       "types": "./lib/registry/index.d.ts",
       "default": "./lib/registry/index.js"
     },
+    "./bear-reader": {
+      "types": "./lib/bear-reader/index.d.ts",
+      "default": "./lib/bear-reader/index.js"
+    },
     "./crate.arc32.json": "./artifacts/Crate.arc32.json",
     "./crate.arc56.json": "./artifacts/Crate.arc56.json",
     "./crate.approval.teal": "./artifacts/Crate.approval.teal",
@@ -33,13 +37,17 @@
     "./registry.arc32.json": "./artifacts/Registry.arc32.json",
     "./registry.arc56.json": "./artifacts/Registry.arc56.json",
     "./registry.approval.teal": "./artifacts/Registry.approval.teal",
-    "./registry.clear.teal": "./artifacts/Registry.clear.teal"
+    "./registry.clear.teal": "./artifacts/Registry.clear.teal",
+    "./bear-reader.arc32.json": "./artifacts/BearReader.arc32.json",
+    "./bear-reader.arc56.json": "./artifacts/BearReader.arc56.json",
+    "./bear-reader.approval.teal": "./artifacts/BearReader.approval.teal",
+    "./bear-reader.clear.teal": "./artifacts/BearReader.clear.teal"
   },
   "scripts": {
     "build": "npm run build:contracts && npm run build:clients",
-    "build:contracts": "puya-ts src --out-dir ../artifacts --output-arc32 --output-arc56 --no-output-source-map && node scripts/normalize-teal.mjs",
+    "build:contracts": "puya-ts src --target-avm-version 13 --out-dir ../artifacts --output-arc32 --output-arc56 --no-output-source-map && node scripts/normalize-teal.mjs",
     "build:clients": "npm run generate && tsc -p clients/tsconfig.json",
-    "generate": "algosdk-future artifacts/Crate.arc56.json -o clients/crate/client.ts && algosdk-future artifacts/Registry.arc56.json -o clients/registry/client.ts",
+    "generate": "algosdk-future artifacts/Crate.arc56.json -o clients/crate/client.ts && algosdk-future artifacts/Registry.arc56.json -o clients/registry/client.ts && algosdk-future artifacts/BearReader.arc56.json -o clients/bear-reader/client.ts",
     "check-types": "tsc -p tsconfig.json",
     "lint": "oxlint"
   },

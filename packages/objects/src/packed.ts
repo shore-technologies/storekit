@@ -1,4 +1,4 @@
-import { PREFIX } from "./constants.js";
+import { PREFIX, VERSION_PREFIX } from "./constants.js";
 import { BLOB_PREFIX } from "./blob.js";
 import { LIST_PREFIX } from "./lists.js";
 import { decodeARC4, encodeARC4 } from "./schema/codec.js";
@@ -27,10 +27,12 @@ const decoder = new TextDecoder();
 
 /**
  * What a box name is to a store: a field (`o_<path>`), a box of a record
- * list, a box of a blob, or nothing that StoreKit knows.
+ * list, a box of a blob, a version tag of a schema app (`v_<tag>`), or
+ * nothing that StoreKit knows.
  */
 export type BoxNameKind =
   | { kind: "field"; path: string }
+  | { kind: "version"; tag: string }
   | { kind: "list-meta"; path: string; layout: StoreListLayout }
   | {
       kind: "list-data";
@@ -49,6 +51,9 @@ export function classifyBoxName(name: Uint8Array | string): BoxNameKind {
   const text = typeof name === "string" ? name : decoder.decode(name);
   if (text.startsWith(PREFIX)) {
     return { kind: "field", path: text.slice(PREFIX.length) };
+  }
+  if (text.startsWith(VERSION_PREFIX)) {
+    return { kind: "version", tag: text.slice(VERSION_PREFIX.length) };
   }
   if (text.startsWith(BLOB_PREFIX)) {
     const rest = text.slice(BLOB_PREFIX.length);

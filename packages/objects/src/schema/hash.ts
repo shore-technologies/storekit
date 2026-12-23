@@ -1,5 +1,6 @@
 import { sha256 } from "js-sha256";
 
+import { resolveLocalRef, SchemaCompileError } from "./compile.js";
 import type { JSONSchema } from "./types.js";
 
 /**
@@ -37,6 +38,83 @@ function canonicalize(value: unknown): unknown {
  */
 export function schemaHash(schema: JSONSchema): Uint8Array {
   return new Uint8Array(sha256.arrayBuffer(canonicalSchemaJson(schema)));
+}
+
+/**
+ * Resolve local references and remove annotations that do not affect ARC4
+ * layout before hashing the schema's contract-facing shape.
+ */
+export function dereference(schema: JSONSchema): JSONSchema {
+  return layoutNode(schema, schema, []);
+}
+
+/** Stable sha256 of a dereferenced, layout-only schema, returned as 32 bytes. */
+export function layoutHash(schema: JSONSchema): Uint8Array {
+  return new Uint8Array(
+    sha256.arrayBuffer(JSON.stringify(canonicalize(dereference(schema)))),
+  );
+}
+
+/** Lowercase hex representation of {@link layoutHash}. */
+export function layoutHashHex(schema: JSONSchema): string {
+  const bytes = layoutHash(schema);
+  let hex = "";
+  for (let i = 0; i < bytes.length; i++) {
+    hex += bytes[i].toString(16).padStart(2, "0");
+  }
+  return hex;
+}
+
+function layoutNode(
+  schema: JSONSchema,
+  root: JSONSchema,
+  refStack: string[],
+): JSONSchema {
+  if ("$ref" in schema) {
+    if (refStack.includes(schema.$ref)) {
+      throw new SchemaCompileError(
+        `cyclic '$ref' '${schema.$ref}' cannot be represented by ARC4`,
+        "",
+      );
+    }
+    const target = resolveLocalRef(schema.$ref, root);
+    const merged =
+      schema["x-storekit-box"] === undefined
+        ? target
+        : ({
+            ...target,
+            "x-storekit-box": schema["x-storekit-box"],
+          } as JSONSchema);
+    return layoutNode(merged, root, [...refStack, schema.$ref]);
+  }
+
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(schema).sort()) {
+    if (
+      key === "title" ||
+      key === "description" ||
+      key === "default" ||
+      key === "examples" ||
+      key === "$defs" ||
+      key === "definitions"
+    ) {
+      continue;
+    }
+    if (key === "properties" && schema.type === "object") {
+      const properties: Record<string, JSONSchema> = {};
+      for (const name of Object.keys(schema.properties).sort()) {
+        properties[name] = layoutNode(schema.properties[name]!, root, refStack);
+      }
+      out[key] = properties;
+    } else if (key === "items" && schema.type === "array") {
+      out[key] = layoutNode(schema.items, root, refStack);
+    } else {
+      out[key] = canonicalize(
+        (schema as unknown as Record<string, unknown>)[key],
+      );
+    }
+  }
+  return out as unknown as JSONSchema;
 }
 
 /**

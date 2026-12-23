@@ -50,7 +50,8 @@ const changes = diffBoxes(before, after); // [{ path, kind: "added" | "changed" 
   values by path. Pass `{ schema }` for stores packed with a JSON Schema.
 - `replayMeta(history, until)` gives the store's metadata at that point:
   whether it exists, its creation/deletion round, `contract_name`,
-  `contract_type` and `schema_app_id`.
+  `contract_type`, `schema_app_id` and `schema_hash` (see
+  [Schemas](/schemas/#the-hash-of-a-layout)).
 - `changeRounds(history)` lists the rounds at which the store changed.
 
 ## 📡 Read from a time travel node
@@ -93,5 +94,6 @@ import { inspectStoreApp } from "@store-kit/history";
 const { application } = await indexer.lookupApplications(appId).do();
 const info = inspectStoreApp(application.params);
 // { isStore: true, via: "protocol" | "abi", protocol: "storekit/1",
-//   methods: ["set", "get", "remove", ...], contractName, contractType, schemaAppId }
+//   methods: ["set", "get", "remove", ...], contractName, contractType,
+//   schemaAppId, schemaHash }
 ```

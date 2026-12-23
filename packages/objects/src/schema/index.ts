@@ -30,8 +30,12 @@
 export * from "./types.js";
 export * from "./compile.js";
 export * from "./codec.js";
+export * from "./abi.js";
+export * from "./codegen.js";
 export * from "./resolve.js";
 export * from "./hash.js";
+export * from "./uri.js";
+export * from "./remote.js";
 
 /**
  * Convenience class collecting a compiled schema and the helper methods
@@ -48,7 +52,8 @@ import type {
 import { compile } from "./compile.js";
 import { resolve, splitPath, type ResolveResult } from "./resolve.js";
 import { decodeARC4, encodeARC4 } from "./codec.js";
-import { canonicalSchemaBytes, schemaHash } from "./hash.js";
+import { arc4TypeOf, fromABIValue, toABIValue } from "./abi.js";
+import { canonicalSchemaBytes, layoutHash, schemaHash } from "./hash.js";
 import { escapeSegment } from "../paths.js";
 
 /**
@@ -71,6 +76,8 @@ export class CompiledSchema {
   readonly root: CompiledNode;
   /** sha256(canonicalSchemaJson): 32 bytes; informational, NOT persisted on-chain. */
   readonly hash: Uint8Array;
+  /** sha256 of the dereferenced ARC4 layout: 32 bytes. */
+  readonly layoutHash: Uint8Array;
   /** Canonical UTF-8 JSON bytes (informational; used for local debugging). */
   readonly bytes: Uint8Array;
   /** Schema URL as a string. Informational only (no on-chain side-effect). */
@@ -97,6 +104,7 @@ export class CompiledSchema {
     this.raw = schema;
     this.root = compile(schema);
     this.hash = schemaHash(schema);
+    this.layoutHash = layoutHash(schema);
     this.bytes = canonicalSchemaBytes(schema);
     this.url = resolvedUrl ?? "";
   }
@@ -107,6 +115,21 @@ export class CompiledSchema {
    */
   resolve(path: string): ResolveResult | null {
     return resolve(this.root, path);
+  }
+
+  /** ARC-4 ABI type string for a covered path. */
+  arc4TypeOf(path = ""): string {
+    return arc4TypeOf(this, path);
+  }
+
+  /** Convert a schema-shaped value to the positional ABI value for a path. */
+  toABIValue(path: string, value: unknown): unknown {
+    return toABIValue(this, path, value);
+  }
+
+  /** Convert an ABI-decoded value to the schema-shaped object for a path. */
+  fromABIValue(path: string, value: unknown): unknown {
+    return fromABIValue(this, path, value);
   }
 
   /**

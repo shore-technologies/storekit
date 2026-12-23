@@ -6,6 +6,7 @@ import { CrateClient } from "@store-kit/contracts/crate";
 import { Store } from "./Store.js";
 import { ChainAdapter } from "./adapters/ChainAdapter.js";
 import { watchChain } from "./adapters/watch.js";
+import { layoutHashHex } from "@store-kit/objects/schema";
 import type { RemoteAdapter, WalletSource } from "./types.js";
 
 type Bears = Record<string, any>;
@@ -71,9 +72,12 @@ function mockChain(found: CrateClient | null = null) {
         method: { name: string };
         methodArgs?: unknown[];
       };
+      const first = methodArgs?.[0];
       const path = method.name.startsWith("set_contract")
-        ? new TextDecoder().decode(methodArgs?.[0] as Uint8Array)
-        : String(methodArgs?.[0]);
+        ? new TextDecoder().decode(first as Uint8Array)
+        : first instanceof Uint8Array
+          ? Array.from(first, (b) => b.toString(16).padStart(2, "0")).join("")
+          : String(first);
       calls(this).push(`${method.name} ${path}`);
       return this as never;
     },
@@ -175,8 +179,39 @@ describe("Store deployment lifecycle", () => {
     expect(store.schemaDirty).toBe(false);
     await store.save();
     expect(chain.groups).toEqual([
-      ["pay", "set_contract_name bears", "set count"],
+      ["pay", "set_contract_name bears", "set_foreign_reads true", "set count"],
     ]);
+  });
+
+  test("a store with a schema pins its layout hash; the foreign reads flag is optional", async () => {
+    const chain = mockChain();
+    const schema = {
+      type: "object" as const,
+      properties: {
+        count: { type: "integer" as const, format: "uint64" as const },
+      },
+    };
+    const store = connect({ count: 1 }, { schema, foreignReads: false });
+    await store.init("bears");
+    await store.save();
+    // The hash is that of the dereferenced, sorted layout of the schema.
+    expect(chain.groups).toEqual([
+      [
+        "pay",
+        "set_contract_name bears",
+        `set_schema_hash ${layoutHashHex(schema)}`,
+        "set_bytes count",
+      ],
+    ]);
+    expect(store.schemaHash).toEqual(store.schema!.layoutHash);
+    expect(store.foreignReads).toBe(false);
+    expect(store.schemaDirty).toBe(false);
+
+    // Turning the flag on later is one more descriptor call.
+    store.setForeignReads(true);
+    expect(store.schemaDirty).toBe(true);
+    await store.save();
+    expect(chain.groups[1]).toEqual(["set_foreign_reads true"]);
   });
 
   test("the first save creates the application, then writes; the second only writes", async () => {
@@ -205,6 +240,7 @@ describe("Store deployment lifecycle", () => {
         "set_contract_name bears",
         "set_contract_type schema",
         "set_schema_app_id 5",
+        "set_foreign_reads true",
         "set count",
         "set type",
       ],
@@ -236,7 +272,13 @@ describe("Store deployment lifecycle", () => {
     await store.save();
 
     expect(chain.groups).toEqual([
-      ["pay", "set_contract_name bears", "set count", "set den.cubs"],
+      [
+        "pay",
+        "set_contract_name bears",
+        "set_foreign_reads true",
+        "set count",
+        "set den.cubs",
+      ],
     ]);
     expect(store.state).toEqual({ count: 2, den: { cubs: 3 } });
     expect(store.dirty).toBe(false);
@@ -268,7 +310,9 @@ describe("Store deployment lifecycle", () => {
     store.setName("polar-bears");
     await store.save();
     expect(chain.create).toHaveBeenCalledOnce();
-    expect(chain.groups).toEqual([["set_contract_name polar-bears"]]);
+    expect(chain.groups).toEqual([
+      ["set_contract_name polar-bears", "set_foreign_reads true"],
+    ]);
     expect(store.appId).toBe(7n);
     expect(store.contractName).toBe("polar-bears");
   });
@@ -315,7 +359,7 @@ describe("Store deployment lifecycle", () => {
     await store.save();
     expect(chain.create).toHaveBeenCalledOnce();
     expect(chain.groups).toEqual([
-      ["pay", "set_contract_name bears", "set count"],
+      ["pay", "set_contract_name bears", "set_foreign_reads true", "set count"],
     ]);
     expect(store.status).toBe("ready");
     expect(store.dirty).toBe(false);
@@ -342,7 +386,7 @@ describe("Store deployment lifecycle", () => {
     await vi.waitFor(() => expect(store.dirty).toBe(false));
     expect(chain.create).toHaveBeenCalledOnce();
     expect(chain.groups).toEqual([
-      ["pay", "set_contract_name bears", "set count"],
+      ["pay", "set_contract_name bears", "set_foreign_reads true", "set count"],
     ]);
   });
 
@@ -366,7 +410,12 @@ describe("Store deployment lifecycle", () => {
     await store.save();
     expect(chain.create).toHaveBeenCalledOnce();
     expect(chain.groups).toEqual([
-      ["pay", "set_contract_name polar-bears", "set count"],
+      [
+        "pay",
+        "set_contract_name polar-bears",
+        "set_foreign_reads true",
+        "set count",
+      ],
     ]);
   });
 
@@ -417,6 +466,7 @@ describe("Store deployment lifecycle", () => {
     expect(chain.groups[1]).toEqual([
       "pay",
       "set_contract_name bears",
+      "set_foreign_reads true",
       "set count",
     ]);
   });

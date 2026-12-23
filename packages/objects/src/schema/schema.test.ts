@@ -5,6 +5,8 @@ import {
   compile,
   decodeARC4,
   encodeARC4,
+  layoutHashHex,
+  parseSchemaUri,
   schemaHashHex,
   splitPath,
 } from "./index.js";
@@ -214,6 +216,88 @@ describe("storekit/objects/schema/compile", () => {
     expect(node.arc4).toBe("(uint64,bool)");
   });
 
+  test("object fields are sorted alphabetically", () => {
+    const node = compile({
+      type: "object",
+      properties: {
+        zeta: { type: "integer", format: "uint64" },
+        alpha: { type: "boolean" },
+      },
+    });
+    expect(node.arc4).toBe("(bool,uint64)");
+    expect(
+      node.kind === "struct" && node.fields.map(({ name }) => name),
+    ).toEqual(["alpha", "zeta"]);
+  });
+
+  test("local JSON Pointer references compile and inherit whole boxes", () => {
+    const node = compile({
+      type: "object",
+      properties: {
+        bear: {
+          $ref: "#/definitions/Bear",
+          description: "The lead bear",
+        },
+      },
+      definitions: {
+        Bear: {
+          type: "object",
+          "x-storekit-box": "whole",
+          properties: {
+            name: { type: "string" },
+            count: { type: "integer", format: "uint64" },
+          },
+        },
+      },
+    });
+    expect(node.arc4).toBe("((uint64,string))");
+    expect(node.kind === "struct" && node.fields[0].node.box).toBe("whole");
+  });
+
+  test("local references allow a box override but reject shape siblings", () => {
+    const schema = {
+      type: "object" as const,
+      properties: {
+        bear: { $ref: "#/$defs/Bear", "x-storekit-box": "leaves" as const },
+      },
+      $defs: {
+        Bear: {
+          type: "object" as const,
+          "x-storekit-box": "whole" as const,
+          properties: { name: { type: "string" as const } },
+        },
+      },
+    };
+    const node = compile(schema);
+    expect(node.kind === "struct" && node.fields[0].node.box).toBe("leaves");
+    expect(() =>
+      compile({
+        ...schema,
+        properties: {
+          bear: {
+            $ref: "#/$defs/Bear",
+            type: "object",
+          } as never,
+        },
+      }),
+    ).toThrow("shape keyword 'type'");
+  });
+
+  test("local reference cycles fail with a compile error", () => {
+    expect(() =>
+      compile({
+        type: "object",
+        properties: { bear: { $ref: "#/$defs/Bear" } },
+        $defs: {
+          Bear: {
+            type: "object",
+            properties: { next: { $ref: "#/$defs/Bear" } },
+          },
+        },
+      }),
+    ).toThrow("cyclic '$ref'");
+  });
+
   test("nested object + array", () => {
     const node = compile({
       type: "object",
@@ -377,7 +461,7 @@ describe("storekit/objects/schema/resolve", () => {
     expect(r).not.toBeNull();
     expect(r!.box).toBe("whole");
     expect(r!.boxRoot).toBe("profile");
-    expect(r!.boxRootNode?.arc4).toBe("(string,uint8)");
+    expect(r!.boxRootNode?.arc4).toBe("(uint8,string)");
   });
 
   test("unknown path returns null", () => {
@@ -389,6 +473,40 @@ describe("storekit/objects/schema/resolve", () => {
     const r = resolve(root, "tags.0");
     expect(r).not.toBeNull();
     expect(r!.node.arc4).toBe("string");
+  });
+});
+
+describe("storekit/objects/schema/uri", () => {
+  test("parses floating, hash-pinned, version-pinned and fragment URIs", () => {
+    expect(parseSchemaUri("storekit://42")).toEqual({
+      appId: 42n,
+      pin: { kind: "current" },
+      pointer: "",
+    });
+    expect(
+      parseSchemaUri(`storekit://42/${"ab".repeat(32)}#/$defs/Bear`),
+    ).toEqual({
+      appId: 42n,
+      pin: { kind: "hash", value: "ab".repeat(32) },
+      pointer: "#/$defs/Bear",
+    });
+    expect(parseSchemaUri("storekit://42/v1.0.0#/$defs/Bear")).toEqual({
+      appId: 42n,
+      pin: { kind: "version", value: "v1.0.0" },
+      pointer: "#/$defs/Bear",
+    });
+  });
+
+  test("rejects non-StoreKit apps and malformed fragments", () => {
+    expect(() => parseSchemaUri("https://example.com/schema")).toThrow(
+      "Invalid StoreKit schema URI",
+    );
+    expect(() => parseSchemaUri("storekit://0")).toThrow(
+      "Invalid schema app id",
+    );
+    expect(() => parseSchemaUri("storekit://42#not-a-pointer")).toThrow(
+      "Invalid JSON Pointer",
+    );
   });
 });
 
@@ -419,6 +537,39 @@ describe("storekit/objects/schema/CompiledSchema", () => {
       url: URL,
     });
     expect(schemaHashHex(schema)).not.toBe(schemaHashHex(csOther.raw as never));
+  });
+
+  test("layout hash is shared by inline and referenced shapes", () => {
+    const inline = {
+      type: "object" as const,
+      properties: {
+        bear: {
+          type: "object" as const,
+          properties: {
+            name: { type: "string" as const, description: "The name" },
+            count: { type: "integer" as const, format: "uint64" as const },
+          },
+        },
+      },
+    };
+    const referenced = {
+      type: "object" as const,
+      properties: {
+        bear: { $ref: "#/$defs/Bear", title: "A bear" },
+      },
+      $defs: {
+        Bear: {
+          type: "object" as const,
+          properties: {
+            count: { type: "integer" as const, format: "uint64" as const },
+            name: { type: "string" as const },
+          },
+        },
+      },
+    };
+    expect(layoutHashHex(inline)).toBe(layoutHashHex(referenced));
+    expect(schemaHashHex(inline)).not.toBe(schemaHashHex(referenced));
+    expect(new CompiledSchema(referenced).layoutHash).toHaveLength(32);
   });
 
   test("accepts bare JSONSchema (no url required)", () => {

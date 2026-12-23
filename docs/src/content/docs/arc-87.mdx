@@ -105,7 +105,13 @@ new Store({ count: 5, type: "Grizzly", tags: ["brown", "big"] });
   `[N]` and `.N` are accepted.
 - Without a schema each value is the UTF-8 JSON of the leaf. With a JSON
   Schema, covered paths hold raw ARC-4 bytes, and `x-storekit-box: "whole"`
-  packs a subtree into one box.
+  packs a subtree into one box. The fields of an object are in alphabetical
+  order, and the hash of the layout is in the `schema_hash` global state of
+  the app. See [Schemas](/schemas/).
+- A Crate of type `schema` may also hold version tags, `v_<tag>`, each the
+  32-byte layout hash that the tag names. They are not part of the object:
+  a reader of `o_` keys does not see them, and a document may have a field
+  named `v1.0.0` of its own.
 - Names are limited to 64 bytes and values to 32 KiB (`MAX_KEY_SIZE`,
   `MAX_BOX_SIZE`).
 - Every write logs an ARC-28 event: `Written(string,uint64,byte[32])` with
