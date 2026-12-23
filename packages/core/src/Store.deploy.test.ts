@@ -6,7 +6,7 @@ import { CrateClient } from "@store-kit/contracts/crate";
 import { Store } from "./Store.js";
 import { ChainAdapter } from "./adapters/ChainAdapter.js";
 import { watchChain } from "./adapters/watch.js";
-import { layoutHashHex } from "@store-kit/objects/schema";
+import { CompiledSchema, layoutHashHex } from "@store-kit/objects/schema";
 import type { RemoteAdapter, WalletSource } from "./types.js";
 
 type Bears = Record<string, any>;
@@ -214,6 +214,57 @@ describe("Store deployment lifecycle", () => {
     expect(store.schemaDirty).toBe(true);
     await store.save();
     expect(chain.groups[1]).toEqual(["set_foreign_reads true"]);
+  });
+
+  test("a save that publishes a schema document is funded for the moment of the publish", async () => {
+    const chain = mockChain();
+    const pay = vi.mocked(TransactionComposer.prototype.addPayment);
+    const count = { type: "integer" as const, format: "uint64" as const };
+    const schema = { type: "object" as const, properties: { count } };
+    // Another layout, so another document: a second box beside the first.
+    const wider = {
+      type: "object" as const,
+      properties: { count, seen: count },
+    };
+    // The app account as the chain has it: it holds its minimum.
+    let held = 0n;
+    const store = new Store<Bears>(
+      { count: 1, memo: "a field that the next save removes" },
+      { schema, foreignReads: false },
+    );
+    store
+      .setAlgod({
+        ...makeAlgod(),
+        accountInformation: () => ({
+          do: async () => ({ amount: held, minBalance: held }),
+        }),
+      } as unknown as Algodv2)
+      .setAccount(makeDeployer(), false);
+    await store.init("bears");
+    await store.save();
+    held = store.toMBR();
+
+    // The document is published first, while the box of `memo` is still
+    // there: the account needs what it holds and the deposit of the document,
+    // which is more than the save leaves behind.
+    store.setSchema(wider);
+    store.setState(({ memo: _gone, ...rest }) => rest);
+    await store.save();
+    const document = new CompiledSchema(wider);
+    const deposit =
+      stateUtils.PER_BOX +
+      stateUtils.PER_UNIT *
+        BigInt(
+          stateUtils.schemaBoxName(document.layoutHash).length +
+            document.bytes.length,
+        );
+    expect(pay.mock.calls.at(-1)![0].amount).toBe(deposit);
+    // The last call takes back what the removed box had locked.
+    const last = chain.groups.at(-1)!;
+    expect(last[0]).toBe("pay");
+    expect(last).toContain("remove memo");
+    expect(last.at(-1)).toMatch(/^reclaim /);
+    expect(store.toMBR()).toBeLessThan(held + deposit);
   });
 
   test("a schema document state creates a schema-only Crate automatically", async () => {

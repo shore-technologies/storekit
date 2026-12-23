@@ -122,11 +122,13 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           ).snapshot!;
           const found = await readList(algod, appId, "sightings", layout);
           expect(found).toEqual(planned);
-          // And its boxes are the boxes of the app, beside the two fields.
+          // And its boxes are the boxes of the app, beside the two fields
+          // and the schema document that the store publishes.
           expect(await kinds(appId)).toEqual(
             [
               "field",
               "field",
+              "schema",
               ...engineBoxes(listStem(layout, "sightings"), planned.list).map(
                 (box) => word(classifyBoxName(box.name)),
               ),
@@ -224,7 +226,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         store.setState(({ sightings: _gone, ...s }) => s);
         await store.save();
         expect(await readList(algod, appId, "sightings", layout)).toBeNull();
-        expect(await kinds(appId)).toEqual(["field", "field"]);
+        expect(await kinds(appId)).toEqual(["field", "field", "schema"]);
         await exact(store);
 
         // Destroy with a list of several boxes in place.

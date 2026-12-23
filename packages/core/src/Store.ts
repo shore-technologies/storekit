@@ -1214,6 +1214,35 @@ export class Store<TState extends object>
     return account.amount;
   }
 
+  /**
+   * The balance that the app account needs while the calls of the pending
+   * schema document are sent, or 0 when no document is pending.
+   *
+   * Those calls are the first of a save: they lock the deposit of the
+   * document while every box that the save frees later is still there. So
+   * the account needs its minimum as it is on chain, and the deposit of the
+   * document on top: a whole box, or the rest of one that a staged publish
+   * began. A save that ends lower takes the difference back in its last
+   * group.
+   */
+  private async _schemaPublishPeak(): Promise<bigint> {
+    const schema = this.pendingSchemaDocument;
+    if (!schema || !this.algod || !this.client) return 0n;
+    const rest = BigInt(schema.bytes.length - schema.offset);
+    const deposit =
+      schema.offset > 0
+        ? PER_UNIT * rest
+        : PER_BOX +
+          PER_UNIT * (BigInt(schemaBoxName(schema.hash).length) + rest);
+    const account = await this.algod
+      .accountInformation(this.client.appAddress.toString())
+      .do();
+    // A fake Algod of a test may give no minimum; the balance is never
+    // below it.
+    const minimum = BigInt(account.minBalance ?? account.amount ?? 0);
+    return minimum + deposit;
+  }
+
   private newComposer() {
     if (!this.algod) throw new Error(ALGOD_REQUIRED);
     return new TransactionComposer({
@@ -2465,9 +2494,13 @@ export class Store<TState extends object>
       listDeposits,
       blobDeposits,
     );
-    // A list may lock a little more on the way than it does at the end:
-    // the app account is funded for that, and the last group takes it back.
-    const fundedMbr = requiredMbr + listSlack;
+    // A list may lock a little more on the way than it does at the end,
+    // and so may a schema document, which is published before the calls
+    // that free space: the app account is funded for that, and the last
+    // group takes it back.
+    const settledMbr = requiredMbr + listSlack;
+    const schemaPeak = await this._schemaPublishPeak();
+    const fundedMbr = schemaPeak > settledMbr ? schemaPeak : settledMbr;
     const needsFunding = balance < fundedMbr;
     // When boxes have been removed (or state otherwise shrinks), the app
     // account may hold more than the post-save MBR. Reclaim the excess
@@ -2893,7 +2926,9 @@ export class Store<TState extends object>
       const firstGroup = schema.offset === 0;
       let slots = MAX_GROUP_SIZE;
       if (firstGroup) {
-        const requiredMbr = this.getStorageMBR(this.state);
+        const settledMbr = this.getStorageMBR(this.state);
+        const schemaPeak = await this._schemaPublishPeak();
+        const requiredMbr = schemaPeak > settledMbr ? schemaPeak : settledMbr;
         const balance = await this.balance();
         if (balance < requiredMbr) {
           atc.addPayment({
@@ -2992,7 +3027,9 @@ export class Store<TState extends object>
     ].some((value) => value !== null);
     if (!pending) return;
     if (this.pendingSchemaDocument) {
-      const requiredMbr = this.getStorageMBR(this.state);
+      const settledMbr = this.getStorageMBR(this.state);
+      const schemaPeak = await this._schemaPublishPeak();
+      const requiredMbr = schemaPeak > settledMbr ? schemaPeak : settledMbr;
       const balance = await this.balance();
       if (balance < requiredMbr) {
         atc.addPayment({
