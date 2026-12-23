@@ -275,11 +275,18 @@ export async function fromBoxesRaw(
     if (round !== undefined) request = request.round(round);
     const page = await request.do();
     round ??= page.round;
-    // The boxes of record lists are read as lists, below.
+    // List and blob boxes are decoded by their own readers below.
     names.push(
       ...page.boxes
         .map((box) => box.name)
-        .filter((name) => classifyBoxName(name).kind === "field"),
+        .filter((name) => {
+          const kind = classifyBoxName(name).kind;
+          return (
+            !kind.startsWith("list-") &&
+            kind !== "blob-meta" &&
+            kind !== "blob-data"
+          );
+        }),
     );
     nextToken = page.nextToken;
   } while (nextToken !== undefined);
