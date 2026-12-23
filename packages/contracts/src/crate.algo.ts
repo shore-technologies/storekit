@@ -185,12 +185,12 @@ export class Crate extends Contract {
     assert(this.definitions(hash).exists, "schema document does not exist");
     assert(chunk.length > 0, "schema chunk must not be empty");
     assert(chunk.length <= 1800, "schema chunk is too large");
-    const current = this.definitions(hash).value;
-    assert(
-      current.length + chunk.length <= 32768,
-      "schema document is too large",
-    );
-    this.definitions(hash).value = op.concat(current, chunk);
+    // The box grows in place. A document that is read to the stack and
+    // written back ends at the 4,096 bytes of a stack value.
+    const current: uint64 = this.definitions(hash).length;
+    assert(current + chunk.length <= 32768, "schema document is too large");
+    this.definitions(hash).resize(current + chunk.length);
+    this.definitions(hash).replace(current, chunk);
   }
 
   /** Remove a schema document in `d_`. Creator only. */
@@ -359,7 +359,11 @@ export class Crate extends Contract {
     this.assertCanStoreData();
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
     assert(this.public(path).exists, "the box does not exist");
-    this.public(path).value = this.public(path).value + value;
+    // In place, as a schema document grows: a box can pass the 4,096 bytes
+    // of a stack value.
+    const current: uint64 = this.bin(path).length;
+    this.bin(path).resize(current + Bytes(value).length);
+    this.bin(path).replace(current, Bytes(value));
     emit<Written>({
       path,
       length: this.bin(path).length,
