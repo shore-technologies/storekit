@@ -1,13 +1,15 @@
-// Measures what it costs to store the same records in three layouts, on the
+// Measures what it costs to store the same records in each layout, on the
 // `localnet` network of storekit.config.ts (`npm run localnet:up`):
 //
 //   npx tsx scripts/measure-storage.ts [records...]
 //
-// The layouts: one box per field, one box per record, and one record list
-// (a packed array). Each run deploys a store, saves the records and reads
-// back the deposit of the app account, the transactions and the fees. The
-// figures of the Justification page (`docs/src/data/justification.ts`,
-// `MEASURED`) are the output of this script.
+// The layouts: one box per field, one box per record, and a record list in
+// each of its three layouts. Each run deploys a store, saves the records and
+// reads back the deposit of the app account, the transactions and the fees.
+// Then it changes one record in the middle and removes one, each in a save
+// of its own, and reads the fees of those. The figures of the Justification
+// page (`docs/src/data/justification.ts`, `MEASURED` and
+// `LIST_CHANGE_FEES`) are the output of this script.
 import type { JSONSchema } from "../packages/objects/src/schema/types.js";
 import { createLocalnet } from "../packages/core/test/localnet.js";
 import { Store } from "../packages/core/src/Store.js";
@@ -32,12 +34,17 @@ const layouts: Record<string, JSONSchema> = {
       rows: { type: "array", items: { ...item, "x-storekit-box": "whole" } },
     },
   },
-  "record list": {
-    type: "object",
-    properties: {
-      rows: { type: "array", "x-storekit-packed": true, items: item },
-    },
-  },
+  ...Object.fromEntries(
+    (["superbox", "packedlist", "orderedlist"] as const).map((layout) => [
+      `record list (${layout})`,
+      {
+        type: "object",
+        properties: {
+          rows: { type: "array", "x-storekit-list": layout, items: item },
+        },
+      } satisfies JSONSchema,
+    ]),
+  ),
 };
 
 const record = (n: number) => ({
@@ -94,6 +101,34 @@ for (const records of counts.length ? counts : [16, 100, 1000]) {
     const spent = before.deployer.amount - after.deployer.amount;
     const funded = after.app.amount - before.app.amount;
     const { boxes } = await algod.getApplicationBoxes(store.appId!).do();
+
+    // One save that changes a record in the middle, one that removes it:
+    // what the deployer pays beyond what comes back from the app account.
+    const change = async (next: (list: typeof rows) => typeof rows) => {
+      const start = {
+        app: await account(app),
+        deployer: await account(deployer.address),
+      };
+      store.setState(() => ({ rows: next(rows) }));
+      await store.save();
+      const end = {
+        app: await account(app),
+        deployer: await account(deployer.address),
+      };
+      return Number(
+        start.deployer.amount -
+          end.deployer.amount -
+          (end.app.amount - start.app.amount),
+      );
+    };
+    const middle = Math.floor(records / 2);
+    const setFee = await change((list) =>
+      list.map((row, n) => (n === middle ? record(1_000_000) : row)),
+    );
+    const removeFee = await change((list) =>
+      list.filter((_, n) => n !== middle),
+    );
+
     results.push({
       layout,
       records,
@@ -103,6 +138,8 @@ for (const records of counts.length ? counts : [16, 100, 1000]) {
       feesMicroAlgo: Number(spent - funded),
       transactions,
       strandedMicroAlgo: Number(after.app.amount - after.app.minBalance),
+      setOneFeeMicroAlgo: setFee,
+      removeOneFeeMicroAlgo: removeFee,
     });
 
     // Leave nothing behind: the deposit comes back.

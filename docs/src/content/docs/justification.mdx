@@ -25,8 +25,8 @@ import {
   GROUP_LIMIT,
   LAYOUTS,
   LAYOUT_RATIOS,
-  LIST_BOX_LIMIT,
   LIST_CHANGE_FEES_TEXT,
+  LIST_PAGE_BYTES,
   MEASURED,
   MIN_FEE,
   NAME_LIMIT,
@@ -34,6 +34,7 @@ import {
   NODELY_BOOST_USD_PER_MONTH,
   NODELY_FREE_UNITS_PER_DAY,
   NODELY_UNLIMITED_USD_PER_MONTH,
+  OTHER_LIST_LAYOUTS,
   PRICES_READ_ON,
   RECORD,
   RDS_MIN_STORAGE_GB,
@@ -204,10 +205,39 @@ Compared with a record list, one box per field uses
 {ratio(LAYOUT_RATIOS.fieldFees)} times the fees. One box per record uses
 {ratio(LAYOUT_RATIOS.recordDeposit)} times the deposit and
 {ratio(LAYOUT_RATIOS.recordFees)} times the fees. A list uses fixed-size
-records in {count(LIST_BOX_LIMIT)}-byte boxes, indexed by position; the
-default box-per-field layout is {LAYOUTS.field.name}. A list has no
-path keys, events, or ARC-87 discovery. Deleting records does not compact
-earlier boxes. Long-list changes cost more: {LIST_CHANGE_FEES_TEXT}.
+records in page boxes of up to {count(LIST_PAGE_BYTES)} bytes, found by
+position; the default box-per-field layout is {LAYOUTS.field.name}. A list
+has no path keys, events, or ARC-87 discovery. A call names the page and the
+place of its record, so a change costs the same in a long list as in a short
+one: {LIST_CHANGE_FEES_TEXT}.
+
+The list of the table is in the <code>superbox</code> layout, which keeps the
+records side by side. The other two layouts keep every record in a slot of
+its own, so that a record stays where it is when others come and go. A slot
+costs opcodes that a page of records does not:
+
+<table>
+  <thead>
+    <tr>
+      <th>Layout</th>
+      <th>Boxes</th>
+      <th>Refundable deposit</th>
+      <th>Save fees</th>
+    </tr>
+  </thead>
+  <tbody>
+    {OTHER_LIST_LAYOUTS.map((row) => (
+      <tr>
+        <td>
+          <code>{row.schema}</code>
+        </td>
+        <td>{count(row.boxes)}</td>
+        <td>{algo(row.deposit)}</td>
+        <td>{algo(row.fees)}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
 
 Keyed boxes can be read by name from any algod node, without an Indexer. An
 Indexer searches calls and events, not box values. A StoreKit index that

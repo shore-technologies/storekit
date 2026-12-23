@@ -335,8 +335,8 @@ const bear = await fromBoxes(algod, appId);
 
 One box per field makes every value addressable by its name, and costs one
 box for each. A long array of small records of the same shape can be kept as a
-record list instead: a few large boxes that hold the records back to back.
-Give the store a JSON Schema and mark the array:
+record list instead: a few large boxes that hold the records. Give the store
+a JSON Schema and mark the array with the layout of the list:
 
 ```ts
 import { Store } from "@store-kit/core";
@@ -350,7 +350,7 @@ const store = new Store(
         name: { type: "string" },
         sightings: {
           type: "array",
-          "x-storekit-packed": true,
+          "x-storekit-list": "superbox",
           items: {
             type: "object",
             properties: {
@@ -366,19 +366,38 @@ const store = new Store(
 ```
 
 You change the array as any other part of the state, and `save` sends what
-changed: new records at the end are appended, a changed record is replaced
-where it is, and a removed record is deleted, which moves the later records
-down by one.
+changed. The layout says how the records are kept, and so what a change
+costs:
 
-- The items must have a fixed size: integers, booleans, strings with
-  `minLength` equal to `maxLength`, and objects or fixed-length arrays of
-  these.
-- A list takes no insert. A record put in the middle is written as changes to
-  the records after it.
+| `x-storekit-list` | The records                                      | A record that comes or goes in the middle                                                      |
+| ----------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `"superbox"`      | side by side, in pages                           | moves the bytes of its page; no other page is written                                          |
+| `"packedlist"`    | each in a slot that does not move                | leaves a free slot, or takes one; with none between its neighbours, the list is written afresh |
+| `"orderedlist"`   | each in a slot, their order in pages of slot ids | is one call, and so is a record that changes place; no other record is written                 |
+
+`superbox` has the lowest deposit and the lowest fees, and is the one to
+start with. See [Justification](/justification/) for what each costs.
+
+- The items must have a fixed size, of 1 to 1,896 bytes: integers, booleans,
+  strings with `minLength` equal to `maxLength`, and objects or fixed-length
+  arrays of these.
 - The records have no key names. They are outside [ARC-87](/arc-87/#record-lists),
-  a record is found by its index, and a call on a list logs no event.
-- Deleting records leaves room in the boxes that held them. That room is not
-  filled again; nothing compacts a list yet.
+  a record is found by its place, and a call on a list logs no event.
+- When a change would cost more than writing the list again, as when most of
+  its records change place, `save` writes the list afresh.
+- A change of layout drops the list and writes it in the new one.
+
+A string that can be larger than one box is a blob. Mark the field, and
+`save` sends only the bytes that changed:
+
+```ts
+const schema = {
+  type: "object",
+  properties: {
+    story: { type: "string", "x-storekit-box": "blob" },
+  },
+};
+```
 
 ## 🌐 Networks
 

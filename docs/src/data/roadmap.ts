@@ -87,7 +87,7 @@ export const tracks = {
         items: [
           "Registry and history/time-travel tools.",
           "Merge and conflict resolution for each field.",
-          "Packed arrays: fixed-size records in Superbox record lists, outside ARC-87. No compaction of a list after deletes yet.",
+          "Record lists in three layouts and blobs larger than a box, on one list engine in the contract, outside ARC-87. A page that a removal leaves small is merged with its neighbour; a list of slots is written afresh when its holes outgrow its records.",
         ],
       },
       {

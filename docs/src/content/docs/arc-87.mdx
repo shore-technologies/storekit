@@ -125,24 +125,34 @@ past state. See [Time travel](/time-travel/).
 
 ## 🧮 Record lists
 
-A schema can mark an array as packed. StoreKit then keeps the array as a
-record list. Its box names are in the notation of ARC-87, with a prefix of
-their own, so the same parser reads them. Its values are **not** ARC-87: a
-box holds many records, and a record has no key name.
+A schema can mark an array as a record list, in one of three layouts, and a
+string as a blob. StoreKit then keeps the value in the boxes of a list. Their
+names are in the notation of ARC-87, with a prefix of their own, so the same
+parser reads them. Their values are **not** ARC-87: a box holds many records,
+and a record has no key name.
 
-| box name           | value                                             |
-| ------------------ | ------------------------------------------------- |
-| `p_sightings.meta` | metadata: sizes of the data boxes and of a record |
-| `p_sightings[0]`   | the first records, one after the other            |
-| `p_sightings[1]`   | the next records, when the first box is full      |
+| box name               | value                                                        |
+| ---------------------- | ------------------------------------------------------------ |
+| `s_sightings.meta`     | the header of the list and the directory of its pages        |
+| `s_sightings[0]`       | a page: records, one after the other                         |
+| `q_sightings.slots[0]` | a box of slots: a bitmap of the live slots, then the records |
 
-- The prefix is `p_`, so a reader that looks for `o_` keys does not see a list.
-- The index in a name is the number of a data box, not of a record.
-- A record is found by its index only. A reader needs the metadata box to
-  know where a record is, and the ARC-4 type of a record to decode it.
-- The items must have a fixed size. A data box holds at most 2,048 bytes.
-- The layout is that of [Superbox](https://github.com/tasosbit/puya-ts-superbox),
-  a library, not a standard. Only the names of the boxes differ from it.
+- The prefix tells the layout, so a reader that looks for `o_` keys sees no
+  list: `s_` is records side by side (`superbox`), `p_` records in slots
+  (`packedlist`), `q_` pages of slot ids and records in slots
+  (`orderedlist`), and `b_` the bytes of a blob.
+- The number in the name of a page is the id of the page, not its place. The
+  directory in the meta box lists the pages in order, with the number of
+  items in each. The number in the name of a slot box is its place: a slot is
+  in the box of its id divided by the slots of a box.
+- A record is found by its place in the list only. A reader needs the meta
+  box to know where a record is, and the ARC-4 type of a record, which the
+  meta box holds, to decode it.
+- The items of a list have a fixed size. A page or a slot box holds at most
+  2,048 bytes.
+- The layouts are those of StoreKit, not a standard. `superbox` has the shape
+  of [Superbox](https://github.com/tasosbit/puya-ts-superbox), a dense list
+  over several boxes, but not its box format.
 
 The fields of the same store beside the list stay ARC-87 boxes. See
 [Packed arrays](/get-started/#packed-arrays) for the schema, and

@@ -258,7 +258,7 @@ export type Layout = "field" | "record" | "list";
 export const LAYOUTS: Record<Layout, { name: string; schema: string }> = {
   field: { name: "Box per field", schema: "the default" },
   record: { name: "Box per record", schema: '"x-storekit-box": "whole"' },
-  list: { name: "Record list", schema: '"x-storekit-packed": true' },
+  list: { name: "Record list", schema: '"x-storekit-list": "superbox"' },
 };
 
 /**
@@ -276,16 +276,16 @@ export const RECORD = {
 } as const;
 
 /**
- * MEASURED with `scripts/measure-storage.ts` on 21 December 2026, on a
+ * MEASURED with `scripts/measure-storage.ts` on 22 December 2026, on a
  * LocalNet whose protocol constants are those of MainNet. One row is one save
  * of `records` records into a store whose application, and for the list whose
- * empty list, existed before. `deposit` is what the save added to the minimum
+ * empty list, existed before. The list is in the `superbox` layout. `deposit` is what the save added to the minimum
  * balance of the application account, `fees` what the transactions of the
  * save cost, both in microAlgos. After every save the application account
  * held exactly its minimum balance.
  */
 export const MEASURED = {
-  on: "21 December 2026",
+  on: "22 December 2026",
   network: "LocalNet, with the protocol constants of MainNet",
   script: "scripts/measure-storage.ts",
   rows: [
@@ -312,7 +312,7 @@ export const MEASURED = {
       records: 16,
       bytes: 768,
       boxes: 2,
-      deposit: 314_100,
+      deposit: 314_900,
       fees: 2_000,
       transactions: 2,
     },
@@ -339,7 +339,7 @@ export const MEASURED = {
       records: 100,
       bytes: 4_800,
       boxes: 4,
-      deposit: 1_940_700,
+      deposit: 1_943_100,
       fees: 4_000,
       transactions: 4,
     },
@@ -365,10 +365,10 @@ export const MEASURED = {
       layout: "list",
       records: 1_000,
       bytes: 48_000,
-      boxes: 25,
-      deposit: 19_371_200,
-      fees: 25_000,
-      transactions: 25,
+      boxes: 27,
+      deposit: 19_406_600,
+      fees: 27_000,
+      transactions: 27,
     },
   ],
 } as const satisfies {
@@ -393,32 +393,63 @@ export interface Cost {
 }
 
 /**
- * MEASURED on the same day and network: the fee of one `list_set` or
- * `list_delete`, in microAlgos, by the number of data boxes of the list. The
- * call walks the sizes of the boxes before the record and buys the opcode
- * budget for it with inner transactions. An append costs `MIN_FEE` at any
- * length.
+ * MEASURED on the same day and network, by the same script: the fees of a
+ * save that changes one record in the middle of the list, and of a save that
+ * removes it, in microAlgos. A list call names the page and the place of its
+ * record, so the contract does not search for it: the fees were the same at
+ * each of `records`. The removal pays for three transactions: the call, the
+ * call that takes the freed deposit back, and the payment of that one.
  */
-export const LIST_CHANGE_FEES = [
-  { dataBoxes: 20, fee: { from: 1_000, to: 1_000 } },
-  { dataBoxes: 40, fee: { from: 2_000, to: 2_000 } },
-  { dataBoxes: 100, fee: { from: 4_000, to: 5_000 } },
-] as const;
+export const LIST_CHANGE_FEES = {
+  records: [16, 100, 1_000],
+  set: 1_000,
+  remove: 3_000,
+} as const;
 
 /** `LIST_CHANGE_FEES` as a sentence part. */
-export const LIST_CHANGE_FEES_TEXT = LIST_CHANGE_FEES.map(
-  ({ dataBoxes, fee }) =>
-    `${
-      fee.from === fee.to
-        ? fee.from.toLocaleString("en")
-        : `${fee.from.toLocaleString("en")} to ${fee.to.toLocaleString("en")}`
-    } microAlgos at ${dataBoxes} data boxes`,
-).join(", ");
+export const LIST_CHANGE_FEES_TEXT = `${LIST_CHANGE_FEES.set.toLocaleString(
+  "en",
+)} microAlgos to change one record and ${LIST_CHANGE_FEES.remove.toLocaleString(
+  "en",
+)} to remove one, at ${LIST_CHANGE_FEES.records
+  .map((records) => records.toLocaleString("en"))
+  .join(", ")
+  .replace(/, ([^,]*)$/, " and $1")} records alike`;
 
-/** The most bytes of one data box of a record list (`@d13co/superbox`). */
-export const LIST_BOX_LIMIT = 2_048;
-/** Whole records in one data box of a list. */
-export const RECORDS_PER_LIST_BOX = Math.floor(LIST_BOX_LIMIT / RECORD.bytes);
+/**
+ * MEASURED on the same day and network, by the same script: the save of
+ * 1,000 records into a list of each of the other two layouts, which keep
+ * every record in a slot of its own. `deposit` and `fees` are microAlgos.
+ * The fees are not whole transactions: the transaction composer rounds the
+ * share of each transaction of a group up.
+ */
+export const OTHER_LIST_LAYOUTS = [
+  {
+    schema: '"x-storekit-list": "packedlist"',
+    records: 1_000,
+    boxes: 25,
+    deposit: 19_467_200,
+    fees: 83_020,
+    transactions: 29,
+  },
+  {
+    schema: '"x-storekit-list": "orderedlist"',
+    records: 1_000,
+    boxes: 27,
+    deposit: 20_282_600,
+    fees: 90_008,
+    transactions: 28,
+  },
+] as const;
+
+/**
+ * The most bytes of records that StoreKit puts in one page box of a list:
+ * what the arguments of one call carry. The contract takes pages of up to
+ * 2,048 bytes.
+ */
+export const LIST_PAGE_BYTES = 1_900;
+/** Whole records in one page box of a list. */
+export const RECORDS_PER_LIST_BOX = Math.floor(LIST_PAGE_BYTES / RECORD.bytes);
 
 // ---------------------------------------------------------------------------
 // The formulas: the same costs from the constants of the protocol
@@ -443,9 +474,9 @@ const byDigits = (
 const PATH = PREFIX.length + RECORD.path.length;
 /** The box that holds the empty array before the save, `o_rows` with the value `[]`. The save removes it. */
 const EMPTY_ARRAY_BOX = boxDeposit(PATH, 2);
-/** Bytes that each data box adds to the metadata box of a list. */
-const LIST_METADATA_BYTES_PER_BOX = 2;
-/** Bytes of the name of a data box of a list around its number: `p_rows[` and `]`. */
+/** Bytes that each page box adds to the meta box of a list: its number and its length. */
+const LIST_METADATA_BYTES_PER_BOX = 4;
+/** Bytes of the name of a page box of a list around its number: `s_rows[` and `]`. */
 const LIST_NAME = PATH + 2;
 /** Transactions of a keyed save beside those that write the boxes. */
 const KEYED_EXTRA_TRANSACTIONS = 2;
@@ -470,7 +501,7 @@ export const computed = (layout: Layout, records: number): Cost => {
           BOX_PER_BYTE * LIST_METADATA_BYTES_PER_BOX);
     });
     deposit += BOX_PER_BYTE * bytes;
-    // The metadata box, and one call for each data box after the first call.
+    // The meta box and the pages; the payment and one call for each page.
     boxes = dataBoxes + 1;
     transactions = dataBoxes + 1;
   } else {

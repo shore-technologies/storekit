@@ -30,9 +30,15 @@ Crate logs two ARC-28 events, listed in its ARC-56 file:
 `Written(string,uint64,byte[32])` for `set`, `set_bytes` and `concat`, and
 `Removed(string)` for a `remove` that deleted a box.
 
-The record lists of Crate (`list_create`, `list_append`, `list_set`,
-`list_delete`, `list_drop`) are built on
-[`@d13co/superbox`](https://github.com/tasosbit/puya-ts-superbox) 2.0.0 (MIT),
-which the build copies into `src/superbox/` and compiles into the approval
-program. It is a development dependency: the published package holds only the
-compiled artifacts and the clients.
+The lists of Crate are one engine, `src/list/engine.algo.ts`, behind six
+calls: `list_create`, `list_insert`, `list_remove`, `list_set`, `list_move`
+and `list_drop`. A list is a meta box and up to two parts: a sequence of
+items in page boxes, and a store of records in slots. A dense list of
+records, a list of slots, an ordered list of slot ids and a byte string
+larger than a box are choices of those two parts. The caller says where a
+change goes and the contract checks it; the header of the engine source
+describes the boxes and what a call cannot break.
+
+A list call that needs more than the 700 opcodes of its transaction buys
+more with inner transactions, and before it returns it leaves every later
+transaction of its group the budget that it brought.

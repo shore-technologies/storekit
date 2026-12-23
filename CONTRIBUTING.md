@@ -76,9 +76,9 @@ The `Fuzz` workflow runs every night with 10,000 inputs. When a property fails, 
 
 ### 📐 Storage measurements
 
-The figures of the Justification page for the three layouts of a store (one
-box per field, one box per record, a record list) are measured, not
-estimated. To measure them again on the LocalNet:
+The figures of the Justification page for the layouts of a store (one box
+per field, one box per record, a record list in each of its three layouts)
+are measured, not estimated. To measure them again on the LocalNet:
 
 ```sh
 npm run localnet:up
@@ -86,8 +86,9 @@ npx tsx scripts/measure-storage.ts 16 100 1000
 ```
 
 The script deploys a store for each layout and number of records, saves the
-records, prints the deposit, the fees and the transactions as JSON, and
-deletes the store. Copy the output to `MEASURED` in
+records, then changes one record and removes one. It prints the deposit, the
+fees and the transactions as JSON, and deletes the store. Copy the output to
+`MEASURED`, `LIST_CHANGE_FEES` and `OTHER_LIST_LAYOUTS` in
 `docs/src/data/justification.ts` when the contract or the Store changes what
 a save sends.
 

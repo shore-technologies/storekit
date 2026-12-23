@@ -77,30 +77,40 @@ segments. This is a deliberate clean break: boxes written by earlier
 experimental deployments are not read by the current packages, and no legacy
 fallback or migration tool is provided. See the [ARC-87 notes](https://storekit.io/arc-87/).
 
-A schema can mark an array of fixed-size records with
-`x-storekit-list: "packedlist"`, `"superbox"` or `"orderedlist"`. These
-layouts keep records in list-specific boxes instead of one box per field, so
-the list is outside ARC-87. PackedList uses `p_<path>.meta` and `p_<path>[n]`
-boxes; Superbox uses `s_<path>.meta` and `s_<path>[n]`; OrderedList uses
-`q_<path>.meta`, order pages and stable-id slot boxes. The choice is explicit:
-an array without the keyword keeps its normal per-path storage, and changing
-layouts drops and recreates the list.
+A schema can mark an array of fixed-size records with `x-storekit-list`. The
+records then live in the boxes of a list instead of one box for each field,
+so the list is outside ARC-87. The choice is explicit: an array without the
+keyword keeps its storage by path, and a change of layout drops the list and
+writes it afresh.
 
-`orderedlist` currently supports fixed-size records of 1–2,046 bytes through
-the Store API (the 2-byte ABI length prefix must fit in the 2,048-byte app
-argument limit) and needs AVM 13. The combined Crate enables five extra program pages, adding 0.3 ALGO
-to the creator's minimum balance for each Store; deleting the Store refunds
-that balance.
+| Layout          | Boxes                                                                 | Fits                                                                                        |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `"superbox"`    | `s_<path>.meta`, pages `s_<path>[n]`                                  | Records side by side: the lowest deposit and the lowest fees                                |
+| `"packedlist"`  | `p_<path>.meta`, slot boxes `p_<path>.slots[n]`                       | Records in slots that do not move; a removed record leaves a hole that a later record fills |
+| `"orderedlist"` | `q_<path>.meta`, pages of slot ids `q_<path>[n]`, `q_<path>.slots[n]` | Records that come, go and change place anywhere, without another record being written again |
+
+A record is 1 to 1,896 bytes. `superbox` has the shape of
+[Superbox](https://github.com/tasosbit/puya-ts-superbox), a dense list of
+records over several boxes, but not its box format: that library does not
+read these boxes.
 
 For a string field that can be larger than one box, set
-`x-storekit-box: "blob"`. StoreKit writes its UTF-8 bytes to
-`b_<path>.meta` and `b_<path>[n]` chunks; `""` is an empty blob, while an
-undefined value removes it. Blob fields cannot be nested inside a `whole`
-box.
+`x-storekit-box: "blob"`. StoreKit writes its UTF-8 bytes to `b_<path>.meta`
+and the pages `b_<path>[n]`; `""` is an empty blob, while an undefined value
+removes it. A blob field cannot be inside a `whole` box.
 
-The Store reads current OrderedList and BlobStorage values from their boxes;
-the history package does not replay their calls yet. These experimental layouts are
-available on the canary channel. See
+All of these are one list engine in the Crate contract, behind six
+creator-only calls: `list_create`, `list_insert`, `list_remove`, `list_set`,
+`list_move` and `list_drop`. The SDK says where a change goes: which page,
+which offset, which slot. The contract makes the change and checks it, so no
+call can leave a page that disagrees with its directory, a count that
+disagrees with the pages, a slot that is allocated or freed twice, or an
+ordered list whose ids and records differ. How full a page is kept, and which
+free slot is used next, is the choice of the SDK. `@store-kit/history`
+replays lists and blobs from these calls.
+
+These layouts are on the canary channel, and a store that an earlier canary
+deployed has other calls and other boxes: deploy it again. See
 [Packed arrays](https://storekit.io/get-started/#packed-arrays).
 
 ## 🧰 Development
