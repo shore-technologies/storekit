@@ -1,16 +1,27 @@
 /**
- * A packed array of a Store against the StoreKit LocalNet
+ * The record lists of a Store against the StoreKit LocalNet
  * (`npm run localnet:up`):
  *
  *   STOREKIT_LOCALNET=1 npx vitest run src/Store.lists.localnet.test.ts
  */
 import {
   classifyBoxName,
+  encodeRecords,
+  engineBoxes,
   fromBoxes,
-  LIST_BOX_SIZE,
+  listRecords,
+  listShape,
+  listStem,
+  planList,
   readList,
+  type BoxNameKind,
+  type StoreListSnapshot,
 } from "@store-kit/objects";
-import { CompiledSchema, type JSONSchema } from "@store-kit/objects/schema";
+import {
+  CompiledSchema,
+  type JSONSchema,
+  type StoreListLayout,
+} from "@store-kit/objects/schema";
 import { describe, expect, test } from "vitest";
 import { createLocalnet } from "../test/localnet.js";
 import { Store } from "./Store.js";
@@ -20,13 +31,14 @@ type State = { name: string; note?: string; sightings?: Sighting[] };
 
 // One record is uint32 + uint32 + bool: nine bytes.
 const RECORD = 9;
-const schema: JSONSchema = {
+const LAYOUTS: StoreListLayout[] = ["superbox", "packedlist", "orderedlist"];
+const schemaOf = (layout: StoreListLayout): JSONSchema => ({
   type: "object",
   properties: {
     name: { type: "string" },
     sightings: {
       type: "array",
-      "x-storekit-list": "superbox",
+      "x-storekit-list": layout,
       items: {
         type: "object",
         properties: {
@@ -37,9 +49,8 @@ const schema: JSONSchema = {
       },
     },
   },
-};
-
-const compiled = new CompiledSchema(schema);
+});
+const schema = schemaOf("superbox");
 
 const sighting = (n: number): Sighting => ({
   at: 1_700_000_000 + n,
@@ -57,19 +68,26 @@ const plain = (value: unknown) =>
     ),
   );
 
+/** What a box is, in a word: `field`, `list-meta`, `page 0`, `slots 2`. */
+const word = (found: BoxNameKind) =>
+  found.kind === "list-data" ? `${found.part} ${found.box}` : found.kind;
+
 describe.runIf(process.env.STOREKIT_LOCALNET)(
-  "Store with a packed array on LocalNet",
+  "Store with a record list on LocalNet",
   () => {
-    test(
-      "saves, changes, reloads and removes a record list",
-      { timeout: 600_000 },
-      async () => {
+    test.each(LAYOUTS)(
+      "saves, changes, reloads and removes a %s list",
+      { timeout: 900_000 },
+      async (layout) => {
         const localnet = createLocalnet();
         const { algod } = localnet;
-        const deployer = await localnet.generateAccount({ fund: 60_000_000n });
-        const name = `lists-${Date.now()}`;
+        const deployer = await localnet.generateAccount({ fund: 80_000_000n });
+        const name = `lists-${layout}-${Date.now()}`;
+        const layoutSchema = schemaOf(layout);
+        const compiled = new CompiledSchema(layoutSchema);
+        const shape = compiled.packed("sightings")!;
         const connect = (state: State) => {
-          const store = new Store<State>(state, { schema });
+          const store = new Store<State>(state, { schema: layoutSchema });
           store.setAlgod(algod).setAccount(deployer, false);
           return store;
         };
@@ -85,11 +103,37 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         };
         const kinds = async (appId: bigint) =>
           (await algod.getApplicationBoxes(appId).do()).boxes
-            .map(({ name: box }) => classifyBoxName(box))
-            .map((found) =>
-              found.kind === "list-data" ? `data ${found.box}` : found.kind,
-            )
+            .map(({ name: box }) => word(classifyBoxName(box)))
             .sort();
+        /**
+         * The list on chain is the list that the planner said the save
+         * would leave: the same pages, slots and counters. Returns it.
+         */
+        const saved = async (
+          appId: bigint,
+          before: StoreListSnapshot | null,
+          items: Sighting[],
+        ) => {
+          const planned = planList(
+            "sightings",
+            before,
+            encodeRecords(compiled, "sightings", items),
+            shape,
+          ).snapshot!;
+          const found = await readList(algod, appId, "sightings", layout);
+          expect(found).toEqual(planned);
+          // And its boxes are the boxes of the app, beside the two fields.
+          expect(await kinds(appId)).toEqual(
+            [
+              "field",
+              "field",
+              ...engineBoxes(listStem(layout, "sightings"), planned.list).map(
+                (box) => word(classifyBoxName(box.name)),
+              ),
+            ].sort(),
+          );
+          return found!;
+        };
 
         // First save: two fields outside the list, three records in it.
         const store = connect({
@@ -100,41 +144,32 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         await store.init(name);
         await store.save();
         const appId = store.appId!;
-        expect(await kinds(appId)).toEqual([
-          "data 0",
-          "field",
-          "field",
-          "list-meta",
-        ]);
-        expect(await onChain(appId)).toEqual(plain(store.state));
-        await exact(store);
-        const first = (await readList(algod, appId, "sightings"))!;
-        expect(first.meta).toMatchObject({
-          boxByteLengths: [3 * RECORD],
+        const first = await saved(appId, null, range(0, 3));
+        expect(listShape(first)).toEqual({
+          layout,
           recordSize: RECORD,
           recordType: "(uint32,uint32,bool)",
         });
+        expect(listRecords(first)).toHaveLength(3);
+        expect(await onChain(appId)).toEqual(plain(store.state));
+        await exact(store);
 
         // A save with no change to the list sends no list call.
         store.setState((s) => ({ ...s, name: "Bo the bear" }));
         await store.save();
-        expect((await readList(algod, appId, "sightings"))!.meta).toEqual(
-          first.meta,
+        expect(await readList(algod, appId, "sightings", layout)).toEqual(
+          first,
         );
         await exact(store);
 
         // Grow the list over several boxes and several groups.
-        const perBox = Math.floor(LIST_BOX_SIZE / RECORD);
-        const many = range(0, 3 * perBox + 10);
+        const many = range(0, 691);
         store.setState((s) => ({ ...s, sightings: many }));
         await store.save();
-        const grown = (await readList(algod, appId, "sightings"))!;
-        expect(grown.meta.boxByteLengths).toEqual([
-          perBox * RECORD,
-          perBox * RECORD,
-          perBox * RECORD,
-          10 * RECORD,
-        ]);
+        const grown = await saved(appId, first, many);
+        expect(
+          engineBoxes(listStem(layout, "sightings"), grown.list).length,
+        ).toBeGreaterThan(3);
         expect(await onChain(appId)).toEqual(plain(store.state));
         await exact(store);
 
@@ -144,13 +179,20 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         edited.push(sighting(9999));
         store.setState((s) => ({ ...s, sightings: edited }));
         await store.save();
-        const after = (await readList(algod, appId, "sightings"))!;
-        expect(after.meta.boxByteLengths).toEqual([
-          (perBox - 1) * RECORD,
-          (perBox - 1) * RECORD,
-          perBox * RECORD,
-          11 * RECORD,
-        ]);
+        const after = await saved(appId, grown, edited);
+        expect(await onChain(appId)).toEqual(plain(store.state));
+        await exact(store);
+
+        // Put a record in the middle and bring the last record to the front.
+        const moved = [
+          edited[edited.length - 1],
+          ...edited.slice(0, 300),
+          sighting(5000),
+          ...edited.slice(300, -1),
+        ];
+        store.setState((s) => ({ ...s, sightings: moved }));
+        await store.save();
+        const reordered = await saved(appId, after, moved);
         expect(await onChain(appId)).toEqual(plain(store.state));
         await exact(store);
 
@@ -164,8 +206,8 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         // The loaded store saves a change of its own; the list is not sent.
         reader.setState((s) => ({ ...s, name: "Bo, seen again" }));
         await reader.save();
-        expect((await readList(algod, appId, "sightings"))!.meta).toEqual(
-          after.meta,
+        expect(await readList(algod, appId, "sightings", layout)).toEqual(
+          reordered,
         );
         await store.sync();
         expect(store.state.name).toBe("Bo, seen again");
@@ -174,32 +216,82 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         // An empty list is a list; a removed key is no list.
         store.setState((s) => ({ ...s, sightings: [] }));
         await store.save();
-        expect((await readList(algod, appId, "sightings"))!.bytes.length).toBe(
-          0,
-        );
+        const emptied = await saved(appId, reordered, []);
+        expect(listRecords(emptied)).toEqual([]);
         expect(await onChain(appId)).toEqual(plain(store.state));
         await exact(store);
 
         store.setState(({ sightings: _gone, ...s }) => s);
         await store.save();
-        expect(await readList(algod, appId, "sightings")).toBeNull();
+        expect(await readList(algod, appId, "sightings", layout)).toBeNull();
         expect(await kinds(appId)).toEqual(["field", "field"]);
         await exact(store);
 
         // Destroy with a list of several boxes in place.
-        store.setState((s) => ({ ...s, sightings: range(0, perBox + 5) }));
+        store.setState((s) => ({ ...s, sightings: range(0, 300) }));
         await store.save();
-        expect(await kinds(appId)).toEqual([
-          "data 0",
-          "data 1",
-          "field",
-          "field",
-          "list-meta",
-        ]);
+        await saved(appId, null, range(0, 300));
         const address = store.client!.appAddress;
         await store.destroy(store.state);
         expect(store.appId).toBeNull();
         expect((await algod.accountInformation(address).do()).amount).toBe(0n);
+      },
+    );
+
+    test.each(["packedlist", "orderedlist"] as const)(
+      "a long %s of small records is saved in groups that can buy their budget",
+      { timeout: 900_000 },
+      async (layout) => {
+        const localnet = createLocalnet();
+        const { algod } = localnet;
+        const deployer = await localnet.generateAccount({ fund: 200_000_000n });
+        // Records of two bytes: a call carries hundreds of them, and each
+        // slot costs opcodes that the call buys with inner transactions.
+        const smallSchema: JSONSchema = {
+          type: "object",
+          properties: {
+            values: {
+              type: "array",
+              "x-storekit-list": layout,
+              items: { type: "integer", format: "uint16" },
+            },
+          },
+        };
+        const compiledSmall = new CompiledSchema(smallSchema);
+        const onChain = async (appId: bigint) =>
+          plain(await fromBoxes(algod, appId, { schema: compiledSmall }));
+        const many = Array.from({ length: 6000 }, (_, n) => n);
+        const store = new Store<{ values: number[] }>(
+          { values: many },
+          { schema: smallSchema },
+        );
+        store.setAlgod(algod).setAccount(deployer, false);
+        await store.init(`lists-small-${layout}-${Date.now()}`);
+        try {
+          await store.save();
+          const appId = store.appId!;
+          expect(await onChain(appId)).toEqual({ values: many });
+
+          // Every other record goes: each freed slot is a run of its own.
+          const half = many.filter((n) => n % 2 === 0);
+          store.setState(() => ({ values: half }));
+          await store.save();
+          expect(await onChain(appId)).toEqual({ values: half });
+
+          // The rest, back to front: on an ordered list, records that only
+          // change place.
+          const reversed = [...half].reverse();
+          store.setState(() => ({ values: reversed }));
+          await store.save();
+          expect(await onChain(appId)).toEqual({ values: reversed });
+          const info = await algod
+            .accountInformation(store.client!.appAddress)
+            .do();
+          expect(info.amount).toBe(info.minBalance);
+        } finally {
+          if (store.client) await store.destroy(store.state);
+        }
+        expect(store.appId).toBeNull();
       },
     );
 
@@ -224,31 +316,14 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
     );
 
     test(
-      "saves, edits, reloads and deletes a PackedList array",
+      "a packedlist keeps its slots, and a list changes layout",
       { timeout: 600_000 },
       async () => {
         const localnet = createLocalnet();
         const { algod } = localnet;
         const deployer = await localnet.generateAccount({ fund: 60_000_000n });
         const name = `packedlists-${Date.now()}`;
-        const packedSchema: JSONSchema = {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-            sightings: {
-              type: "array",
-              "x-storekit-list": "packedlist",
-              items: {
-                type: "object",
-                properties: {
-                  at: { type: "integer", format: "uint32" },
-                  grams: { type: "integer", format: "uint32" },
-                  tagged: { type: "boolean" },
-                },
-              },
-            },
-          },
-        };
+        const packedSchema = schemaOf("packedlist");
         const packedCompiled = new CompiledSchema(packedSchema);
         const store = new Store<State>(
           { name: "Bo", sightings: range(0, 3) },
@@ -269,6 +344,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         expect(boxes).toContainEqual({
           kind: "list-data",
           path: "sightings",
+          part: "slots",
           box: 0,
           layout: "packedlist",
         });
@@ -281,13 +357,15 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           "sightings",
           "packedlist",
         ))!;
-        expect(first.meta).toMatchObject({
-          valueSize: RECORD,
-          valuesPerBox: Math.floor(LIST_BOX_SIZE / RECORD),
+        // No sequence: the records are in slots 0, 1 and 2.
+        expect(first.list).toMatchObject({
+          itemSize: 0,
+          recordSize: RECORD,
+          recordType: "(uint32,uint32,bool)",
           high: 3,
-          holes: 0,
-          valueSchema: "(uint32,uint32,bool)",
+          pages: [],
         });
+        expect([...first.list.slots.keys()].sort()).toEqual([0, 1, 2]);
 
         const changed = range(0, 3);
         changed[1] = { at: 9, grams: 99, tagged: true };
@@ -308,19 +386,18 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           "sightings",
           "packedlist",
         ))!;
-        expect(shrunk.meta).toMatchObject({ high: 2, holes: 0 });
+        // The last slot is free again; the other two did not move.
+        expect([...shrunk.list.slots.keys()].sort()).toEqual([0, 1]);
+        expect(shrunk.list.slots.get(1)).toEqual(
+          encodeRecords(packedCompiled, "sightings", [changed[1]])[0],
+        );
         const reader = new Store<State>({ name: "" }, { schema: packedSchema });
         reader.setAlgod(algod).setAccount(deployer, false);
         await reader.init(name);
         expect(reader.state).toEqual(store.state);
         expect(reader.dirty).toBe(false);
 
-        const superboxSchema = structuredClone(packedSchema);
-        const sightingsSchema = superboxSchema.properties!.sightings;
-        if (sightingsSchema?.type !== "array") {
-          throw new Error("Expected the sightings schema to be an array");
-        }
-        sightingsSchema["x-storekit-list"] = "superbox";
+        const superboxSchema = schemaOf("superbox");
         store.setSchema(superboxSchema);
         store.setState((state) => ({
           ...state,

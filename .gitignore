@@ -19,6 +19,3 @@ coverage/
 
 # macOS
 .DS_Store
-
-# Copied from @d13co/superbox before each contract build
-packages/contracts/src/superbox/

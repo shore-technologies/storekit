@@ -236,39 +236,23 @@ export class Registry extends Contract {
 
   /**
    * Return 1 if the programs of `appId` are byte-identical to the Crate
-   * programs compiled into this contract, else 0. It does not fail, so a
-   * group can test several apps. `appId` must be among the app references
-   * of the transaction.
+   * programs compiled into this contract, else 0, so a group can test
+   * several apps. `appId` must be among the app references of the
+   * transaction. The AVM loads no program above 4,096 bytes: for an app
+   * with a larger approval program, which is no Crate, the call fails.
    */
   private verifyCrateApp(appId: uint64): uint64 {
     const app = Application(appId);
     const compiled = compile(Crate, {
       templateVars: { DELETABLE: Uint64(1) },
     });
-    const expectedPages = compiled.approvalProgram;
-    let expectedLength: uint64 = 0;
-    for (const page of expectedPages) expectedLength += page.length;
-    const actualApproval = app.approvalProgram;
-    if (actualApproval.length !== expectedLength) return 0;
-    let actualOffset: uint64 = 0;
-    for (const page of expectedPages) {
-      let pageOffset: uint64 = 0;
-      while (pageOffset < page.length) {
-        let length: uint64 = page.length - pageOffset;
-        if (length > 2048) length = 2048;
-        if (
-          op.extract(actualApproval, actualOffset, length) !==
-          op.extract(page, pageOffset, length)
-        ) {
-          return 0;
-        }
-        actualOffset += length;
-        pageOffset += length;
-      }
-    }
+    // The compiler gives a program as pages; the chain holds one run of bytes.
+    const expectedApproval = compiled.approvalProgram[0].concat(
+      compiled.approvalProgram[1],
+    );
     const expectedClear = compiled.clearStateProgram[0];
     if (
-      actualOffset === expectedLength &&
+      app.approvalProgram === expectedApproval &&
       app.clearStateProgram === expectedClear
     ) {
       return 1;
@@ -276,7 +260,11 @@ export class Registry extends Contract {
     return 0;
   }
 
-  /** Return 1 if `app_id` is a canonical Crate deployment, else 0. */
+  /**
+   * Return 1 if `app_id` is a canonical Crate deployment, else 0. The call
+   * fails for an app whose approval program is larger than 4,096 bytes;
+   * such an app is not a Crate.
+   */
   @abimethod({ name: "verify_crate", readonly: true })
   verifyCrate(app_id: uint64): uint64 {
     return this.verifyCrateApp(app_id);

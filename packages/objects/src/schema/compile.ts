@@ -8,6 +8,7 @@ import type {
   StoreBoxStrategy,
   StoreListLayout,
 } from "./types.js";
+import { ENGINE_MAX_RECORD } from "../engine.js";
 
 /**
  * Thrown when a schema node cannot be mapped to an ARC4 type.
@@ -256,10 +257,9 @@ function compileList(
       path,
     );
   }
-  const maxRecordSize = layout === "orderedlist" ? 2046 : 2048;
-  if (recordSize < 1 || recordSize > maxRecordSize) {
+  if (recordSize < 1 || recordSize > ENGINE_MAX_RECORD) {
     throw new SchemaCompileError(
-      `a ${layout} record must be between 1 and ${maxRecordSize} bytes (got ${recordSize})`,
+      `a ${layout} record must be between 1 and ${ENGINE_MAX_RECORD} bytes (got ${recordSize})`,
       path,
     );
   }

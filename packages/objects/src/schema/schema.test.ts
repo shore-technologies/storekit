@@ -85,7 +85,7 @@ describe("storekit/objects/schema/compile", () => {
     expect(schema.packedPaths()).toEqual(["rows"]);
   });
 
-  test("limits OrderedList records to the ABI argument size", () => {
+  test("limits list records to what one call carries", () => {
     expect(
       () =>
         new CompiledSchema({
@@ -94,11 +94,11 @@ describe("storekit/objects/schema/compile", () => {
             rows: {
               type: "array",
               "x-storekit-list": "orderedlist",
-              items: { type: "string", minLength: 2047, maxLength: 2047 },
+              items: { type: "string", minLength: 1897, maxLength: 1897 },
             },
           },
         }),
-    ).toThrow("between 1 and 2046 bytes");
+    ).toThrow("between 1 and 1896 bytes");
   });
 
   test("accepts blob storage only on string fields", () => {
@@ -142,7 +142,7 @@ describe("storekit/objects/schema/compile", () => {
     ).toThrow('x-storekit-box: "blob" is not supported inside arrays');
   });
 
-  test("record lists reject records larger than one Crate box", () => {
+  test("record lists reject records larger than one call carries", () => {
     expect(() =>
       compile(
         {
@@ -152,7 +152,7 @@ describe("storekit/objects/schema/compile", () => {
         },
         { path: "players" },
       ),
-    ).toThrow("between 1 and 2048 bytes");
+    ).toThrow("between 1 and 1896 bytes");
   });
 
   test("integer requires format", () => {

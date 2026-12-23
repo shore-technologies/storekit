@@ -1,101 +1,202 @@
 /**
- * The record lists of the Crate contract against a model, on the StoreKit
- * LocalNet (`npm run localnet:up`):
+ * The list engine of the Crate contract against its model in the SDK, on the
+ * StoreKit LocalNet (`npm run localnet:up`):
  *
  *   STOREKIT_LOCALNET=1 npx vitest run src/Crate.lists.fuzz.localnet.test.ts
+ *
+ * Every call is made up from random numbers, so many of them are wrong. The
+ * contract must reject exactly the calls that `applyEngineOp` rejects, with
+ * the same error code, and after every call that it takes the boxes and the
+ * minimum balance of the app must be what the model says. A call that it
+ * takes must use no more opcodes than the SDK says it does at most.
  */
 import { TransactionComposer } from "@algosdk/transaction-composer";
-import { classifyBoxName, LIST_BOX_SIZE, readList } from "@store-kit/objects";
+import {
+  applyEngineOp,
+  cloneEngineList,
+  encodeIds,
+  engineCallCost,
+  engineDeposit,
+  readEngineList,
+  type EngineCall,
+  type EngineList,
+} from "@store-kit/objects";
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { fuzz } from "../../../scripts/fuzz.js";
 import { createLocalnet } from "../test/localnet.js";
+import { listCallOpcodes, sendListCall } from "../test/lists.js";
 import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
 
-// Four records fill a data box, so a few appends cross from box to box.
-const RECORD = LIST_BOX_SIZE / 4;
-const TYPE = "byte[512]";
+/** One list of each layout. The sizes make pages and slot boxes fill soon. */
+const SHAPES = [
+  // Dense list: four records fill a page.
+  { stem: "s_a", itemSize: 512, recordSize: 0, recordType: "byte[512]" },
+  // Blob.
+  { stem: "b_b.c", itemSize: 1, recordSize: 0, recordType: "byte" },
+  // Slot list: six records fill a slot box.
+  { stem: "p_ключ", itemSize: 0, recordSize: 300, recordType: "byte[300]" },
+  // Ordered list.
+  { stem: "q_d", itemSize: 2, recordSize: 300, recordType: "byte[300]" },
+];
 
-type Command =
-  | { kind: "create"; path: string }
-  | { kind: "append"; path: string; seeds: number[] }
-  | { kind: "set"; path: string; at: number; seed: number }
-  | { kind: "delete"; path: string; at: number }
-  | { kind: "drop"; path: string; boxes: number };
+const intent = fc.record({
+  kind: fc.constantFrom(
+    "create",
+    "insert",
+    "insert",
+    "insert",
+    "remove",
+    "remove",
+    "set",
+    "move",
+    "move",
+    "drop",
+  ),
+  list: fc.nat(SHAPES.length - 1),
+  a: fc.nat(1000),
+  b: fc.nat(1000),
+  c: fc.nat(1000),
+  d: fc.nat(1000),
+  n: fc.integer({ min: 1, max: 3 }),
+  // One call in five is made without regard for the list.
+  wrong: fc.integer({ min: 0, max: 4 }).map((roll) => roll === 0),
+});
+type Intent = typeof intent extends fc.Arbitrary<infer T> ? T : never;
 
-const path = fc.constantFrom("a", "b.c", "ключ");
-// Often inside a short list, sometimes past its end.
-const at = fc.nat({ max: 9 });
-const seed = fc.nat({ max: 250 });
+const filled = (length: number, value: number) =>
+  new Uint8Array(length).fill(value & 0xff);
 
-const command: fc.Arbitrary<Command> = fc.oneof(
-  {
-    weight: 2,
-    arbitrary: fc.record({ kind: fc.constant("create" as const), path }),
-  },
-  {
-    weight: 5,
-    arbitrary: fc.record({
-      kind: fc.constant("append" as const),
-      path,
-      seeds: fc.array(seed, { minLength: 1, maxLength: 3 }),
-    }),
-  },
-  {
-    weight: 2,
-    arbitrary: fc.record({ kind: fc.constant("set" as const), path, at, seed }),
-  },
-  {
-    weight: 3,
-    arbitrary: fc.record({ kind: fc.constant("delete" as const), path, at }),
-  },
-  {
-    weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constant("drop" as const),
-      path,
-      boxes: fc.integer({ min: 1, max: 3 }),
-    }),
-  },
-);
+/** The call that an intent means for a list as it is. */
+function callOf(
+  { kind, a, b, c, d, n, wrong }: Intent,
+  shape: (typeof SHAPES)[number],
+  list: EngineList | null,
+): EngineCall {
+  const w = shape.itemSize;
+  const r = shape.recordSize;
+  const pages = list?.pages.length ?? 0;
+  const count = (page: number) =>
+    w > 0 && list && page < pages ? list.pages[page].items.length / w : 0;
+  const live = list ? [...list.slots.keys()].sort((x, y) => x - y) : [];
+  const high = list?.high ?? 0;
+  const free = (many: number) => {
+    const ids: number[] = [];
+    for (let id = 0; ids.length < many; id++) {
+      if (!list?.slots.has(id)) ids.push(id);
+    }
+    return ids;
+  };
+  const anyIds = Array.from({ length: n }, (_, i) => (d + i * 7) % (high + 3));
+  const width = w === 0 ? 4 : w;
 
-/** A record that its seed fills, with the seed in its first and last byte. */
-const record = (value: number) => new Uint8Array(RECORD).fill(value + 1);
-const join = (parts: Uint8Array[]) => {
-  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
+  switch (kind) {
+    case "create":
+      return { kind, ...shape };
+    case "insert": {
+      const fresh = pages === 0 ? !wrong : b % 3 === 0;
+      const page = pages === 0 ? 0 : a % (pages + 1);
+      const offset = fresh
+        ? Number(wrong)
+        : c % (count(page) + 1 + Number(wrong));
+      if (r === 0) {
+        // A blob takes a few hundred bytes a call.
+        const items = filled(w === 1 ? n * 350 : n * w, d);
+        return { kind, page, fresh, offset, items, records: new Uint8Array() };
+      }
+      const ids = wrong ? anyIds : free(n);
+      return {
+        kind,
+        page,
+        fresh,
+        offset,
+        items: encodeIds(ids, width),
+        records: filled(ids.length * r - Number(wrong && d % 5 === 0), d),
+      };
+    }
+    case "remove": {
+      if (w === 0) {
+        const ids = wrong
+          ? anyIds
+          : live.slice(a % (live.length + 1)).slice(0, n);
+        return { kind, page: 0, offset: 0, n: 0, ids: encodeIds(ids, 4) };
+      }
+      const page = a % Math.max(pages, 1);
+      const offset = c % (count(page) + 1);
+      const many = (w === 1 ? n * 350 : n) + Number(wrong);
+      return {
+        kind,
+        page,
+        offset,
+        n: wrong ? many : Math.min(many, count(page) - offset),
+        ids: new Uint8Array(),
+      };
+    }
+    case "set": {
+      if (r > 0) {
+        const at =
+          wrong || live.length === 0 ? d % (high + 2) : live[a % live.length];
+        return {
+          kind,
+          page: 0,
+          at,
+          data: filled(r - Number(wrong && d % 4 === 0), d),
+        };
+      }
+      const page = a % Math.max(pages, 1);
+      const at = c % Math.max(count(page), 1);
+      const many = wrong ? n : Math.min(n, count(page) - at);
+      return { kind, page, at, data: filled(Math.max(many, 0) * w, d) };
+    }
+    case "move": {
+      const fromPage = a % Math.max(pages, 1);
+      const fromOffset = c % Math.max(count(fromPage), 1);
+      const many = (w === 1 ? n * 350 : n) + Number(wrong);
+      const taken = wrong ? many : Math.min(many, count(fromPage) - fromOffset);
+      // The target is named as the directory is once the items are out.
+      const left = (list?.pages ?? []).map((_, page) => count(page));
+      if (fromPage < left.length) left[fromPage] -= Math.max(taken, 0);
+      if (left[fromPage] === 0) left.splice(fromPage, 1);
+      const toFresh = d % 3 === 0;
+      const toPage = b % Math.max(left.length + Number(toFresh), 1);
+      return {
+        kind,
+        fromPage,
+        fromOffset,
+        n: Math.max(taken, 0),
+        toPage,
+        toFresh,
+        // A wrong call may take more than the page holds.
+        toOffset: toFresh
+          ? Number(wrong)
+          : d % (Math.max(left[toPage] ?? 0, 0) + 1 + Number(wrong)),
+      };
+    }
+    default:
+      return { kind: "drop", maxBoxes: 1 + (a % 3) };
   }
-  return out;
-};
-const seedsOf = (bytes: Uint8Array) => {
-  const out: number[] = [];
-  for (let offset = 0; offset < bytes.length; offset += RECORD) {
-    expect(bytes[offset]).toBe(bytes[offset + RECORD - 1]);
-    out.push(bytes[offset] - 1);
-  }
-  return out;
-};
+}
 
 describe.runIf(process.env.STOREKIT_LOCALNET)(
-  "Crate record lists on LocalNet (fuzz)",
+  "the list engine of the Crate contract on LocalNet (fuzz)",
   () => {
     test(
-      "the lists are what the accepted calls made",
+      "the contract takes and rejects the calls that the model does",
       { timeout: 3_600_000 },
       async () => {
         const localnet = createLocalnet();
         const { algod } = localnet;
         const encoder = new TextEncoder();
+        let accepted = 0;
+        let rejected = 0;
+        const outcomes = new Map<string, number>();
 
         await fc.assert(
           fc.asyncProperty(
-            fc.array(command, { minLength: 1, maxLength: 14 }),
-            async (commands) => {
+            fc.array(intent, { minLength: 30, maxLength: 60 }),
+            async (intents) => {
               const creator = await localnet.generateAccount({
-                fund: 40_000_000n,
+                fund: 60_000_000n,
               });
               const { appId, appAddress } = await CrateClient.bareCreate({
                 arc56: APP_SPEC,
@@ -110,7 +211,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
               composer.addPayment({
                 sender: creator,
                 receiver: appAddress,
-                amount: 30_000_000n,
+                amount: 40_000_000n,
               });
               await composer.execute(algod);
               const client = new CrateClient({ appId, algod });
@@ -121,177 +222,143 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
               const empty = (await algod.accountInformation(appAddress).do())
                 .minBalance;
 
-              // The composer finds the boxes of each call by simulating it.
-              const run = (entry: Command) => {
-                const common = { sender: creator };
-                switch (entry.kind) {
-                  case "create":
-                    return client.call.list_create({
-                      args: {
-                        path: entry.path,
-                        record_size: BigInt(RECORD),
-                        record_type: TYPE,
-                      },
-                      ...common,
-                    });
-                  case "append":
-                    return client.call.list_append({
-                      args: {
-                        path: entry.path,
-                        records: join(entry.seeds.map(record)),
-                      },
-                      ...common,
-                    });
-                  case "set":
-                    return client.call.list_set({
-                      args: {
-                        path: entry.path,
-                        index: BigInt(entry.at),
-                        record: record(entry.seed),
-                      },
-                      ...common,
-                    });
-                  case "delete":
-                    return client.call.list_delete({
-                      args: { path: entry.path, index: BigInt(entry.at) },
-                      ...common,
-                    });
-                  case "drop":
-                    return client.call.list_drop({
-                      args: { path: entry.path, boxes: BigInt(entry.boxes) },
-                      ...common,
-                    });
-                }
-              };
+              const model = new Map<string, EngineList>();
+              for (const entry of intents) {
+                const shape = SHAPES[entry.list];
+                const before = model.get(shape.stem) ?? null;
+                // Most calls go to a list that can take them: a list that
+                // is not there is created, a drop that started is finished.
+                const usual = !before
+                  ? "create"
+                  : before.dropping
+                    ? "drop"
+                    : entry.kind;
+                const kind = entry.c % 4 === 0 ? entry.kind : usual;
+                const call = callOf({ ...entry, kind }, shape, before);
 
-              // The model: the records of each list, and the bytes in each
-              // of its data boxes.
-              const model = new Map<
-                string,
-                { seeds: number[]; boxes: number[] }
-              >();
-              for (const entry of commands) {
-                const list = model.get(entry.path);
-                if (entry.kind === "create") {
-                  if (list) {
-                    await expect(run(entry)).rejects.toThrow("ERR:SBEXISTS");
-                  } else {
-                    await run(entry);
-                    model.set(entry.path, { seeds: [], boxes: [] });
-                  }
+                let after: EngineList | null | undefined;
+                let code = "";
+                try {
+                  after = applyEngineOp(
+                    before ? cloneEngineList(before) : null,
+                    shape.stem,
+                    call,
+                  ).list;
+                } catch (error) {
+                  after = undefined;
+                  code = /ERR:[A-Z]+/.exec(String(error))?.[0] ?? "";
+                }
+                // What the call uses, before it is sent: the estimate of the
+                // SDK, which groups calls by it, may never be below that.
+                const used =
+                  after === undefined
+                    ? 0
+                    : await listCallOpcodes(
+                        client,
+                        algod,
+                        creator,
+                        shape.stem,
+                        call,
+                      );
+                const sent = sendListCall(client, creator, shape.stem, call);
+                const outcome = `${shape.stem} ${call.kind} ${after === undefined ? "rejected" : "accepted"}`;
+                outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
+                if (after === undefined) {
+                  // The contract rejects the call for the reason that the
+                  // model gives: the same error code.
+                  expect(code).toMatch(/^ERR:[A-Z]+$/);
+                  await expect(sent).rejects.toThrow(code);
+                  rejected += 1;
                   continue;
                 }
-                if (!list) {
-                  await expect(run(entry)).rejects.toThrow(
-                    /ERR:(SBNEXIST|NOMETA)/,
-                  );
-                  continue;
-                }
-                if (entry.kind === "append") {
-                  const { returnValue } = await run(entry);
-                  list.seeds.push(...entry.seeds);
-                  expect(returnValue).toBe(BigInt(list.seeds.length * RECORD));
-                  // Only the last box takes records; then new boxes.
-                  let left = entry.seeds.length;
-                  let box = Math.max(list.boxes.length - 1, 0);
-                  while (left > 0) {
-                    const room = 4 - (list.boxes[box] ?? 0);
-                    const taken = Math.min(room, left);
-                    list.boxes[box] = (list.boxes[box] ?? 0) + taken;
-                    left -= taken;
-                    box++;
-                  }
-                  continue;
-                }
-                if (entry.kind === "drop") {
-                  const { returnValue } = await run(entry);
-                  let left = entry.boxes;
-                  for (let box = list.boxes.length - 1; box >= 0; box--) {
-                    if (left === 0) break;
-                    if (list.boxes[box] > 0) {
-                      // The records of this box leave the list.
-                      const before = list.boxes
-                        .slice(0, box)
-                        .reduce((n, held) => n + held, 0);
-                      list.seeds.splice(before, list.boxes[box]);
-                      list.boxes[box] = 0;
-                      left--;
-                    }
-                  }
-                  expect(returnValue).toBe(BigInt(list.seeds.length * RECORD));
-                  if (list.seeds.length === 0) model.delete(entry.path);
-                  continue;
-                }
-                if (entry.at >= list.seeds.length) {
-                  await expect(run(entry)).rejects.toThrow("ERR:OOB");
-                  continue;
-                }
-                await run(entry);
-                if (entry.kind === "set") {
-                  list.seeds[entry.at] = entry.seed;
-                } else {
-                  list.seeds.splice(entry.at, 1);
-                  // The box that held the record is one record shorter.
-                  let index = entry.at;
-                  for (let box = 0; box < list.boxes.length; box++) {
-                    if (index < list.boxes[box]) {
-                      list.boxes[box]--;
-                      break;
-                    }
-                    index -= list.boxes[box];
-                  }
-                }
-              }
-
-              for (const [name, list] of model) {
-                const found = (await readList(algod, appId, name))!;
-                expect(seedsOf(found.bytes)).toEqual(list.seeds);
-                expect(found.meta.boxByteLengths).toEqual(
-                  list.boxes.map((held) => held * RECORD),
+                const { returnValue } = await sent;
+                accepted += 1;
+                expect(used).toBeGreaterThan(0);
+                expect(engineCallCost(before, call)).toBeGreaterThanOrEqual(
+                  used,
                 );
-                expect(found.meta.recordSize).toBe(RECORD);
-                expect(found.meta.recordType).toBe(TYPE);
+                if (call.kind === "drop") {
+                  expect(returnValue).toBe(after === null ? 0n : 1n);
+                }
+                if (after) model.set(shape.stem, after);
+                else model.delete(shape.stem);
+
+                // The boxes of the list are those of the model, byte for byte.
+                expect(await readEngineList(algod, appId, shape.stem)).toEqual(
+                  after,
+                );
+                const deposit = [...model].reduce(
+                  (sum, [stem, list]) => sum + engineDeposit(stem, list),
+                  0n,
+                );
+                expect(
+                  (await algod.accountInformation(appAddress).do()).minBalance,
+                ).toBe(empty + deposit);
               }
 
-              // The boxes on chain are those of the lists of the model.
+              // No box is on chain that the model does not know.
               const { boxes } = await algod.getApplicationBoxes(appId).do();
               const names = boxes
-                .map(({ name }) => classifyBoxName(name))
-                .map((found) =>
-                  found.kind === "list-meta"
-                    ? `${found.path}/m`
-                    : found.kind === "list-data"
-                      ? `${found.path}/${found.box}`
-                      : found.kind,
-                )
+                .map(({ name }) => new TextDecoder().decode(name))
                 .sort();
-              const expected = [...model].flatMap(([name, list]) => [
-                `${name}/m`,
-                ...list.boxes.flatMap((held, box) =>
-                  held > 0 ? [`${name}/${box}`] : [],
+              const known = [...model.keys()].sort();
+              expect(names.filter((name) => name.endsWith(".meta"))).toEqual(
+                known.map((stem) => `${stem}.meta`),
+              );
+              expect(
+                names.every((name) =>
+                  known.some((stem) => name.startsWith(stem)),
                 ),
-              ]);
-              expect(names).toEqual(expected.sort());
+              ).toBe(true);
 
               // Dropping every list frees the whole deposit.
-              for (const [name] of model) {
+              for (const [stem] of model) {
                 for (;;) {
-                  const { returnValue } = await client.call.list_drop({
-                    args: { path: name, boxes: 3n },
-                    sender: creator,
-                    note: encoder.encode(`${Math.random()}`),
-                  });
+                  const { returnValue } = await sendListCall(
+                    client,
+                    creator,
+                    stem,
+                    { kind: "drop", maxBoxes: 3 },
+                  );
                   if (returnValue === 0n) break;
                 }
               }
               expect(
                 (await algod.accountInformation(appAddress).do()).minBalance,
               ).toBe(empty);
+              expect(
+                (await algod.getApplicationBoxes(appId).do()).boxes,
+              ).toEqual([]);
+
+              // A list that is gone cannot be dropped again.
+              const gone = { kind: "drop", maxBoxes: 1 } as const;
+              expect(() => applyEngineOp(null, SHAPES[0].stem, gone)).toThrow(
+                "ERR:NEXIST",
+              );
+              await expect(
+                sendListCall(client, creator, SHAPES[0].stem, gone),
+              ).rejects.toThrow("ERR:NEXIST");
             },
           ),
-          // Each input deploys an app and sends about twenty transactions.
-          fuzz(0.05),
+          // Each input deploys an app and sends about fifty transactions,
+          // so a failure is reported as it is found, not shrunk.
+          { ...fuzz(0.1), endOnFailure: true },
         );
+        // The inputs must exercise both outcomes, or the property says
+        // little. About half of the calls are accepted, and each of these
+        // is seen some ten times or more in a run of ten inputs; a drop is
+        // rejected only for a list that is not there, which is checked
+        // above for every input.
+        expect(accepted * 2).toBeGreaterThan(rejected);
+        expect(rejected * 10).toBeGreaterThan(accepted);
+        const seen = (kind: string, outcome: string) =>
+          [...outcomes].some(([key]) => key.endsWith(` ${kind} ${outcome}`));
+        for (const kind of ["insert", "remove", "set", "move", "drop"]) {
+          expect(seen(kind, "accepted"), `${kind} accepted`).toBe(true);
+        }
+        for (const kind of ["insert", "remove", "set", "move"]) {
+          expect(seen(kind, "rejected"), `${kind} rejected`).toBe(true);
+        }
       },
     );
   },

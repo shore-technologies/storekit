@@ -24,13 +24,21 @@ import {
   stateFromBoxes,
   storeMutationsOf,
   applyListOp,
-  listBytes,
   replayLists,
   verifyMutation,
   type StoreLists,
   type StoreOp,
   type IndexerTxnLike,
 } from "./index.js";
+import {
+  LIST_PREFIX,
+  encodeRecords,
+  engineItems,
+  planBlob,
+  planList,
+  type EngineCall,
+} from "@store-kit/objects";
+import { CompiledSchema } from "@store-kit/objects/schema";
 
 const APP = 1234n;
 const SENDER = "CREATOR";
@@ -584,109 +592,282 @@ describe("store events", () => {
 
 describe("record lists", () => {
   const rec = (...values: number[]) => Uint8Array.from(values);
-
-  test("decodes each list call", () => {
-    expect(decodeStoreCall(call("list_create", "l", 2n, "uint16"))).toEqual({
-      kind: "list_create",
-      path: "l",
-      recordSize: 2,
-      recordType: "uint16",
-    });
-    expect(decodeStoreCall(call("list_append", "l", rec(1, 1, 2, 2)))).toEqual({
-      kind: "list_append",
-      path: "l",
-      records: rec(1, 1, 2, 2),
-    });
-    expect(decodeStoreCall(call("list_set", "l", 1n, rec(9, 9)))).toEqual({
-      kind: "list_set",
-      path: "l",
-      index: 1,
-      record: rec(9, 9),
-    });
-    expect(decodeStoreCall(call("list_delete", "l", 0n))).toEqual({
-      kind: "list_delete",
-      path: "l",
-      index: 0,
-    });
-    expect(decodeStoreCall(call("list_drop", "l", 6n))).toEqual({
-      kind: "list_drop",
-      path: "l",
-      boxes: 6,
-    });
+  const none = new Uint8Array();
+  const listOp = (stem: string, engineCall: EngineCall): StoreOp => ({
+    kind: "list",
+    stem,
+    call: engineCall,
   });
 
-  test("replays a list box by box", () => {
-    // Boxes of four bytes: two records of two bytes each.
-    const lists: StoreLists = new Map([
-      ["l", { recordSize: 2, recordType: "uint16", maxBoxSize: 4, boxes: [] }],
-    ]);
-    const apply = (op: StoreOp) => applyListOp(lists, op);
-    const boxes = () => lists.get("l")!.boxes.map((box) => Array.from(box));
+  test("decodes each list call", () => {
+    expect(
+      decodeStoreCall(call("list_create", "s_l", 2n, 0n, "uint16")),
+    ).toEqual(
+      listOp("s_l", {
+        kind: "create",
+        itemSize: 2,
+        recordSize: 0,
+        recordType: "uint16",
+      }),
+    );
+    expect(
+      decodeStoreCall(
+        call("list_insert", "q_l", 1n, true, 3n, rec(0, 1), rec(7, 7)),
+      ),
+    ).toEqual(
+      listOp("q_l", {
+        kind: "insert",
+        page: 1,
+        fresh: true,
+        offset: 3,
+        items: rec(0, 1),
+        records: rec(7, 7),
+      }),
+    );
+    expect(
+      decodeStoreCall(call("list_remove", "p_l", 0n, 2n, 3n, rec(0, 0, 0, 2))),
+    ).toEqual(
+      listOp("p_l", {
+        kind: "remove",
+        page: 0,
+        offset: 2,
+        n: 3,
+        ids: rec(0, 0, 0, 2),
+      }),
+    );
+    expect(decodeStoreCall(call("list_set", "s_l", 4n, 1n, rec(9, 9)))).toEqual(
+      listOp("s_l", { kind: "set", page: 4, at: 1, data: rec(9, 9) }),
+    );
+    expect(
+      decodeStoreCall(call("list_move", "b_l", 1n, 2n, 3n, 0n, false, 4n)),
+    ).toEqual(
+      listOp("b_l", {
+        kind: "move",
+        fromPage: 1,
+        fromOffset: 2,
+        n: 3,
+        toPage: 0,
+        toFresh: false,
+        toOffset: 4,
+      }),
+    );
+    expect(decodeStoreCall(call("list_drop", "s_l", 6n))).toEqual(
+      listOp("s_l", { kind: "drop", maxBoxes: 6 }),
+    );
+  });
 
-    apply({ kind: "list_append", path: "l", records: rec(1, 1, 2, 2, 3, 3) });
-    expect(boxes()).toEqual([
-      [1, 1, 2, 2],
-      [3, 3],
+  test("replays a list as the contract keeps it", () => {
+    const lists: StoreLists = new Map();
+    const apply = (engineCall: EngineCall, stem = "s_l") =>
+      applyListOp(lists, listOp(stem, engineCall));
+    // Two records of 1,024 bytes fill a page.
+    const big = (...values: number[]) => {
+      const bytes = new Uint8Array(1024 * values.length);
+      values.forEach((value, i) => bytes.fill(value, i * 1024, (i + 1) * 1024));
+      return bytes;
+    };
+    const insert = (
+      page: number,
+      fresh: boolean,
+      at: number,
+      items: Uint8Array,
+      records = none,
+    ): EngineCall => ({
+      kind: "insert",
+      page,
+      fresh,
+      offset: at,
+      items,
+      records,
+    });
+    // Each page: its id, then the first byte of each of its records.
+    const pages = () =>
+      lists
+        .get("s_l")!
+        .pages.map((page) => [
+          page.id,
+          ...Array.from(
+            { length: page.items.length / 1024 },
+            (_, i) => page.items[i * 1024],
+          ),
+        ]);
+
+    apply({
+      kind: "create",
+      itemSize: 1024,
+      recordSize: 0,
+      recordType: "byte[1024]",
+    });
+    expect(pages()).toEqual([]);
+    apply(insert(0, true, 0, big(1, 2)));
+    apply(insert(1, true, 0, big(3)));
+    expect(pages()).toEqual([
+      [0, 1, 2],
+      [1, 3],
     ]);
-    apply({ kind: "list_delete", path: "l", index: 0 });
-    expect(boxes()).toEqual([
-      [2, 2],
-      [3, 3],
+    // A call that the contract refuses changes nothing: a full page, a
+    // place that is not there, a list that is not there.
+    apply(insert(0, false, 2, big(4)));
+    apply({ kind: "remove", page: 0, offset: 5, n: 1, ids: none });
+    apply(insert(0, true, 0, big(4)), "s_none");
+    expect(lists.has("s_none")).toBe(false);
+    expect(pages()).toEqual([
+      [0, 1, 2],
+      [1, 3],
     ]);
-    // An append goes to the last box, not to the room in the first.
-    apply({ kind: "list_append", path: "l", records: rec(4, 4, 5, 5) });
-    expect(boxes()).toEqual([
-      [2, 2],
-      [3, 3, 4, 4],
-      [5, 5],
+
+    apply({ kind: "remove", page: 0, offset: 0, n: 1, ids: none });
+    apply({ kind: "set", page: 1, at: 0, data: big(9) });
+    expect(pages()).toEqual([
+      [0, 2],
+      [1, 9],
     ]);
-    apply({ kind: "list_set", path: "l", index: 1, record: rec(9, 9) });
-    expect(Array.from(listBytes(lists.get("l")!))).toEqual([
-      2, 2, 9, 9, 4, 4, 5, 5,
+    // The only record of a page moves away: the page goes.
+    apply({
+      kind: "move",
+      fromPage: 1,
+      fromOffset: 0,
+      n: 1,
+      toPage: 0,
+      toFresh: false,
+      toOffset: 0,
+    });
+    expect(pages()).toEqual([[0, 9, 2]]);
+    // A new page gets an id that was never used.
+    apply(insert(0, true, 0, big(5)));
+    expect(pages()).toEqual([
+      [2, 5],
+      [0, 9, 2],
     ]);
-    // The only record of a box: the box stays, empty.
-    apply({ kind: "list_delete", path: "l", index: 3 });
-    expect(boxes()).toEqual([[2, 2], [9, 9, 4, 4], []]);
-    apply({ kind: "list_append", path: "l", records: rec(6, 6) });
-    expect(boxes()).toEqual([
-      [2, 2],
-      [9, 9, 4, 4],
-      [6, 6],
-    ]);
-    // A call that the contract refuses changes nothing.
-    apply({ kind: "list_delete", path: "l", index: 9 });
-    apply({ kind: "list_append", path: "none", records: rec(1, 1) });
-    expect(Array.from(listBytes(lists.get("l")!))).toEqual([
-      2, 2, 9, 9, 4, 4, 6, 6,
-    ]);
-    // A drop empties boxes from the last; the list goes with its last record.
-    apply({ kind: "list_drop", path: "l", boxes: 2 });
-    expect(boxes()).toEqual([[2, 2], [], []]);
-    apply({ kind: "list_drop", path: "l", boxes: 2 });
-    expect(lists.has("l")).toBe(false);
+
+    // A drop deletes boxes from the last page; the list goes with its
+    // meta box, and takes no other call on the way.
+    apply({ kind: "drop", maxBoxes: 1 });
+    expect(lists.get("s_l")!.dropping).toBe(true);
+    expect(pages()).toEqual([[2, 5]]);
+    apply(insert(0, false, 1, big(6)));
+    expect(pages()).toEqual([[2, 5]]);
+    apply({ kind: "drop", maxBoxes: 2 });
+    expect(lists.has("s_l")).toBe(false);
+  });
+
+  test("a refused call leaves no part of itself behind", () => {
+    const lists: StoreLists = new Map();
+    const apply = (engineCall: EngineCall) =>
+      applyListOp(lists, listOp("q_l", engineCall));
+    apply({ kind: "create", itemSize: 2, recordSize: 2, recordType: "uint16" });
+    // The record would be stored before the place is found to be wrong.
+    apply({
+      kind: "insert",
+      page: 3,
+      fresh: false,
+      offset: 0,
+      items: rec(0, 0),
+      records: rec(7, 7),
+    });
+    const list = lists.get("q_l")!;
+    expect(list.slots.size).toBe(0);
+    expect(list.high).toBe(0);
+    expect(list.pages).toEqual([]);
   });
 
   test("lists follow the history of the app", () => {
     const history = [
       txn(70, undefined, { createdApplicationIndex: APP }),
-      txn(70, call("list_create", "l", 2n, "uint16")),
-      txn(71, call("list_append", "l", rec(1, 1, 2, 2))),
-      txn(72, call("list_delete", "l", 0n)),
+      txn(70, call("list_create", "s_l", 2n, 0n, "uint16")),
+      txn(71, call("list_insert", "s_l", 0n, true, 0n, rec(1, 1, 2, 2), none)),
+      txn(72, call("list_remove", "s_l", 0n, 0n, 1n, none)),
       txn(73, undefined, {
         applicationTransaction: { applicationId: APP, onCompletion: "delete" },
       }),
     ].flatMap((item) => storeMutationsOf(item, APP));
-    expect(replayLists(history, { round: 70n }).get("l")!.boxes).toEqual([]);
-    expect(
-      Array.from(listBytes(replayLists(history, { round: 71n }).get("l")!)),
-    ).toEqual([1, 1, 2, 2]);
-    expect(
-      Array.from(listBytes(replayLists(history, { round: 72n }).get("l")!)),
-    ).toEqual([2, 2]);
+    const items = (round: bigint) =>
+      Array.from(engineItems(replayLists(history, { round }).get("s_l")!));
+    expect(replayLists(history, { round: 70n }).get("s_l")!.pages).toEqual([]);
+    expect(items(71n)).toEqual([1, 1, 2, 2]);
+    expect(items(72n)).toEqual([2, 2]);
     expect(replayLists(history).size).toBe(0);
     // The boxes of the fields know nothing of the lists.
     expect(replay(history, { round: 72n }).size).toBe(0);
     // A list call logs no event.
     expect(history.every((m) => verifyMutation(m, []))).toBe(true);
+  });
+
+  test("lists and blobs are part of the state that the schema knows", () => {
+    const row = { type: "integer", format: "uint16" } as const;
+    const schema = new CompiledSchema({
+      type: "object",
+      properties: {
+        dense: { type: "array", "x-storekit-list": "superbox", items: row },
+        slots: { type: "array", "x-storekit-list": "packedlist", items: row },
+        ordered: {
+          type: "array",
+          "x-storekit-list": "orderedlist",
+          items: row,
+        },
+        story: { type: "string", "x-storekit-box": "blob" },
+      },
+    });
+    const lists: StoreLists = new Map();
+    const run = (ops: readonly (EngineCall & { stem: string })[]) => {
+      for (const op of ops) applyListOp(lists, listOp(op.stem, op));
+    };
+    const plan = (path: string, values: number[]) => {
+      const shape = schema.packed(path)!;
+      const stem = `${LIST_PREFIX[shape.layout]}${path}`;
+      const current = lists.get(stem);
+      return planList(
+        path,
+        current ? { layout: shape.layout, list: current } : null,
+        encodeRecords(schema, path, values),
+        shape,
+      ).ops;
+    };
+    for (const path of ["dense", "slots", "ordered"]) {
+      run(plan(path, [1, 2, 3, 4]));
+      run(plan(path, [4, 1, 9, 3, 5]));
+    }
+    run(planBlob("story", null, enc.encode("once upon a time")).ops);
+    // A list that the schema does not know is left out.
+    run(
+      planList("other", null, [rec(1)], { recordSize: 1, recordType: "byte" })
+        .ops,
+    );
+
+    const state = stateFromBoxes(new Map([["name", enc.encode('"x"')]]), {
+      schema,
+      lists,
+    });
+    // The codec gives every uint as a bigint.
+    const rows = [4n, 1n, 9n, 3n, 5n];
+    expect(state).toEqual({
+      name: "x",
+      dense: rows,
+      slots: rows,
+      ordered: rows,
+      story: "once upon a time",
+    });
+    // Without the lists, the fields alone.
+    expect(
+      stateFromBoxes(new Map([["name", enc.encode('"x"')]]), { schema }),
+    ).toEqual({ name: "x" });
+
+    // A list in the layout of the schema goes before one in another
+    // layout, and a list that is being dropped is not read.
+    run(
+      planList("dense", null, encodeRecords(schema, "dense", [8]), {
+        ...schema.packed("dense")!,
+        layout: "orderedlist",
+      }).ops,
+    );
+    expect(lists.has("q_dense")).toBe(true);
+    expect(stateFromBoxes(new Map(), { schema, lists })).toMatchObject({
+      dense: rows,
+    });
+    run([{ stem: "s_dense", kind: "drop", maxBoxes: 1 }]);
+    expect(lists.get("s_dense")!.dropping).toBe(true);
+    expect(stateFromBoxes(new Map(), { schema, lists })).toMatchObject({
+      dense: [8n],
+    });
   });
 });

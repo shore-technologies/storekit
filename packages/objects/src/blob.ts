@@ -1,275 +1,145 @@
-import { MAX_ABI_SIZE, MAX_KEY_SIZE, PER_BOX, PER_UNIT } from "./constants.js";
-import { MaxSizeError } from "./errors.js";
 import type { BoxReader } from "./state.js";
+import {
+  EngineBuilder,
+  engineDeposit,
+  engineItems,
+  freshEngineDeposit,
+  readEngineList,
+  type EngineList,
+  type EngineOp,
+} from "./engine.js";
 
-const PREFIX = "b_";
-const HEADER_SIZE = 13;
-const encoder = new TextEncoder();
+/**
+ * Blobs: the string fields that a schema marks with `x-storekit-box: "blob"`.
+ *
+ * A blob is a byte string that may outgrow one box. On chain it is the list
+ * engine of the Crate contract with a sequence of one-byte items and no slot
+ * store: the meta box `b_<path>.meta` and the pages `b_<path>[n]`.
+ */
 
-export interface BlobMeta {
-  chunkSize: number;
-  length: number;
-  dropping: boolean;
+/** Box-name prefix of blobs. */
+export const BLOB_PREFIX = "b_";
+/** What the meta box of a blob says its items are. */
+const BLOB_TYPE = "byte";
+const SHAPE = { itemSize: 1, recordSize: 0, recordType: BLOB_TYPE };
+
+/** Box-name stem of the blob of `path`. */
+export function blobStem(path: string): string {
+  return `${BLOB_PREFIX}${path}`;
 }
 
+/** A blob as the chain has it. */
 export interface BlobSnapshot {
-  meta: BlobMeta;
+  list: EngineList;
+  /** The bytes of the blob; none while it is being dropped. */
   bytes: Uint8Array;
 }
 
-export type BlobOp =
-  | { kind: "create"; chunkSize: number; boxNames: Uint8Array[] }
-  | { kind: "append"; bytes: Uint8Array; boxNames: Uint8Array[] }
-  | {
-      kind: "write";
-      offset: number;
-      bytes: Uint8Array;
-      boxNames: Uint8Array[];
-    }
-  | { kind: "truncate"; length: number; boxes: number; boxNames: Uint8Array[] }
-  | { kind: "drop"; boxes: number; boxNames: Uint8Array[] };
+/** One call of a blob plan. */
+export type BlobOp = EngineOp;
 
+/** The calls that bring a blob to its target, and the blob they leave. */
 export interface BlobPlan {
   ops: BlobOp[];
+  /** The blob after the calls; `null` when it is deleted. */
   snapshot: BlobSnapshot | null;
+  /** Minimum balance that the boxes of the blob lock after the calls. */
   deposit: bigint;
+  /** The most that the boxes lock while the calls run; the deposit. */
+  peak: bigint;
 }
 
-export function blobMetaBoxName(path: string): Uint8Array {
-  return checkedName(`${PREFIX}${path}.meta`);
-}
+const wellFormed = (list: EngineList) =>
+  !list.dropping && list.itemSize === 1 && list.recordSize === 0;
 
-export function blobChunkBoxName(path: string, chunk: number): Uint8Array {
-  return checkedName(`${PREFIX}${path}[${chunk}]`);
-}
+const snapshotOf = (list: EngineList): BlobSnapshot => ({
+  list,
+  bytes: wellFormed(list) ? engineItems(list) : new Uint8Array(),
+});
 
-function checkedName(name: string): Uint8Array {
-  const bytes = encoder.encode(name);
-  if (BigInt(bytes.length) > MAX_KEY_SIZE) {
-    throw new MaxSizeError(
-      `Box name "${name}" is ${bytes.length} bytes; the limit is ${MAX_KEY_SIZE}`,
-    );
-  }
-  return bytes;
-}
-
-export function decodeBlobMeta(bytes: Uint8Array): BlobMeta {
-  if (bytes.length !== HEADER_SIZE || (bytes[0] !== 0 && bytes[0] !== 1)) {
-    throw new TypeError("Malformed BlobStorage metadata");
-  }
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const chunkSize = view.getUint32(1);
-  const length = view.getBigUint64(5);
-  if (
-    chunkSize < 1 ||
-    chunkSize > 32768 ||
-    length > BigInt(Number.MAX_SAFE_INTEGER)
-  ) {
-    throw new TypeError("Malformed BlobStorage metadata");
-  }
-  return { chunkSize, length: Number(length), dropping: bytes[0] === 0 };
-}
-
+/** Read the blob of `path`, or `null` when there is none. */
 export async function readBlob(
   reader: BoxReader,
   appId: bigint,
   path: string,
 ): Promise<BlobSnapshot | null> {
-  let header: Uint8Array;
-  try {
-    header = (
-      await reader.getApplicationBoxByName(appId, blobMetaBoxName(path)).do()
-    ).value;
-  } catch (error) {
-    if (isNotFound(error)) return null;
-    throw error;
-  }
-  const meta = decodeBlobMeta(header);
-  if (meta.dropping) return { meta, bytes: new Uint8Array() };
-  const chunks = Math.ceil(meta.length / meta.chunkSize);
-  const values = await Promise.all(
-    Array.from({ length: chunks }, async (_, index) => {
-      const value = (
-        await reader
-          .getApplicationBoxByName(appId, blobChunkBoxName(path, index))
-          .do()
-      ).value;
-      const expected = Math.min(
-        meta.chunkSize,
-        meta.length - index * meta.chunkSize,
-      );
-      if (value.length !== expected) {
-        throw new Error(`BlobStorage "${path}" changed while it was read`);
-      }
-      return value;
-    }),
-  );
-  return { meta, bytes: join(values) };
+  const list = await readEngineList(reader, appId, blobStem(path));
+  return list ? snapshotOf(list) : null;
 }
 
-function isNotFound(error: unknown): boolean {
-  const status =
-    (error as { status?: number })?.status ??
-    (error as { response?: { status?: number } })?.response?.status;
-  return status === 404 || /box not found/i.test(String(error));
-}
-
+/** Minimum balance that the boxes of a blob lock, in microAlgo. */
 export function blobDeposit(path: string, snapshot: BlobSnapshot): bigint {
-  let total = boxMbr(blobMetaBoxName(path), HEADER_SIZE);
-  const chunks = Math.ceil(snapshot.bytes.length / snapshot.meta.chunkSize);
-  for (let index = 0; index < chunks; index++) {
-    const length = Math.min(
-      snapshot.meta.chunkSize,
-      snapshot.bytes.length - index * snapshot.meta.chunkSize,
-    );
-    total += boxMbr(blobChunkBoxName(path, index), length);
-  }
-  return total;
+  return engineDeposit(blobStem(path), snapshot.list);
 }
 
-function boxMbr(name: Uint8Array, size: number): bigint {
-  return PER_BOX + BigInt(name.length + size) * PER_UNIT;
+/** Minimum balance of the blob of `path` written afresh with `length` bytes. */
+export function freshBlobMBR(path: string, length: number): bigint {
+  return freshEngineDeposit(blobStem(path), SHAPE, length);
 }
 
+/**
+ * The calls that bring the blob of `path` from `current` to the bytes
+ * `target`, or delete it when `target` is `null`. An empty target keeps the
+ * meta box: the field is there and holds the empty string.
+ *
+ * The bytes that the two have in common at the start and at the end stay as
+ * they are. The calls that free deposit are the first calls of the plan.
+ */
 export function planBlob(
   path: string,
   current: BlobSnapshot | null,
   target: Uint8Array | null,
-  chunkSize = 2048,
 ): BlobPlan {
-  const ops: BlobOp[] = [];
-  const metaName = blobMetaBoxName(path);
-  const drop = (snapshot: BlobSnapshot) => {
-    const count = Math.ceil(snapshot.meta.length / snapshot.meta.chunkSize);
-    const chunks = Array.from({ length: count }, (_, index) => index).reverse();
-    for (let at = 0; at < chunks.length; at += 5) {
-      const group = chunks.slice(at, at + 5);
-      ops.push({
-        kind: "drop",
-        boxes: 5,
-        boxNames: [
-          metaName,
-          ...group.map((index) => blobChunkBoxName(path, index)),
-        ],
-      });
-    }
-    if (count === 0 || count % 5 === 0) {
-      ops.push({ kind: "drop", boxes: 5, boxNames: [metaName] });
-    }
-  };
-  const append = (bytes: Uint8Array, offset: number, size: number) => {
-    const room = Number(MAX_ABI_SIZE) - 4 - 2 - encoder.encode(path).length - 2;
-    const perCall = Math.min(room, 1900);
-    for (let at = 0; at < bytes.length; at += perCall) {
-      const part = bytes.slice(at, at + perCall);
-      const first = Math.floor((offset + at) / size);
-      const last = Math.floor((offset + at + part.length - 1) / size);
-      const names = [metaName];
-      for (let index = first; index <= last; index++) {
-        names.push(blobChunkBoxName(path, index));
-      }
-      ops.push({ kind: "append", bytes: part, boxNames: names });
-    }
-  };
-  const write = (offset: number, bytes: Uint8Array, size: number) => {
-    const maxBytes = Math.min(
-      1900,
-      Number(MAX_ABI_SIZE) - 4 - 2 - encoder.encode(path).length - 2,
-    );
-    for (let at = 0; at < bytes.length; at += maxBytes) {
-      const part = bytes.slice(at, at + maxBytes);
-      const first = Math.floor((offset + at) / size);
-      const last = Math.floor((offset + at + part.length - 1) / size);
-      const names = [metaName];
-      for (let index = first; index <= last; index++) {
-        names.push(blobChunkBoxName(path, index));
-      }
-      ops.push({
-        kind: "write",
-        offset: offset + at,
-        bytes: part,
-        boxNames: names,
-      });
-    }
-  };
+  const stem = blobStem(path);
+  const builder = new EngineBuilder(stem, current?.list ?? null);
+  const done = (): BlobPlan => ({
+    ops: builder.ops,
+    snapshot: builder.list ? snapshotOf(builder.list) : null,
+    deposit: builder.list ? engineDeposit(stem, builder.list) : 0n,
+    peak: builder.peak,
+  });
 
-  if (current?.meta.dropping) {
-    drop(current);
-    current = null;
-  }
-  if (!current) {
-    if (target === null) return { ops, snapshot: null, deposit: 0n };
-    ops.push({ kind: "create", chunkSize, boxNames: [metaName] });
-    append(target, 0, chunkSize);
-    const snapshot = {
-      meta: { chunkSize, length: target.length, dropping: false },
-      bytes: target.slice(),
-    };
-    return { ops, snapshot, deposit: blobDeposit(path, snapshot) };
-  }
   if (target === null) {
-    drop(current);
-    return { ops, snapshot: null, deposit: 0n };
+    builder.drop();
+    return done();
+  }
+  if (!builder.list || !wellFormed(builder.list)) {
+    builder.drop();
+    builder.create(SHAPE.itemSize, SHAPE.recordSize, SHAPE.recordType);
+    builder.insertItems(0, target);
+    return done();
   }
 
-  const sharedLength = Math.min(current.bytes.length, target.length);
-  let common = 0;
-  while (common < sharedLength && current.bytes[common] === target[common])
-    common++;
-  if (target.length < current.bytes.length) {
-    let remaining = current.bytes.length;
-    while (remaining > common) {
-      let next = remaining;
-      const names = [metaName];
-      let boxes = 0;
-      while (next > common && boxes < 5) {
-        const index = Math.floor((next - 1) / current.meta.chunkSize);
-        const base = index * current.meta.chunkSize;
-        names.push(blobChunkBoxName(path, index));
-        next = common <= base ? base : common;
-        boxes++;
-      }
-      ops.push({ kind: "truncate", length: common, boxes, boxNames: names });
-      remaining = next;
-    }
-    append(target.subarray(common), common, current.meta.chunkSize);
-  } else {
-    let at = 0;
-    while (at < sharedLength) {
-      if (current.bytes[at] === target[at]) {
-        at++;
-        continue;
-      }
-      const start = at;
-      while (at < sharedLength && current.bytes[at] !== target[at]) at++;
-      write(start, target.subarray(start, at), current.meta.chunkSize);
-    }
-    if (target.length > current.bytes.length) {
-      append(
-        target.subarray(current.bytes.length),
-        current.bytes.length,
-        current.meta.chunkSize,
-      );
-    }
+  const bytes = current!.bytes;
+  let start = 0;
+  while (
+    start < bytes.length &&
+    start < target.length &&
+    bytes[start] === target[start]
+  ) {
+    start += 1;
   }
-  const snapshot = {
-    meta: {
-      chunkSize: current.meta.chunkSize,
-      length: target.length,
-      dropping: false,
-    },
-    bytes: target.slice(),
-  };
-  return { ops, snapshot, deposit: blobDeposit(path, snapshot) };
-}
-
-function join(values: readonly Uint8Array[]): Uint8Array {
-  const length = values.reduce((total, value) => total + value.length, 0);
-  const result = new Uint8Array(length);
-  let at = 0;
-  for (const value of values) {
-    result.set(value, at);
-    at += value.length;
+  let end = 0;
+  while (
+    end < bytes.length - start &&
+    end < target.length - start &&
+    bytes[bytes.length - 1 - end] === target[target.length - 1 - end]
+  ) {
+    end += 1;
   }
-  return result;
+  const before = bytes.length - start - end;
+  const after = target.length - start - end;
+  const kept = Math.min(before, after);
+  if (before > kept) {
+    builder.removeItems(start + kept, before - kept);
+    builder.mergePages();
+  }
+  if (kept > 0) builder.setItems(start, target.slice(start, start + kept));
+  if (after > kept) {
+    builder.insertItems(
+      start + kept,
+      target.slice(start + kept, start + after),
+    );
+  }
+  return done();
 }

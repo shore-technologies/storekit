@@ -4,7 +4,6 @@ import {
   baremethod,
   BoxMap,
   Bytes,
-  clone,
   Contract,
   emit,
   ensureBudget,
@@ -17,27 +16,7 @@ import {
   Txn,
 } from "@algorandfoundation/algorand-typescript";
 import type { bytes, uint64 } from "@algorandfoundation/algorand-typescript";
-import {
-  sbAppend,
-  sbCreate,
-  sbDeleteBox,
-  sbDeleteIndex,
-  sbDeleteSuperbox,
-  sbGetLocation,
-  sbGetMeta,
-} from "./superbox/superbox.algo";
-import { sbDataBoxRef } from "./superbox/utils.algo";
-import * as packedlist from "./packedlist/index.algo";
-import * as orderedlist from "./orderedlist/index.algo";
-import * as ordered from "./orderedlist/order.algo";
-import * as blob from "./blob/index.algo";
-
-/**
- * Largest data box of a record list. Two box references cover one data box,
- * so an append that fills one box and starts the next needs five: two for
- * each data box and one for the metadata box.
- */
-const LIST_BOX_SIZE: uint64 = 2048;
+import * as engine from "./list/engine.algo";
 
 /** A box was written. `digest` is the SHA-256 of the bytes that the call wrote. */
 type Written = { path: string; length: uint64; digest: bytes<32> };
@@ -56,9 +35,12 @@ type Removed = { path: string };
  * the bytes that the call wrote; `Removed(string)` carries the path of a box
  * that the call deleted. The values themselves are in the call arguments.
  *
- * A crate also holds fixed-size record lists and blobs. Superbox uses `s_`,
- * PackedList uses `p_`, OrderedList uses `q_`, and BlobStorage uses `b_`.
- * These layouts are read from their boxes rather than logged as events.
+ * A crate also holds lists: sequences of fixed-size records and byte
+ * strings larger than a box. Every list layout is the one engine of
+ * `list/engine.algo.ts` behind the `list_*` calls, and its boxes are named
+ * `<prefix><path>.meta`, `<prefix><path>[n]` and `<prefix><path>.slots[n]`
+ * with a prefix other than `o_`. A list is read from its boxes; the list
+ * calls leave no event.
  */
 export class Crate extends Contract {
   /**
@@ -290,295 +272,134 @@ export class Crate extends Contract {
   }
 
   /**
-   * Make sure the call has the opcode budget for a list of this many data
-   * boxes: `base` opcodes and `perBox` more for each data box. A record is
-   * found by walking the sizes of the boxes before it, so the cost of a
-   * call grows with the list. What is missing is bought with inner
-   * transactions, whose fees the group pays.
+   * The box-name stem of a list, as bytes. Creator only. The `o_` boxes of
+   * the document are out of reach of the list calls.
    */
-  private budgetFor(name: string, base: uint64, perBox: uint64): void {
-    const boxes: uint64 = sbGetMeta(name).boxByteLengths.length;
-    ensureBudget(base + perBox * boxes, OpUpFeeSource.GroupCredit);
+  private stem(name: string): bytes {
+    this.onlyNamedCreator();
+    const stem = Bytes(name);
+    assert(
+      op.extract(stem, 0, 2) !== Bytes("o_"),
+      "o_ boxes are written with set",
+    );
+    return stem;
   }
 
   /**
-   * Create the empty record list of `path`. Every record is `record_size`
-   * bytes; `record_type` is its ARC-4 type, kept for readers. Creator only.
+   * Leave every later transaction of the group the opcode budget that it
+   * brought. The budget of a group is one pool: a list call that needs more
+   * than its own 700 opcodes buys more, but only once the pool is low, so it
+   * first spends what the later calls of the group brought. Those calls do
+   * not all buy budget, and would fail. The last list call of a group, or a
+   * call that used less than it brought, buys nothing here.
    */
-  @abimethod({ name: "list_create" })
-  listCreate(path: string, record_size: uint64, record_type: string): void {
-    this.onlyNamedCreator();
-    assert(
-      record_size > 0 && record_size <= LIST_BOX_SIZE,
-      "record_size must be between 1 and 2048",
-    );
-    sbCreate("s_" + path, LIST_BOX_SIZE, record_size, record_type);
-  }
-
-  /**
-   * Append whole records to the list of `path` and return its length in
-   * bytes. Creator only.
-   */
-  @abimethod({ name: "list_append" })
-  listAppend(path: string, records: bytes): uint64 {
-    this.onlyNamedCreator();
-    const name = "s_" + path;
-    this.budgetFor(name, 450, 1);
-    return sbAppend(name, records);
-  }
-
-  /** Replace the record at `index` of the list of `path`. Creator only. */
-  @abimethod({ name: "list_set" })
-  listSet(path: string, index: uint64, record: bytes): void {
-    this.onlyNamedCreator();
-    const name = "s_" + path;
-    assert(
-      record.length === sbGetMeta(name).valueSize.asUint64(),
-      "the record has the wrong size",
-    );
-    this.budgetFor(name, 150, 24);
-    const [box, offset] = sbGetLocation(name, index);
-    sbDataBoxRef(name, box).replace(offset, record);
-  }
-
-  /**
-   * Delete the record at `index` of the list of `path` and return the length
-   * of the list in bytes. The records after it move down by one. Creator only.
-   */
-  @abimethod({ name: "list_delete" })
-  listDelete(path: string, index: uint64): uint64 {
-    this.onlyNamedCreator();
-    const name = "s_" + path;
-    this.budgetFor(name, 220, 24);
-    return sbDeleteIndex(name, index);
-  }
-
-  /**
-   * Delete up to `boxes` data boxes of the list of `path`, from the last one,
-   * and the list itself once it is empty. Returns the bytes that are left;
-   * call again while that is not 0. Creator only.
-   */
-  @abimethod({ name: "list_drop" })
-  listDrop(path: string, boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    assert(boxes <= 5, "list_drop is limited to five data boxes per call");
-    const name = "s_" + path;
-    const meta = clone(sbGetMeta(name));
-    let total: uint64 = meta.totalByteLength.asUint64();
-    let left: uint64 = boxes;
-    let box: uint64 = meta.boxByteLengths.length;
-    while (box > 0 && left > 0) {
-      // Deleting one data box rewrites the metadata box.
-      ensureBudget(260, OpUpFeeSource.GroupCredit);
-      box -= 1;
-      if (meta.boxByteLengths[box].asUint64() > 0) {
-        total = sbDeleteBox(name, box);
-        left -= 1;
-      }
-    }
-    if (total === 0) {
-      sbDeleteSuperbox(name);
-    }
-    return total;
-  }
-
-  /** Create an empty PackedList for fixed-size records. Creator only. */
-  @abimethod({ name: "packedlist_create" })
-  packedlistCreate(
-    path: string,
-    record_size: uint64,
-    record_type: string,
-  ): void {
-    this.onlyNamedCreator();
-    assert(
-      record_size > 0 && record_size <= LIST_BOX_SIZE,
-      "record_size must be between 1 and 2048",
-    );
-    packedlist.create(path, LIST_BOX_SIZE, record_size, record_type);
-  }
-
-  /** Append whole PackedList records and return the new slot high-water mark. */
-  @abimethod({ name: "packedlist_append" })
-  packedlistAppend(path: string, records: bytes): uint64 {
-    this.onlyNamedCreator();
-    const meta = packedlist.meta(path);
-    const count: uint64 = records.length / meta.valueSize;
-    const touched: uint64 =
-      ((meta.high % meta.valuesPerBox) + count + meta.valuesPerBox - 1) /
-      meta.valuesPerBox;
-    ensureBudget(1000 + 500 * touched, OpUpFeeSource.GroupCredit);
-    return packedlist.append(path, records);
-  }
-
-  /** Replace one live PackedList slot. Creator only. */
-  @abimethod({ name: "packedlist_set" })
-  packedlistSet(path: string, index: uint64, record: bytes): void {
-    this.onlyNamedCreator();
-    ensureBudget(1200, OpUpFeeSource.GroupCredit);
-    packedlist.set(path, index, record);
-  }
-
-  /** Mark one PackedList slot deleted without shifting any later slot. */
-  @abimethod({ name: "packedlist_remove" })
-  packedlistRemove(path: string, index: uint64): uint64 {
-    this.onlyNamedCreator();
-    ensureBudget(1600, OpUpFeeSource.GroupCredit);
-    return packedlist.remove(path, index);
-  }
-
-  /** Trim deleted PackedList slots at the end. Creator only. */
-  @abimethod({ name: "packedlist_trim" })
-  packedlistTrim(path: string, boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    ensureBudget(2500 + 500 * boxes, OpUpFeeSource.GroupCredit);
-    return packedlist.trim(path, boxes);
-  }
-
-  /** Delete a PackedList in bounded steps; returns boxes left. */
-  @abimethod({ name: "packedlist_drop" })
-  packedlistDrop(path: string, boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    ensureBudget(2500 + 350 * boxes, OpUpFeeSource.GroupCredit);
-    return packedlist.drop(path, boxes);
-  }
-
-  /** Create an empty fixed-size OrderedList for records of `record_size` bytes. */
-  @abimethod({ name: "orderedlist_create" })
-  orderedlistCreate(
-    path: string,
-    record_size: uint64,
-    record_type: string,
-  ): void {
-    this.onlyNamedCreator();
-    assert(
-      record_size > 0 && record_size <= 2047,
-      "record_size must be 1..2047",
-    );
-    orderedlist.create(path, record_size, record_type);
-  }
-
-  /** Insert whole records before `pos`, reusing the supplied free slot ids first. */
-  @abimethod({ name: "orderedlist_insert" })
-  orderedlistInsert(
-    path: string,
-    pos: uint64,
-    records: bytes,
-    reuse: bytes,
-  ): void {
-    this.onlyNamedCreator();
-    const h = ordered.readHeader(Global.currentApplicationId.id, path);
-    const n: uint64 = records.length / h.recordSize;
-    const reused: uint64 = reuse.length / h.idWidth;
+  private leaveBudget(): void {
     ensureBudget(
-      1000 + 28 * h.pageCount + 20 * n + 300 * reused,
+      700 * (Global.groupSize - Txn.groupIndex - 1),
       OpUpFeeSource.GroupCredit,
     );
-    orderedlist.insert(path, pos, records, reuse);
   }
 
-  /** Replace one live OrderedList record by its stable id. */
-  @abimethod({ name: "orderedlist_set" })
-  orderedlistSet(path: string, id: uint64, record: bytes): void {
-    this.onlyNamedCreator();
-    ensureBudget(900, OpUpFeeSource.GroupCredit);
-    orderedlist.set(path, id, record);
+  /**
+   * Create the empty list `name`. `item_size` is the width of an item of
+   * its sequence and `record_size` the size of a record of its slot store;
+   * one of the two may be 0. `record_type` is the ARC-4 type of a record,
+   * kept for readers. Creator only.
+   */
+  @abimethod({ name: "list_create" })
+  listCreate(
+    name: string,
+    item_size: uint64,
+    record_size: uint64,
+    record_type: string,
+  ): void {
+    engine.create(this.stem(name), item_size, record_size, Bytes(record_type));
+    this.leaveBudget();
   }
 
-  /** Remove a run of records from an OrderedList. */
-  @abimethod({ name: "orderedlist_remove" })
-  orderedlistRemove(path: string, pos: uint64, n: uint64): uint64 {
-    this.onlyNamedCreator();
-    const h = ordered.readHeader(Global.currentApplicationId.id, path);
-    ensureBudget(2000 + 28 * h.pageCount, OpUpFeeSource.GroupCredit);
-    const result = orderedlist.remove(path, pos, n);
-    return result;
+  /**
+   * Add to the list `name`. With a sequence, `items` go to `offset` of
+   * page `page` of the directory; with `fresh`, a new page is first put
+   * at that place. With a slot store, `items` are slot ids and `records`
+   * the records that they get. Creator only.
+   */
+  @abimethod({ name: "list_insert" })
+  listInsert(
+    name: string,
+    page: uint64,
+    fresh: boolean,
+    offset: uint64,
+    items: bytes,
+    records: bytes,
+  ): void {
+    engine.insert(this.stem(name), page, fresh, offset, items, records);
+    this.leaveBudget();
   }
 
-  /** Move a run of records without rewriting their slots. */
-  @abimethod({ name: "orderedlist_move" })
-  orderedlistMove(path: string, from: uint64, to: uint64, n: uint64): void {
-    this.onlyNamedCreator();
-    const h = ordered.readHeader(Global.currentApplicationId.id, path);
-    ensureBudget(2400 + 56 * h.pageCount, OpUpFeeSource.GroupCredit);
-    orderedlist.move(path, from, to, n);
+  /**
+   * Remove from the list `name`. With a sequence: `n` items at `offset`
+   * of page `page`, and the slots that they name. Without one: the slots
+   * named by `ids`. Creator only.
+   */
+  @abimethod({ name: "list_remove" })
+  listRemove(
+    name: string,
+    page: uint64,
+    offset: uint64,
+    n: uint64,
+    ids: bytes,
+  ): void {
+    engine.remove(this.stem(name), page, offset, n, ids);
+    this.leaveBudget();
   }
 
-  /** Drop an OrderedList in bounded steps. */
-  @abimethod({ name: "orderedlist_drop" })
-  orderedlistDrop(path: string, max_boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    let left: uint64 = max_boxes;
-    let rest: uint64 = 1;
-    while (rest > 0) {
-      const boxes: uint64 = left > 4 ? 4 : left;
-      ensureBudget(1200 + 500 * boxes, OpUpFeeSource.GroupCredit);
-      rest = orderedlist.drop(path, boxes);
-      left -= boxes;
-      if (left === 0) break;
-    }
-    return rest;
+  /**
+   * Overwrite in the list `name`. With a slot store: the record of the
+   * live slot `at`. Without one: the items at `at` of page `page`.
+   * Creator only.
+   */
+  @abimethod({ name: "list_set" })
+  listSet(name: string, page: uint64, at: uint64, data: bytes): void {
+    engine.set(this.stem(name), page, at, data);
+    this.leaveBudget();
   }
 
-  private blobBudgetFor(path: string, size: uint64): void {
-    ensureBudget(400, OpUpFeeSource.GroupCredit);
-    let chunks: uint64 = size / blob.chunkSize(path) + 2;
-    if (chunks > 130) chunks = 130;
-    ensureBudget(500 + 200 * chunks, OpUpFeeSource.GroupCredit);
+  /**
+   * Move `n` items of the sequence of the list `name`. The target is
+   * named as the directory is once the items are taken out. Creator only.
+   */
+  @abimethod({ name: "list_move" })
+  listMove(
+    name: string,
+    from_page: uint64,
+    from_offset: uint64,
+    n: uint64,
+    to_page: uint64,
+    to_fresh: boolean,
+    to_offset: uint64,
+  ): void {
+    engine.move(
+      this.stem(name),
+      from_page,
+      from_offset,
+      n,
+      to_page,
+      to_fresh,
+      to_offset,
+    );
+    this.leaveBudget();
   }
 
-  /** Create an empty blob with chunks of `chunk_size` bytes. */
-  @abimethod({ name: "blob_create" })
-  blobCreate(path: string, chunk_size: uint64): void {
-    this.onlyNamedCreator();
-    blob.create(path, chunk_size);
-  }
-
-  /** Append bytes to a blob. */
-  @abimethod({ name: "blob_append" })
-  blobAppend(path: string, data: bytes): uint64 {
-    this.onlyNamedCreator();
-    this.blobBudgetFor(path, data.length);
-    return blob.append(path, data);
-  }
-
-  /** Overwrite bytes in a blob without changing its length. */
-  @abimethod({ name: "blob_write" })
-  blobWrite(path: string, offset: uint64, data: bytes): void {
-    this.onlyNamedCreator();
-    this.blobBudgetFor(path, data.length);
-    blob.write(path, offset, data);
-  }
-
-  /** Truncate a blob in bounded steps. */
-  @abimethod({ name: "blob_truncate" })
-  blobTruncate(path: string, length: uint64, max_boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    let left: uint64 = max_boxes;
-    let now: uint64 = blob.length(path);
-    while (left > 0 && now > length) {
-      const boxes: uint64 = left > 8 ? 8 : left;
-      ensureBudget(700 + 150 * boxes, OpUpFeeSource.GroupCredit);
-      now = blob.truncate(path, length, boxes);
-      left -= boxes;
-    }
-    if (now < length) return blob.truncate(path, length, 0);
-    return now;
-  }
-
-  /** Delete a blob in bounded steps; returns 0 when it is gone. */
-  @abimethod({ name: "blob_drop" })
-  blobDrop(path: string, max_boxes: uint64): uint64 {
-    this.onlyNamedCreator();
-    let left: uint64 = max_boxes;
-    let rest: uint64 = 1;
-    while (rest > 0) {
-      const boxes: uint64 = left > 8 ? 8 : left;
-      ensureBudget(700 + 150 * boxes, OpUpFeeSource.GroupCredit);
-      rest = blob.drop(path, boxes);
-      left -= boxes;
-      if (left === 0) break;
-    }
-    return rest;
+  /**
+   * Delete up to `max_boxes` boxes of the list `name`, the meta box last.
+   * Returns 1 while boxes are left; call again until it returns 0. Creator
+   * only.
+   */
+  @abimethod({ name: "list_drop" })
+  listDrop(name: string, max_boxes: uint64): uint64 {
+    const left = engine.drop(this.stem(name), max_boxes);
+    this.leaveBudget();
+    return left;
   }
 
   /** Send `amount` microAlgo from the app account to the creator. Creator only. */

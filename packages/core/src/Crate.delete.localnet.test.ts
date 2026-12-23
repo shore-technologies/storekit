@@ -5,7 +5,7 @@
  *   STOREKIT_LOCALNET=1 npx vitest run src/Crate.delete.localnet.test.ts
  */
 import { TransactionComposer } from "@algosdk/transaction-composer";
-import { listMetaBoxName } from "@store-kit/objects";
+import { engineMetaName } from "@store-kit/objects";
 import { describe, expect, test } from "vitest";
 import { createLocalnet } from "../test/localnet.js";
 import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
@@ -76,8 +76,9 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         // A box of a record list is left: an empty list is its metadata box.
         await client.call.list_create({
           args: {
-            path: "rows",
-            record_size: 16n,
+            name: "s_rows",
+            item_size: 16n,
+            record_size: 0n,
             record_type: "(uint64,uint64)",
           },
           sender: creator,
@@ -88,8 +89,8 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         );
         expect((await algod.getApplicationByID(appId).do()).id).toBe(appId);
         await client.call.list_drop({
-          args: { path: "rows", boxes: 1n },
-          boxes: [{ appIndex: 0, name: listMetaBoxName("rows") }],
+          args: { name: "s_rows", max_boxes: 1n },
+          boxes: [{ appIndex: 0, name: engineMetaName("s_rows") }],
           sender: creator,
         });
 

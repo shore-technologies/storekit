@@ -33,7 +33,9 @@ import {
   planBlob,
   readBlob,
   blobDeposit,
-  type BlobOp,
+  freshBlobMBR,
+  listShape,
+  ENGINE_GROUP_COST,
   type ListOp,
 } from "@store-kit/objects";
 import {
@@ -822,13 +824,9 @@ export class Store<TState extends object>
             `BlobStorage value at ${normalizedPath} must be a string`,
           );
         }
-        const bytes = new TextEncoder().encode(value);
         return (
           acc +
-          blobDeposit(normalizedPath, {
-            meta: { chunkSize: 2048, length: bytes.length, dropping: false },
-            bytes,
-          })
+          freshBlobMBR(normalizedPath, new TextEncoder().encode(value).length)
         );
       }
       // Use `packWire` so schema-typed paths contribute the raw ARC4
@@ -1763,11 +1761,14 @@ export class Store<TState extends object>
     // the list after the save, which decides its deposit.
     const appId = this.client!.appId;
     const listDeposits = new Map<string, bigint>();
+    // What the lists and blobs lock on the way to their deposits, beyond
+    // them. See `ListPlan.peak`.
+    let listSlack = 0n;
     const listCalls: Array<{ path: string; op: ListOp }> = [];
     const listPaths = new Set(this.schema?.packedPaths() ?? []);
     const blobPaths = new Set(this.schema?.blobPaths() ?? []);
     const blobDeposits = new Map<string, bigint>();
-    const blobCalls: Array<{ path: string; op: BlobOp }> = [];
+    const blobCalls: Array<{ path: string; op: ListOp }> = [];
     const pendingLists = new Map(
       deltas
         .map(([k, data]) => [k.replace(PREFIX, ""), data] as const)
@@ -1793,6 +1794,7 @@ export class Store<TState extends object>
         shape,
       );
       listDeposits.set(key, plan.deposit);
+      listSlack += plan.peak - plan.deposit;
       for (const op of plan.ops) listCalls.push({ path: key, op });
       console.log(
         `${TAG} 🧾 Record list ${key}: ${plan.ops.length} call(s)`,
@@ -1820,6 +1822,7 @@ export class Store<TState extends object>
         pending.v === undefined ? null : new TextEncoder().encode(pending.v),
       );
       blobDeposits.set(key, plan.deposit);
+      listSlack += plan.peak - plan.deposit;
       for (const op of plan.ops) blobCalls.push({ path: key, op });
       console.log(
         `${TAG} 🧾 Blob ${key}: ${plan.ops.length} call(s)`,
@@ -1830,29 +1833,22 @@ export class Store<TState extends object>
     // balance is checked after each transaction, so the list calls that
     // free space go first, with the removals of fields, and the list calls
     // that take space go last.
+    // The freeing calls of a plan are its first calls, so taking them out
+    // in front keeps the calls of each list in their order.
     type Write =
       | { path: string; data: { v: any } }
-      | { path: string; op: ListOp }
-      | { path: string; blobOp: BlobOp };
-    const frees = (op: ListOp) =>
-      op.kind === "drop" || (op.layout === "superbox" && op.kind === "delete");
-    const freesBlob = (op: BlobOp) =>
-      op.kind === "drop" || op.kind === "truncate";
+      | { path: string; op: ListOp };
     const writes: Write[] = [
-      ...listCalls.filter(({ op }) => frees(op)),
-      ...blobCalls
-        .filter(({ op }) => freesBlob(op))
-        .map(({ path, op }) => ({ path, blobOp: op })),
+      ...listCalls.filter(({ op }) => op.frees),
+      ...blobCalls.filter(({ op }) => op.frees),
       ...deltas
         .filter(([k]) => {
           const path = k.replace(PREFIX, "");
           return !listPaths.has(path) && !blobPaths.has(path);
         })
         .map(([path, data]) => ({ path, data })),
-      ...blobCalls
-        .filter(({ op }) => !freesBlob(op))
-        .map(({ path, op }) => ({ path, blobOp: op })),
-      ...listCalls.filter(({ op }) => !frees(op)),
+      ...blobCalls.filter(({ op }) => !op.frees),
+      ...listCalls.filter(({ op }) => !op.frees),
     ];
 
     const balance = await this.balance();
@@ -1868,13 +1864,17 @@ export class Store<TState extends object>
       listDeposits,
       blobDeposits,
     );
-    const needsFunding = balance < requiredMbr;
+    // A list may lock a little more on the way than it does at the end:
+    // the app account is funded for that, and the last group takes it back.
+    const fundedMbr = requiredMbr + listSlack;
+    const needsFunding = balance < fundedMbr;
     // When boxes have been removed (or state otherwise shrinks), the app
     // account may hold more than the post-save MBR. Reclaim the excess
     // back to the creator AFTER the removals run, otherwise the contract's
     // on-chain MBR is still high and the inner payment would underflow the
     // account's min balance.
-    const reclaimable = balance > requiredMbr ? balance - requiredMbr : 0n;
+    const funded = needsFunding ? fundedMbr : balance;
+    const reclaimable = funded > requiredMbr ? funded - requiredMbr : 0n;
     const needsReclaim = reclaimable > 0n;
 
     console.log(`${TAG} 💰 Getting Application Balance`, {
@@ -1894,10 +1894,15 @@ export class Store<TState extends object>
       this.pendingContractType,
       this.pendingSchemaAppId,
     ].filter((pending) => pending !== null).length;
+    // The calls of a list buy the opcodes that they need with inner
+    // transactions, and a group takes only so many: no group holds list
+    // calls that need more than one group can buy.
     const chunks = planGroups(
       writes,
       (needsFunding ? 1 : 0) + pendingContractCalls,
       needsReclaim ? 1 : 0,
+      (write) => ("op" in write ? write.op.cost : 0),
+      ENGINE_GROUP_COST,
     );
 
     // Save State On-Chain: collect every confirmed txId so adapters can
@@ -1911,7 +1916,7 @@ export class Store<TState extends object>
         atc.addPayment({
           sender: this.deployer!,
           receiver: this.client!.appAddress,
-          amount: requiredMbr - balance,
+          amount: fundedMbr - balance,
         });
       }
       // Atomically push any pending contract-descriptor changes as
@@ -1924,11 +1929,7 @@ export class Store<TState extends object>
       }
       for (const write of chunk) {
         if ("op" in write) {
-          this._appendListCall(atc, write.path, write.op);
-          continue;
-        }
-        if ("blobOp" in write) {
-          this._appendBlobCall(atc, write.path, write.blobOp);
+          this._appendListCall(atc, write.op);
           continue;
         }
         const { path, data } = write;
@@ -2054,147 +2055,25 @@ export class Store<TState extends object>
     }
   }
 
-  /** Add one call of a record list plan to `atc`. */
-  private _appendListCall(
-    atc: TransactionComposer,
-    path: string,
-    op: ListOp,
-  ): void {
+  /**
+   * Add one call of a list plan or of a blob plan to `atc`. Every layout is
+   * the same six calls of the list engine; the call names its list by the
+   * stem of its box names.
+   */
+  private _appendListCall(atc: TransactionComposer, op: ListOp): void {
     const common = {
       boxes: op.boxNames.map((name) => ({ appIndex: 0, name })),
       sender: this.deployer!,
     };
     const params = this.client!.params;
-    if (op.layout === "packedlist") {
-      switch (op.kind) {
-        case "create":
-          atc.addMethodCall(
-            params.packedlist_create({
-              args: {
-                path,
-                record_size: BigInt(op.recordSize),
-                record_type: op.recordType,
-              },
-              ...common,
-            }),
-          );
-          break;
-        case "append":
-          atc.addMethodCall(
-            params.packedlist_append({
-              args: { path, records: op.records },
-              ...common,
-            }),
-          );
-          break;
-        case "set":
-          atc.addMethodCall(
-            params.packedlist_set({
-              args: { path, index: BigInt(op.index), record: op.record },
-              ...common,
-            }),
-          );
-          break;
-        case "remove":
-          atc.addMethodCall(
-            params.packedlist_remove({
-              args: { path, index: BigInt(op.index) },
-              ...common,
-            }),
-          );
-          break;
-        case "trim":
-          atc.addMethodCall(
-            params.packedlist_trim({
-              args: { path, boxes: BigInt(op.boxes) },
-              ...common,
-            }),
-          );
-          break;
-        case "drop":
-          atc.addMethodCall(
-            params.packedlist_drop({
-              args: { path, boxes: BigInt(op.boxes) },
-              ...common,
-            }),
-          );
-          break;
-      }
-      return;
-    }
-    if (op.layout === "orderedlist") {
-      switch (op.kind) {
-        case "create":
-          atc.addMethodCall(
-            params.orderedlist_create({
-              args: {
-                path,
-                record_size: BigInt(op.recordSize),
-                record_type: op.recordType,
-              },
-              ...common,
-            }),
-          );
-          break;
-        case "insert":
-          atc.addMethodCall(
-            params.orderedlist_insert({
-              args: {
-                path,
-                pos: BigInt(op.pos),
-                records: op.records,
-                reuse: op.reuse,
-              },
-              ...common,
-            }),
-          );
-          break;
-        case "set":
-          atc.addMethodCall(
-            params.orderedlist_set({
-              args: { path, id: BigInt(op.id), record: op.record },
-              ...common,
-            }),
-          );
-          break;
-        case "remove":
-          atc.addMethodCall(
-            params.orderedlist_remove({
-              args: { path, pos: BigInt(op.pos), n: BigInt(op.count) },
-              ...common,
-            }),
-          );
-          break;
-        case "move":
-          atc.addMethodCall(
-            params.orderedlist_move({
-              args: {
-                path,
-                from: BigInt(op.from),
-                to: BigInt(op.to),
-                n: BigInt(op.count),
-              },
-              ...common,
-            }),
-          );
-          break;
-        case "drop":
-          atc.addMethodCall(
-            params.orderedlist_drop({
-              args: { path, max_boxes: BigInt(op.boxes) },
-              ...common,
-            }),
-          );
-          break;
-      }
-      return;
-    }
+    const name = op.stem;
     switch (op.kind) {
       case "create":
         atc.addMethodCall(
           params.list_create({
             args: {
-              path,
+              name,
+              item_size: BigInt(op.itemSize),
               record_size: BigInt(op.recordSize),
               record_type: op.recordType,
             },
@@ -2202,10 +2081,31 @@ export class Store<TState extends object>
           }),
         );
         break;
-      case "append":
+      case "insert":
         atc.addMethodCall(
-          params.list_append({
-            args: { path, records: op.records },
+          params.list_insert({
+            args: {
+              name,
+              page: BigInt(op.page),
+              fresh: op.fresh,
+              offset: BigInt(op.offset),
+              items: op.items,
+              records: op.records,
+            },
+            ...common,
+          }),
+        );
+        break;
+      case "remove":
+        atc.addMethodCall(
+          params.list_remove({
+            args: {
+              name,
+              page: BigInt(op.page),
+              offset: BigInt(op.offset),
+              n: BigInt(op.n),
+              ids: op.ids,
+            },
             ...common,
           }),
         );
@@ -2213,69 +2113,27 @@ export class Store<TState extends object>
       case "set":
         atc.addMethodCall(
           params.list_set({
-            args: { path, index: BigInt(op.index), record: op.record },
-            ...common,
-          }),
-        );
-        break;
-      case "delete":
-        atc.addMethodCall(
-          params.list_delete({
-            args: { path, index: BigInt(op.index) },
-            ...common,
-          }),
-        );
-        break;
-      case "drop":
-        atc.addMethodCall(
-          params.list_drop({
-            args: { path, boxes: BigInt(op.boxes) },
-            ...common,
-          }),
-        );
-        break;
-    }
-  }
-
-  private _appendBlobCall(
-    atc: TransactionComposer,
-    path: string,
-    op: BlobOp,
-  ): void {
-    const common = {
-      boxes: op.boxNames.map((name) => ({ appIndex: 0, name })),
-      sender: this.deployer!,
-    };
-    const params = this.client!.params;
-    switch (op.kind) {
-      case "create":
-        atc.addMethodCall(
-          params.blob_create({
-            args: { path, chunk_size: BigInt(op.chunkSize) },
-            ...common,
-          }),
-        );
-        break;
-      case "append":
-        atc.addMethodCall(
-          params.blob_append({ args: { path, data: op.bytes }, ...common }),
-        );
-        break;
-      case "write":
-        atc.addMethodCall(
-          params.blob_write({
-            args: { path, offset: BigInt(op.offset), data: op.bytes },
-            ...common,
-          }),
-        );
-        break;
-      case "truncate":
-        atc.addMethodCall(
-          params.blob_truncate({
             args: {
-              path,
-              length: BigInt(op.length),
-              max_boxes: BigInt(op.boxes),
+              name,
+              page: BigInt(op.page),
+              at: BigInt(op.at),
+              data: op.data,
+            },
+            ...common,
+          }),
+        );
+        break;
+      case "move":
+        atc.addMethodCall(
+          params.list_move({
+            args: {
+              name,
+              from_page: BigInt(op.fromPage),
+              from_offset: BigInt(op.fromOffset),
+              n: BigInt(op.n),
+              to_page: BigInt(op.toPage),
+              to_fresh: op.toFresh,
+              to_offset: BigInt(op.toOffset),
             },
             ...common,
           }),
@@ -2283,8 +2141,8 @@ export class Store<TState extends object>
         break;
       case "drop":
         atc.addMethodCall(
-          params.blob_drop({
-            args: { path, max_boxes: BigInt(op.boxes) },
+          params.list_drop({
+            args: { name, max_boxes: BigInt(op.maxBoxes) },
             ...common,
           }),
         );
@@ -2413,7 +2271,7 @@ export class Store<TState extends object>
             await readBlob(this.algod!, this.client!.appId, key),
             value === undefined ? null : new TextEncoder().encode(value),
           );
-          for (const op of plan.ops) this._appendBlobCall(atc, key, op);
+          for (const op of plan.ops) this._appendListCall(atc, op);
           continue;
         }
         if (this.schema?.packed(key)) {
@@ -2432,7 +2290,7 @@ export class Store<TState extends object>
               : encodeRecords(this.schema, key, value as unknown[]),
             shape,
           );
-          for (const op of plan.ops) this._appendListCall(atc, key, op);
+          for (const op of plan.ops) this._appendListCall(atc, op);
           continue;
         }
         if (value === undefined) {
@@ -2557,32 +2415,16 @@ export class Store<TState extends object>
               found.layout,
             );
             if (!list) continue;
-            const shape =
-              list.layout === "packedlist"
-                ? {
-                    layout: list.layout,
-                    recordSize: list.meta.valueSize,
-                    recordType: list.meta.valueSchema,
-                  }
-                : {
-                    layout: list.layout,
-                    recordSize: list.meta.recordSize,
-                    recordType: list.meta.recordType,
-                  };
-            const plan = planList(found.path, list, null, shape);
+            const plan = planList(found.path, list, null, listShape(list));
             for (const op of plan.ops) {
-              removals.push((composer) =>
-                this._appendListCall(composer, found.path, op),
-              );
+              removals.push((composer) => this._appendListCall(composer, op));
             }
           } else if (found.kind === "blob-meta") {
             const current = await readBlob(this.algod, appId, found.path);
             if (!current) continue;
             const plan = planBlob(found.path, current, null);
             for (const op of plan.ops) {
-              removals.push((composer) =>
-                this._appendBlobCall(composer, found.path, op),
-              );
+              removals.push((composer) => this._appendListCall(composer, op));
             }
           } else if (found.kind === "unknown") {
             throw new Error(

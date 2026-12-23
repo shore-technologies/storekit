@@ -20,9 +20,10 @@
  * listener follow a store without the Crate ABI, and let a reader check a
  * replayed write against what the contract logged.
  *
- * Record lists ({@link replayLists}, {@link fetchListsAtRound}): Superbox
- * arrays are replayed from `list_*` calls, or fetched at a round. PackedList
- * arrays are not replayed by this module; read their current boxes from algod.
+ * Record lists and blobs ({@link replayLists}, {@link fetchListsAtRound}):
+ * every list layout and every blob is one list engine in the contract, so
+ * all of them are replayed from the `list_*` calls with the model of that
+ * engine in `@store-kit/objects`, or fetched at a round.
  *
  * Detection ({@link inspectStoreApp}): a store declares itself with the
  * `protocol` global (`storekit/1`); older stores are inferred from the ABI
@@ -41,16 +42,23 @@
  */
 import algosdk from "algosdk";
 import { sha256 } from "js-sha256";
-import { PREFIX, SUPERBOX_PREFIX } from "@store-kit/objects";
 import {
+  BLOB_PREFIX,
+  LIST_PREFIX,
+  PREFIX,
+  applyEngineOp,
   assemble,
   classifyBoxName,
+  cloneEngineList,
   decodeBoxValue,
-  decodeListMeta,
   decodeRecords,
+  engineItems,
+  listRecords,
+  readEngineList,
   setIn,
   toSegments,
 } from "@store-kit/objects";
+import type { EngineCall, EngineList } from "@store-kit/objects";
 import type { CompiledSchema } from "@store-kit/objects/schema";
 
 /** Value of the `protocol` global state key of a StoreKit store. */
@@ -72,10 +80,11 @@ export const STORE_METHODS = {
   set_contract_type: "set_contract_type(byte[])void",
   set_schema_app_id: "set_schema_app_id(uint64)void",
   reclaim: "reclaim(uint64)void",
-  list_create: "list_create(string,uint64,string)void",
-  list_append: "list_append(string,byte[])uint64",
-  list_set: "list_set(string,uint64,byte[])void",
-  list_delete: "list_delete(string,uint64)uint64",
+  list_create: "list_create(string,uint64,uint64,string)void",
+  list_insert: "list_insert(string,uint64,bool,uint64,byte[],byte[])void",
+  list_remove: "list_remove(string,uint64,uint64,uint64,byte[])void",
+  list_set: "list_set(string,uint64,uint64,byte[])void",
+  list_move: "list_move(string,uint64,uint64,uint64,uint64,bool,uint64)void",
   list_drop: "list_drop(string,uint64)uint64",
 } as const;
 export type StoreMethod = keyof typeof STORE_METHODS;
@@ -176,15 +185,12 @@ export type StoreOp =
   | { kind: "meta"; field: "schema_app_id"; value: bigint }
   | { kind: "reclaim"; amount: bigint }
   | {
-      kind: "list_create";
-      path: string;
-      recordSize: number;
-      recordType: string;
-    }
-  | { kind: "list_append"; path: string; records: Uint8Array }
-  | { kind: "list_set"; path: string; index: number; record: Uint8Array }
-  | { kind: "list_delete"; path: string; index: number }
-  | { kind: "list_drop"; path: string; boxes: number };
+      /** A call of the list engine: a record list or a blob. */
+      kind: "list";
+      /** Box-name stem of the list: its prefix and its path. */
+      stem: string;
+      call: EngineCall;
+    };
 
 /** A store operation and where it happened on chain. */
 export interface StoreMutation {
@@ -257,7 +263,7 @@ export const isWrite = (op: StoreOp) =>
   op.kind === "remove" ||
   op.kind === "delete" ||
   op.kind === "create" ||
-  op.kind.startsWith("list_");
+  op.kind === "list";
 
 // --- ABI argument decoding ------------------------------------------------------------
 
@@ -276,7 +282,18 @@ function uint64(arg: Uint8Array | undefined): bigint {
   return arg.reduce((n, b) => (n << 8n) | BigInt(b), 0n);
 }
 
+function bool(arg: Uint8Array | undefined): boolean {
+  if (!arg || arg.length !== 1) throw new Error("malformed ABI bool argument");
+  return (arg[0] & 0x80) !== 0;
+}
+
 const utf8 = (b: Uint8Array) => new TextDecoder().decode(b);
+
+const listCall = (args: Uint8Array[], call: EngineCall): StoreOp => ({
+  kind: "list",
+  stem: utf8(dynBytes(args[1])),
+  call,
+});
 
 /**
  * Decode one call to a store from its application args and on-completion.
@@ -334,37 +351,51 @@ export function decodeStoreCall(
     case "reclaim":
       return { kind: "reclaim", amount: uint64(args[1]) };
     case "list_create":
-      return {
-        kind: "list_create",
-        path: utf8(dynBytes(args[1])),
-        recordSize: Number(uint64(args[2])),
-        recordType: utf8(dynBytes(args[3])),
-      };
-    case "list_append":
-      return {
-        kind: "list_append",
-        path: utf8(dynBytes(args[1])),
-        records: dynBytes(args[2]),
-      };
+      return listCall(args, {
+        kind: "create",
+        itemSize: Number(uint64(args[2])),
+        recordSize: Number(uint64(args[3])),
+        recordType: utf8(dynBytes(args[4])),
+      });
+    case "list_insert":
+      return listCall(args, {
+        kind: "insert",
+        page: Number(uint64(args[2])),
+        fresh: bool(args[3]),
+        offset: Number(uint64(args[4])),
+        items: dynBytes(args[5]),
+        records: dynBytes(args[6]),
+      });
+    case "list_remove":
+      return listCall(args, {
+        kind: "remove",
+        page: Number(uint64(args[2])),
+        offset: Number(uint64(args[3])),
+        n: Number(uint64(args[4])),
+        ids: dynBytes(args[5]),
+      });
     case "list_set":
-      return {
-        kind: "list_set",
-        path: utf8(dynBytes(args[1])),
-        index: Number(uint64(args[2])),
-        record: dynBytes(args[3]),
-      };
-    case "list_delete":
-      return {
-        kind: "list_delete",
-        path: utf8(dynBytes(args[1])),
-        index: Number(uint64(args[2])),
-      };
+      return listCall(args, {
+        kind: "set",
+        page: Number(uint64(args[2])),
+        at: Number(uint64(args[3])),
+        data: dynBytes(args[4]),
+      });
+    case "list_move":
+      return listCall(args, {
+        kind: "move",
+        fromPage: Number(uint64(args[2])),
+        fromOffset: Number(uint64(args[3])),
+        n: Number(uint64(args[4])),
+        toPage: Number(uint64(args[5])),
+        toFresh: bool(args[6]),
+        toOffset: Number(uint64(args[7])),
+      });
     case "list_drop":
-      return {
-        kind: "list_drop",
-        path: utf8(dynBytes(args[1])),
-        boxes: Number(uint64(args[2])),
-      };
+      return listCall(args, {
+        kind: "drop",
+        maxBoxes: Number(uint64(args[2])),
+      });
     default:
       return null;
   }
@@ -573,124 +604,38 @@ export function replay(
 // --- Record lists ----------------------------------------------------------------------------
 
 /**
- * A record list as the contract keeps it: the bytes of each data box. A
- * box that was emptied stays in the list of boxes with no bytes.
+ * The lists of a store by the stem of their box names: the prefix of the
+ * layout and the path, as in `s_bear.sightings` or `b_bear.story`. A list
+ * is held as the contract holds it, pages and slots, so its boxes and its
+ * deposit can be worked out as well as its records.
  */
-export interface StoreList {
-  recordSize: number;
-  recordType: string;
-  /** Largest size of a data box. */
-  maxBoxSize: number;
-  boxes: Uint8Array[];
-}
-
-/** Record lists by store path. */
-export type StoreLists = Map<string, StoreList>;
-
-/** Size of the data boxes that the Crate contract creates. */
-const LIST_BOX_SIZE = 2048;
-
-/** Every record of a list, in order, one after the other. */
-export function listBytes(list: StoreList): Uint8Array {
-  const out = new Uint8Array(list.boxes.reduce((n, box) => n + box.length, 0));
-  let at = 0;
-  for (const box of list.boxes) {
-    out.set(box, at);
-    at += box.length;
-  }
-  return out;
-}
-
-/** The box of record `index` and the offset of the record in it. */
-function locate(list: StoreList, index: number): [number, number] | null {
-  let at = index * list.recordSize;
-  for (let box = 0; box < list.boxes.length; box++) {
-    if (at < list.boxes[box].length) return [box, at];
-    at -= list.boxes[box].length;
-  }
-  return null;
-}
+export type StoreLists = Map<string, EngineList>;
 
 /**
- * Apply one operation to record lists (in place), the way the contract
- * does: an append fills the last data box and then new ones, a delete
- * shortens the box of its record, a drop empties data boxes from the last.
- * An operation that the contract would have refused is ignored; a
- * confirmed call was not refused.
+ * Apply one operation to the lists (in place), the way the contract does.
+ * An operation that the contract would have refused is ignored; a confirmed
+ * call was not refused.
  */
 export function applyListOp(lists: StoreLists, op: StoreOp): void {
   if (op.kind === "create" || op.kind === "delete") {
     lists.clear();
     return;
   }
-  if (!op.kind.startsWith("list_")) return;
-  const { path } = op as Extract<StoreOp, { path: string }>;
-  if (op.kind === "list_create") {
-    if (!lists.has(path)) {
-      lists.set(path, {
-        recordSize: op.recordSize,
-        recordType: op.recordType,
-        maxBoxSize: LIST_BOX_SIZE,
-        boxes: [],
-      });
-    }
+  if (op.kind !== "list") return;
+  const current = lists.get(op.stem);
+  let after: EngineList | null;
+  try {
+    // On a copy: a refused call may have changed part of the list.
+    after = applyEngineOp(
+      current ? cloneEngineList(current) : null,
+      op.stem,
+      op.call,
+    ).list;
+  } catch {
     return;
   }
-  const list = lists.get(path);
-  if (!list) return;
-  const size = list.recordSize;
-  switch (op.kind) {
-    case "list_append": {
-      const capacity = list.maxBoxSize - (list.maxBoxSize % size);
-      let box = Math.max(list.boxes.length - 1, 0);
-      let at = 0;
-      while (at < op.records.length) {
-        const held = list.boxes[box] ?? new Uint8Array();
-        const room = capacity - held.length;
-        if (room >= size) {
-          const taken = Math.min(room, op.records.length - at);
-          const grown = new Uint8Array(held.length + taken);
-          grown.set(held);
-          grown.set(op.records.subarray(at, at + taken), held.length);
-          list.boxes[box] = grown;
-          at += taken;
-        }
-        box++;
-      }
-      break;
-    }
-    case "list_set": {
-      const found = locate(list, op.index);
-      if (!found) break;
-      const [box, at] = found;
-      const changed = list.boxes[box].slice();
-      changed.set(op.record, at);
-      list.boxes[box] = changed;
-      break;
-    }
-    case "list_delete": {
-      const found = locate(list, op.index);
-      if (!found) break;
-      const [box, at] = found;
-      const held = list.boxes[box];
-      const shorter = new Uint8Array(held.length - size);
-      shorter.set(held.subarray(0, at));
-      shorter.set(held.subarray(at + size), at);
-      list.boxes[box] = shorter;
-      break;
-    }
-    case "list_drop": {
-      let left = op.boxes;
-      for (let box = list.boxes.length - 1; box >= 0 && left > 0; box--) {
-        if (list.boxes[box].length > 0) {
-          list.boxes[box] = new Uint8Array();
-          left--;
-        }
-      }
-      if (list.boxes.every((box) => box.length === 0)) lists.delete(path);
-      break;
-    }
-  }
+  if (after) lists.set(op.stem, after);
+  else lists.delete(op.stem);
 }
 
 /** The store's record lists after the selected prefix of its history. */
@@ -747,17 +692,45 @@ export function stateFromBoxes<T = Record<string, unknown>>(
   opts: { schema?: CompiledSchema | null; lists?: StoreLists } = {},
 ): T {
   const state = fieldsFromBoxes<T>(boxes, opts);
-  // A record list is an array of the state when the schema knows its path.
-  for (const [path, list] of opts.lists ?? []) {
-    if (opts.schema?.packed(path)) {
-      setIn(
-        state as object,
-        toSegments(path),
-        decodeRecords(opts.schema, path, listBytes(list)),
+  const schema = opts.schema;
+  if (!schema || !opts.lists) return state;
+  // A record list is an array of the state, and a blob a string, when the
+  // schema knows its path. A list that is being dropped is not read, and a
+  // list in the layout of the schema goes before one in another layout.
+  const found = new Map<string, unknown>();
+  for (const [stem, list] of opts.lists) {
+    if (list.dropping) continue;
+    const name = classifyBoxName(`${stem}.meta`);
+    if (name.kind === "blob-meta" && schema.blob(name.path)) {
+      found.set(name.path, new TextDecoder().decode(engineItems(list)));
+    } else if (name.kind === "list-meta") {
+      const shape = schema.packed(name.path);
+      if (!shape) continue;
+      if (found.has(name.path) && shape.layout !== name.layout) continue;
+      const records = listRecords({ layout: name.layout, list });
+      if (records.some((record) => record.length !== shape.recordSize)) {
+        continue;
+      }
+      found.set(
+        name.path,
+        decodeRecords(schema, name.path, joinBytes(records)),
       );
     }
   }
+  for (const [path, value] of found) {
+    setIn(state as object, toSegments(path), value);
+  }
   return state;
+}
+
+function joinBytes(parts: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
 }
 
 function fieldsFromBoxes<T>(
@@ -954,8 +927,9 @@ export async function fetchBoxesAtRound(
 }
 
 /**
- * The store's Superbox record lists at the end of `round`, read from algod
- * like {@link fetchBoxesAtRound}: the boxes whose names start with `s_`.
+ * The store's record lists and blobs at the end of `round`, read from algod
+ * like {@link fetchBoxesAtRound}: the boxes whose names start with the
+ * prefix of a list layout or of a blob.
  */
 export async function fetchListsAtRound(
   ep: AlgodEndpoint,
@@ -963,46 +937,51 @@ export async function fetchListsAtRound(
   round: bigint,
   opts: { signal?: AbortSignal; pageSize?: number } = {},
 ): Promise<StoreLists> {
-  const metas = new Map<string, ReturnType<typeof decodeListMeta>>();
-  const data = new Map<string, Map<number, Uint8Array>>();
-  const prefix = `b64:${b64(new TextEncoder().encode(SUPERBOX_PREFIX))}`;
-  let next: string | undefined;
-  do {
-    const q = new URLSearchParams({
-      round: round.toString(),
-      include: "values",
-      prefix,
-      limit: String(opts.pageSize ?? 1000),
-    });
-    if (next) q.set("next", next);
-    const page = await getJson(
-      ep,
-      `/v2/applications/${appId}/boxes?${q}`,
-      opts.signal,
-    );
-    for (const box of page.boxes ?? []) {
-      const found = classifyBoxName(toBytes(box.name));
-      const value = toBytes(box.value ?? "");
-      if (found.kind === "list-meta" && found.layout === "superbox") {
-        metas.set(found.path, decodeListMeta(value));
-      } else if (found.kind === "list-data" && found.layout === "superbox") {
-        if (!data.has(found.path)) data.set(found.path, new Map());
-        data.get(found.path)!.set(found.box, value);
+  const values = new Map<string, Uint8Array>();
+  for (const stemPrefix of [...Object.values(LIST_PREFIX), BLOB_PREFIX]) {
+    const prefix = `b64:${b64(new TextEncoder().encode(stemPrefix))}`;
+    let next: string | undefined;
+    do {
+      const q = new URLSearchParams({
+        round: round.toString(),
+        include: "values",
+        prefix,
+        limit: String(opts.pageSize ?? 1000),
+      });
+      if (next) q.set("next", next);
+      const page = await getJson(
+        ep,
+        `/v2/applications/${appId}/boxes?${q}`,
+        opts.signal,
+      );
+      for (const box of page.boxes ?? []) {
+        values.set(utf8(toBytes(box.name)), toBytes(box.value ?? ""));
       }
-    }
-    next = page["next-token"] || undefined;
-  } while (next);
+      next = page["next-token"] || undefined;
+    } while (next);
+  }
 
+  // The boxes of the round, read the way the boxes of the head are.
+  const atRound = {
+    getApplicationBoxes: () => {
+      throw new Error("the boxes of a round are not listed again");
+    },
+    getApplicationBoxByName: (_appId: bigint, name: Uint8Array) => ({
+      do: async () => {
+        const value = values.get(utf8(name));
+        if (!value)
+          throw Object.assign(new Error("box not found"), { status: 404 });
+        return { value };
+      },
+    }),
+  };
   const lists: StoreLists = new Map();
-  for (const [path, meta] of metas) {
-    lists.set(path, {
-      recordSize: meta.recordSize,
-      recordType: meta.recordType,
-      maxBoxSize: meta.maxBoxSize,
-      boxes: meta.boxByteLengths.map(
-        (_length, box) => data.get(path)?.get(box) ?? new Uint8Array(),
-      ),
-    });
+  for (const name of values.keys()) {
+    const found = classifyBoxName(name);
+    if (found.kind !== "list-meta" && found.kind !== "blob-meta") continue;
+    const stem = name.slice(0, -".meta".length);
+    const list = await readEngineList(atRound, appId, stem);
+    if (list) lists.set(stem, list);
   }
   return lists;
 }
