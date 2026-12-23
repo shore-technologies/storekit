@@ -214,6 +214,18 @@ describe("Store deployment lifecycle", () => {
     expect(chain.groups[1]).toEqual(["set_foreign_reads true"]);
   });
 
+  test("setting foreign reads off before deploy does not send a redundant call", async () => {
+    const chain = mockChain();
+    const store = connect({ count: 1 }, { foreignReads: false });
+    store.setForeignReads(false);
+    await store.init("bears");
+    await store.save();
+
+    expect(chain.groups).toEqual([
+      ["pay", "set_contract_name bears", "set count"],
+    ]);
+  });
+
   test("the first save creates the application, then writes; the second only writes", async () => {
     const chain = mockChain();
     const store = connect(

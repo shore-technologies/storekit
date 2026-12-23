@@ -797,11 +797,12 @@ export class Store<TState extends object>
 
   /** Queue the Crate's AVM 13 foreign-box-read application parameter. */
   setForeignReads(enabled: boolean): this {
-    if (this.foreignReads === enabled && this.pendingForeignReads === enabled) {
+    const pending = this.client ? enabled : null;
+    if (this.foreignReads === enabled && this.pendingForeignReads === pending) {
       return this;
     }
     this.foreignReads = enabled;
-    this.pendingForeignReads = enabled;
+    this.pendingForeignReads = pending;
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
     return this;
