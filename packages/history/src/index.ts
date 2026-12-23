@@ -76,6 +76,9 @@ export const STORE_METHODS = {
   remove: "remove(string)void",
   get: "get(string)string",
   get_bytes: "get_bytes(string)byte[]",
+  set_schema: "set_schema(byte[32],byte[])void",
+  append_schema: "append_schema(byte[32],byte[])void",
+  remove_schema: "remove_schema(byte[32])void",
   set_foreign_reads: "set_foreign_reads(bool)void",
   set_version: "set_version(string,byte[])void",
   get_version: "get_version(string)byte[]",
@@ -191,6 +194,12 @@ export type StoreOp =
   | { kind: "meta"; field: "schema_hash"; value: Uint8Array }
   | { kind: "meta"; field: "foreign_reads"; value: boolean }
   | { kind: "version"; tag: string; hash: Uint8Array | null }
+  | {
+      kind: "schema";
+      hash: Uint8Array;
+      document: Uint8Array | null;
+      append?: boolean;
+    }
   | { kind: "reclaim"; amount: bigint }
   | {
       /** A call of the list engine: a record list or a blob. */
@@ -271,7 +280,8 @@ export const isWrite = (op: StoreOp) =>
   op.kind === "remove" ||
   op.kind === "delete" ||
   op.kind === "create" ||
-  op.kind === "list";
+  op.kind === "list" ||
+  op.kind === "schema";
 
 // --- ABI argument decoding ------------------------------------------------------------
 
@@ -334,6 +344,21 @@ export function decodeStoreCall(
         value: dynBytes(args[2]),
         encoding: "bytes",
       };
+    case "set_schema":
+      return {
+        kind: "schema",
+        hash: args[1]!,
+        document: dynBytes(args[2]),
+      };
+    case "append_schema":
+      return {
+        kind: "schema",
+        hash: args[1]!,
+        document: dynBytes(args[2]),
+        append: true,
+      };
+    case "remove_schema":
+      return { kind: "schema", hash: args[1]!, document: null };
     case "concat":
       return {
         kind: "concat",
@@ -579,6 +604,8 @@ export interface StoreMeta {
   schemaHash?: Uint8Array;
   foreignReads?: boolean;
   versions?: Record<string, Uint8Array>;
+  /** Content-addressed schema documents, keyed by layout-hash hex. */
+  schemas?: Record<string, Uint8Array>;
 }
 
 export interface ReplayUntil {
@@ -698,6 +725,7 @@ export function replayMeta(
         schemaHash: new Uint8Array(),
         foreignReads: false,
         versions: {},
+        schemas: {},
       });
     } else if (op.kind === "delete") {
       Object.assign(meta, { exists: false, deletedRound: round });
@@ -711,6 +739,20 @@ export function replayMeta(
       meta.versions ??= {};
       if (op.hash) meta.versions[op.tag] = op.hash;
       else delete meta.versions[op.tag];
+    } else if (op.kind === "schema") {
+      meta.schemas ??= {};
+      const key = hex(op.hash);
+      if (op.document === null) {
+        delete meta.schemas[key];
+      } else if (op.append) {
+        const previous = meta.schemas[key] ?? new Uint8Array();
+        const joined = new Uint8Array(previous.length + op.document.length);
+        joined.set(previous);
+        joined.set(op.document, previous.length);
+        meta.schemas[key] = joined;
+      } else {
+        meta.schemas[key] = op.document;
+      }
     }
   }
   return meta;

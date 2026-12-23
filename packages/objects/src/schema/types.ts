@@ -37,6 +37,8 @@ export type StoreBoxStrategy = "whole" | "leaves" | "blob";
 export interface JSONSchemaBase {
   /** Optional vendor extension controlling box granularity for this subtree. */
   "x-storekit-box"?: StoreBoxStrategy;
+  /** Store this field as the application id of a separately managed object. */
+  "x-storekit-link"?: true;
   /** Free-form description; unused at encode time. */
   description?: string;
   /** Free-form title; unused at encode time. */
@@ -52,6 +54,7 @@ export interface JSONSchemaBase {
 
 export interface JSONSchemaRef extends JSONSchemaBase {
   $ref: string;
+  "x-storekit-link"?: true;
   type?: never;
   properties?: never;
   items?: never;
@@ -108,10 +111,18 @@ export interface JSONSchemaObject extends JSONSchemaBase {
   type: "object";
   properties: Record<string, JSONSchema>;
   required?: string[];
+  "x-storekit-link"?: true;
+}
+
+/** A link without an inline or referenced object shape. */
+export interface JSONSchemaLink extends JSONSchemaBase {
+  "x-storekit-link": true;
+  type?: never;
 }
 
 export type JSONSchema =
   | JSONSchemaRef
+  | JSONSchemaLink
   | JSONSchemaInteger
   | JSONSchemaBoolean
   | JSONSchemaString
@@ -140,6 +151,8 @@ export interface CompiledScalar extends CompiledNodeBase {
   kind: "uint" | "bool";
   /** Bit width for `uint`. */
   bits?: number;
+  /** Link metadata for a uint64 application id. */
+  link?: { schema: JSONSchema | null };
 }
 
 export interface CompiledString extends CompiledNodeBase {

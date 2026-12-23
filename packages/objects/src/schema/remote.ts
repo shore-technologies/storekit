@@ -1,7 +1,6 @@
 import { base64ToBytes, type Algodv2 } from "algosdk";
 
-import { fromBoxes } from "../state.js";
-import type { BoxReader } from "../state.js";
+import { schemaBoxName } from "../packed.js";
 import { resolveLocalRef } from "./compile.js";
 import { layoutHashHex } from "./hash.js";
 import type { JSONSchema } from "./types.js";
@@ -24,6 +23,7 @@ export type SchemaPin = string | Uint8Array;
 
 interface CachedSchema {
   document: JSONSchema;
+  hash: string;
 }
 
 const schemaCaches = new WeakMap<Algodv2, Map<string, Promise<CachedSchema>>>();
@@ -64,7 +64,7 @@ export async function fetchSchema(
   appId: bigint,
   pin?: SchemaPin,
 ): Promise<JSONSchema> {
-  const cached = await readSchema(algod, appId);
+  const cached = await readSchema(algod, appId, pin);
   const resolved = (await walk(
     cached.document,
     cached.document,
@@ -73,14 +73,19 @@ export async function fetchSchema(
     true,
   )) as JSONSchema;
   const actualHash = layoutHashHex(resolved);
-  const expectedHash =
-    pin === undefined
-      ? await readGlobalLayoutHash(algod, appId)
-      : await resolvePinHash(algod, appId, pin);
-  if (expectedHash && expectedHash !== actualHash) {
-    throw new SchemaPinError(appId, expectedHash, actualHash);
+  if (cached.hash !== actualHash) {
+    throw new SchemaPinError(appId, cached.hash, actualHash);
   }
   return resolved;
+}
+
+/** Read the authored schema document stored at its layout-hash box. */
+export async function readSchemaDocument(
+  algod: Algodv2,
+  appId: bigint,
+  pin?: SchemaPin,
+): Promise<JSONSchema> {
+  return (await readSchema(algod, appId, pin)).document;
 }
 
 async function walk(
@@ -105,7 +110,7 @@ async function walk(
       if (stack.includes(identity)) {
         throw new TypeError(`Cyclic StoreKit schema reference: ${node.$ref}`);
       }
-      const cached = await readSchema(algod, parsed.appId);
+      const cached = await readSchema(algod, parsed.appId, parsed.pin);
       const resolved = await walk(
         cached.document,
         cached.document,
@@ -114,13 +119,8 @@ async function walk(
         true,
       );
       const actualHash = layoutHashHex(resolved as JSONSchema);
-      const expectedHash = await expectedPinHash(
-        algod,
-        parsed.appId,
-        parsed.pin,
-      );
-      if (expectedHash && actualHash !== expectedHash) {
-        throw new SchemaPinError(parsed.appId, expectedHash, actualHash);
+      if (actualHash !== cached.hash) {
+        throw new SchemaPinError(parsed.appId, cached.hash, actualHash);
       }
       const target = parsed.pointer
         ? resolveLocalRef(parsed.pointer, resolved as JSONSchema)
@@ -178,6 +178,7 @@ function mergeRefSiblings(
     "default",
     "examples",
     "x-storekit-box",
+    "x-storekit-link",
   ]);
   const sibling = Object.keys(reference).find((key) => !allowed.has(key));
   if (sibling) {
@@ -191,6 +192,9 @@ function mergeRefSiblings(
   }
   if ("x-storekit-box" in reference) {
     out["x-storekit-box"] = reference["x-storekit-box"];
+  }
+  if ("x-storekit-link" in reference) {
+    out["x-storekit-link"] = reference["x-storekit-link"];
   }
   return out;
 }
@@ -207,50 +211,90 @@ function pinKey(pin: SchemaUriPin): string {
 async function readSchema(
   algod: Algodv2,
   appId: bigint,
+  pin?: SchemaPin | SchemaUriPin,
 ): Promise<CachedSchema> {
   const cache = cacheFor(algod);
-  const key = `${appId}:document`;
+  const hash = await resolvePinHash(algod, appId, pin);
+  const key = `${appId}:hash:${hash}`;
   let pending = cache.get(key);
   if (!pending) {
-    pending = fromBoxes(algod as unknown as BoxReader, appId).then(
-      (document) => ({ document: document as JSONSchema }),
-    );
+    pending = algod
+      .getApplicationBoxByName(appId, schemaBoxName(fromHex(hash)))
+      .do()
+      .then(({ value }) => {
+        let document: unknown;
+        try {
+          document = JSON.parse(new TextDecoder().decode(value));
+        } catch {
+          throw new TypeError(
+            `Schema app ${appId} has invalid JSON at d_${hash}`,
+          );
+        }
+        if (
+          !document ||
+          typeof document !== "object" ||
+          Array.isArray(document)
+        ) {
+          throw new TypeError(
+            `Schema app ${appId} has an invalid schema document at d_${hash}`,
+          );
+        }
+        return { document: document as JSONSchema, hash };
+      })
+      .catch(async (error) => {
+        if (isBoxNotFound(error)) {
+          const current = await readGlobalLayoutHash(algod, appId);
+          if (current && current !== hash) {
+            throw new SchemaPinError(appId, hash, current);
+          }
+        }
+        throw error;
+      });
     cache.set(key, pending);
     pending.catch(() => cache.delete(key));
   }
   return pending;
 }
 
-async function expectedPinHash(
-  algod: Algodv2,
-  appId: bigint,
-  pin: SchemaUriPin,
-): Promise<string | null> {
-  if (pin.kind === "current") return null;
-  if (pin.kind === "hash") return pin.value;
-  const box = await algod
-    .getApplicationBoxByName(appId, new TextEncoder().encode(`v_${pin.value}`))
-    .do();
-  if (box.value.length !== 32) {
-    throw new TypeError(
-      `Schema version '${pin.value}' must map to a 32-byte hash`,
-    );
-  }
-  return toHex(box.value);
+function isBoxNotFound(error: unknown): boolean {
+  return (
+    (typeof error === "object" &&
+      error !== null &&
+      "status" in error &&
+      error.status === 404) ||
+    /box not found/i.test(String(error))
+  );
 }
 
 async function resolvePinHash(
   algod: Algodv2,
   appId: bigint,
-  pin: SchemaPin,
+  pin?: SchemaPin | SchemaUriPin,
 ): Promise<string> {
-  if (pin instanceof Uint8Array) return toHex(pin);
-  if (/^[\da-fA-F]{64}$/.test(pin)) return pin.toLowerCase();
+  if (
+    pin === undefined ||
+    (!(pin instanceof Uint8Array) &&
+      typeof pin === "object" &&
+      pin.kind === "current")
+  ) {
+    const current = await readGlobalLayoutHash(algod, appId);
+    if (!current) throw new TypeError(`Schema app ${appId} has no schema_hash`);
+    return current;
+  }
+  if (pin instanceof Uint8Array) {
+    if (pin.length !== 32) throw new TypeError("A schema pin must be 32 bytes");
+    return toHex(pin);
+  }
+  if (typeof pin === "string" && /^[\da-fA-F]{64}$/.test(pin)) {
+    return pin.toLowerCase();
+  }
+  if (typeof pin === "object" && pin.kind === "hash") return pin.value;
+  const tag = typeof pin === "string" ? pin : pin.value;
   const box = await algod
-    .getApplicationBoxByName(appId, new TextEncoder().encode(`v_${pin}`))
+    .getApplicationBoxByName(appId, new TextEncoder().encode(`v_${tag}`))
     .do();
   if (box.value.length !== 32) {
-    throw new TypeError(`Schema version '${pin}' must map to a 32-byte hash`);
+    throw new TypeError(`Schema version '${tag}' must map to a 32-byte hash`);
   }
   return toHex(box.value);
 }
@@ -286,4 +330,12 @@ function toHex(bytes: Uint8Array): string {
   let hex = "";
   for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
   return hex;
+}
+
+function fromHex(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
 }

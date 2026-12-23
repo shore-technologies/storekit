@@ -275,8 +275,8 @@ export async function fromBoxesRaw(
     if (round !== undefined) request = request.round(round);
     const page = await request.do();
     round ??= page.round;
-    // List and blob boxes are decoded by their own readers below. The
-    // version tags of a schema app are not part of its document.
+    // List and blob boxes are decoded by their own readers below. Version
+    // tags and content-addressed schema documents are not user state.
     names.push(
       ...page.boxes
         .map((box) => box.name)
@@ -286,7 +286,8 @@ export async function fromBoxesRaw(
             !kind.startsWith("list-") &&
             kind !== "blob-meta" &&
             kind !== "blob-data" &&
-            kind !== "version"
+            kind !== "version" &&
+            kind !== "schema"
           );
         }),
     );

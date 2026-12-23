@@ -1,4 +1,4 @@
-import { PREFIX, VERSION_PREFIX } from "./constants.js";
+import { PREFIX, SCHEMA_PREFIX, VERSION_PREFIX } from "./constants.js";
 import { BLOB_PREFIX } from "./blob.js";
 import { LIST_PREFIX } from "./lists.js";
 import { decodeARC4, encodeARC4 } from "./schema/codec.js";
@@ -24,6 +24,8 @@ const LIST_SLOTS_INDEX = /\.slots\[(0|[1-9][0-9]*)\]$/;
 const LIST_PAGE_INDEX = /\[(0|[1-9][0-9]*)\]$/;
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+const schemaPrefixBytes = encoder.encode(SCHEMA_PREFIX);
 
 /**
  * What a box name is to a store: a field (`o_<path>`), a box of a record
@@ -33,6 +35,7 @@ const decoder = new TextDecoder();
 export type BoxNameKind =
   | { kind: "field"; path: string }
   | { kind: "version"; tag: string }
+  | { kind: "schema"; hash: Uint8Array }
   | { kind: "list-meta"; path: string; layout: StoreListLayout }
   | {
       kind: "list-data";
@@ -48,6 +51,14 @@ export type BoxNameKind =
 
 /** Tell the boxes of fields, of record lists and of blobs apart. */
 export function classifyBoxName(name: Uint8Array | string): BoxNameKind {
+  if (name instanceof Uint8Array) {
+    if (
+      name.length === schemaPrefixBytes.length + 32 &&
+      schemaPrefixBytes.every((byte, index) => name[index] === byte)
+    ) {
+      return { kind: "schema", hash: name.slice(schemaPrefixBytes.length) };
+    }
+  }
   const text = typeof name === "string" ? name : decoder.decode(name);
   if (text.startsWith(PREFIX)) {
     return { kind: "field", path: text.slice(PREFIX.length) };
@@ -93,6 +104,17 @@ export function classifyBoxName(name: Uint8Array | string): BoxNameKind {
     }
   }
   return { kind: "unknown" };
+}
+
+/** The content-addressed box name of a schema document. */
+export function schemaBoxName(hash: Uint8Array): Uint8Array {
+  if (hash.length !== 32) {
+    throw new TypeError("A schema box hash must be 32 bytes");
+  }
+  const name = new Uint8Array(schemaPrefixBytes.length + hash.length);
+  name.set(schemaPrefixBytes);
+  name.set(hash, schemaPrefixBytes.length);
+  return name;
 }
 
 // --- Records --------------------------------------------------------------

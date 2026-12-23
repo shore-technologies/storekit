@@ -68,6 +68,7 @@ export function compile(
       "default",
       "examples",
       "x-storekit-box",
+      "x-storekit-link",
     ]);
     const sibling = Object.keys(schema).find((key) => !allowed.has(key));
     if (sibling) {
@@ -83,13 +84,15 @@ export function compile(
         path,
       );
     }
-    const merged =
-      ref["x-storekit-box"] === undefined
-        ? target
-        : ({
-            ...target,
-            "x-storekit-box": ref["x-storekit-box"],
-          } as JSONSchema);
+    const merged = {
+      ...target,
+      ...(ref["x-storekit-box"] === undefined
+        ? {}
+        : { "x-storekit-box": ref["x-storekit-box"] }),
+      ...(ref["x-storekit-link"] === undefined
+        ? {}
+        : { "x-storekit-link": ref["x-storekit-link"] }),
+    } as JSONSchema;
     return compile(merged, {
       ...opts,
       path,
@@ -100,6 +103,31 @@ export function compile(
 
   const box: StoreBoxStrategy =
     schema["x-storekit-box"] ?? opts.inheritedBox ?? "leaves";
+  if (schema["x-storekit-link"] === true) {
+    if (schema.type !== undefined && schema.type !== "object") {
+      throw new SchemaCompileError(
+        "x-storekit-link is only supported on object schemas",
+        path,
+      );
+    }
+    if (schema.type === "object" && !schema.properties) {
+      throw new SchemaCompileError("object requires 'properties'", path);
+    }
+    const linkedSchema =
+      schema.type === "object" ? inlineLocalRefs(schema, root) : null;
+    if (linkedSchema)
+      delete (linkedSchema as { "x-storekit-link"?: true })["x-storekit-link"];
+    return {
+      kind: "uint",
+      bits: 64,
+      arc4: "uint64",
+      box,
+      link: { schema: linkedSchema },
+    };
+  }
+  if (schema.type === undefined) {
+    throw new SchemaCompileError("schema node requires 'type'", path);
+  }
   if (box === "blob" && schema.type !== "string") {
     throw new SchemaCompileError(
       'x-storekit-box: "blob" is only supported on string fields',
@@ -287,6 +315,65 @@ export function resolveLocalRef(
     );
   }
   return value as JSONSchema;
+}
+
+/** Expand local references in a schema fragment so it can compile alone. */
+export function inlineLocalRefs(
+  schema: JSONSchema,
+  root: JSONSchema = schema,
+  refStack: string[] = [],
+): JSONSchema {
+  if ("$ref" in schema) {
+    const allowed = new Set([
+      "$ref",
+      "title",
+      "description",
+      "default",
+      "examples",
+      "x-storekit-box",
+      "x-storekit-link",
+    ]);
+    const sibling = Object.keys(schema).find((key) => !allowed.has(key));
+    if (sibling) {
+      throw new SchemaCompileError(
+        `shape keyword '${sibling}' cannot be combined with '$ref'`,
+        "",
+      );
+    }
+    if (refStack.includes(schema.$ref)) {
+      throw new SchemaCompileError(
+        `cyclic '$ref' '${schema.$ref}' cannot be represented by ARC4`,
+        "",
+      );
+    }
+    const target = resolveLocalRef(schema.$ref, root);
+    const merged = {
+      ...target,
+      ...(schema["x-storekit-box"] === undefined
+        ? {}
+        : { "x-storekit-box": schema["x-storekit-box"] }),
+      ...(schema["x-storekit-link"] === undefined
+        ? {}
+        : { "x-storekit-link": schema["x-storekit-link"] }),
+    } as JSONSchema;
+    return inlineLocalRefs(merged, root, [...refStack, schema.$ref]);
+  }
+
+  if (!("type" in schema)) return schema;
+  const out = { ...schema } as Record<string, unknown>;
+  if (schema.type === "object") {
+    out.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, child]) => [
+        name,
+        inlineLocalRefs(child, root, refStack),
+      ]),
+    );
+  } else if (schema.type === "array") {
+    out.items = inlineLocalRefs(schema.items, root, refStack);
+  }
+  delete out.$defs;
+  delete out.definitions;
+  return out as unknown as JSONSchema;
 }
 
 /** Whether every value of the node has the same number of bytes. */

@@ -146,6 +146,12 @@ export class ChainAdapter implements RemoteAdapter {
             continue;
           }
 
+          if (store.contractType === "schema") {
+            await store.refreshSchemaDocument();
+            backoff = 1000;
+            continue;
+          }
+
           const remote = await this._readStable(session, event);
           if (this.session !== session || !remote) return;
           store.applyRemote(remote, {

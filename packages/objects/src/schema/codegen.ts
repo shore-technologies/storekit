@@ -135,6 +135,7 @@ export function toPuyaTs(
     name: string,
     stack: string[] = [],
   ): void => {
+    if (node["x-storekit-link"] === true) return;
     if ("$ref" in node) {
       if (stack.includes(node.$ref)) return;
       mapNames(resolveLocalRef(node.$ref, root), name, [...stack, node.$ref]);
@@ -162,6 +163,7 @@ export function toPuyaTs(
   }
 
   const typeOf = (node: JSONSchema, parent: string, field: string): string => {
+    if (node["x-storekit-link"] === true) return "arc4.Uint64";
     if ("$ref" in node) {
       const target = resolveLocalRef(node.$ref, root);
       const name =
@@ -192,6 +194,8 @@ export function toPuyaTs(
       }
       case "object":
         return names.get(node as object) ?? `${parent}${pascal(field)}`;
+      default:
+        throw new TypeError("A schema link requires an object type or '$ref'");
     }
   };
 

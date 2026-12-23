@@ -7,6 +7,8 @@ export const PER_UNIT = 400n;
 export const PREFIX = "o_";
 // The version tags of a schema app: `v_<tag>` holds a 32-byte layout hash.
 export const VERSION_PREFIX = "v_";
+// Content-addressed schema documents: `d_` followed by the 32-byte layout hash.
+export const SCHEMA_PREFIX = "d_";
 // Characters that force a path segment to be escaped as `${...}`
 export const RESERVED_CHARACTERS = [".", "[", "]", "$", "{"] as const;
 

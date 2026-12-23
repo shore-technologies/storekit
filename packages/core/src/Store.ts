@@ -34,6 +34,7 @@ import {
   readBlob,
   blobDeposit,
   freshBlobMBR,
+  schemaBoxName,
   listShape,
   ENGINE_GROUP_COST,
   type ListOp,
@@ -42,6 +43,8 @@ import {
   CompiledSchema,
   fetchSchema,
   layoutHashHex,
+  readSchemaDocument,
+  resolveRefs,
   type JSONSchema,
   type SchemaConfig,
 } from "@store-kit/objects/schema";
@@ -65,7 +68,13 @@ import {
 } from "./errors.js";
 import { getClient } from "./clients.js";
 import { MAX_GROUP_SIZE, planGroups } from "./groups.js";
-import { PREFIX, MIN_BALANCE, PER_BOX, PER_UNIT } from "@store-kit/objects";
+import {
+  PREFIX,
+  MIN_BALANCE,
+  PER_BOX,
+  PER_UNIT,
+  VERSION_PREFIX,
+} from "@store-kit/objects";
 import { deepCopy, PublishedCopies } from "./published.js";
 
 const TAG = supportsColor
@@ -100,6 +109,70 @@ function bytesToHex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
     "",
   );
+}
+
+function fromHex(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let index = 0; index < bytes.length; index++) {
+    bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+  }
+  return bytes;
+}
+
+async function loadPublishedSchemaBoxes(
+  algod: Algodv2,
+  appId: bigint,
+): Promise<{
+  documents: Map<string, number>;
+  versions: Map<string, number>;
+}> {
+  const documents = new Map<string, number>();
+  const versions = new Map<string, number>();
+  let nextToken: string | undefined;
+  let round: bigint | number | undefined;
+  do {
+    let request = algod.getApplicationBoxes(appId).limit(1000);
+    if (nextToken !== undefined) request = request.next(nextToken);
+    if (round !== undefined) request = request.round(round);
+    const page = await request.do();
+    round ??= page.round;
+    for (const box of page.boxes) {
+      const kind = classifyBoxName(box.name);
+      if (kind.kind !== "schema" && kind.kind !== "version") continue;
+      const stored = await algod.getApplicationBoxByName(appId, box.name).do();
+      if (kind.kind === "schema") {
+        documents.set(bytesToHex(kind.hash), stored.value.length);
+      } else {
+        versions.set(kind.tag, stored.value.length);
+      }
+    }
+    nextToken = page.nextToken;
+  } while (nextToken !== undefined);
+  return { documents, versions };
+}
+
+async function loadPublishedVersions(
+  algod: Algodv2,
+  appId: bigint,
+): Promise<Map<string, number>> {
+  const versions = new Map<string, number>();
+  let nextToken: string | undefined;
+  let round: bigint | number | undefined;
+  do {
+    let request = algod.getApplicationBoxes(appId).limit(1000);
+    if (nextToken !== undefined) request = request.next(nextToken);
+    if (round !== undefined) request = request.round(round);
+    const page = await request.do();
+    round ??= page.round;
+    for (const box of page.boxes) {
+      const kind = classifyBoxName(box.name);
+      if (kind.kind !== "version") continue;
+      const stored = await algod.getApplicationBoxByName(appId, box.name).do();
+      versions.set(kind.tag, stored.value.length);
+    }
+    nextToken = page.nextToken;
+  } while (nextToken !== undefined);
+  return versions;
 }
 
 function reuseUnchanged(previous: any, next: any): any {
@@ -158,12 +231,11 @@ function boxReference(name: string) {
 export type StoreStatus = "unknown" | "loading" | "ready" | "saving" | "error";
 
 /**
- * Contract type discriminator persisted in the on-chain `contract_type`
- * global state slot. ``object`` (default) means "this app holds user
- * data"; ``schema`` means "this app's boxes hold a JSON Schema document
- * consumed by other ``object`` apps via ``schema_app_id``".
+ * Contract type derived from Store contents: `object` holds data,
+ * `schema-object` holds data and a local schema document, and `schema`
+ * holds only a schema document.
  */
-export type ContractType = "object" | "schema";
+export type ContractType = "object" | "schema-object" | "schema";
 
 export interface StoreOptions {
   /**
@@ -201,22 +273,35 @@ export interface StoreOptions {
    * contract to look up deployments by name. Required before initialization.
    */
   name?: string;
+  /** Store the schema document in this Crate, unless a schema app is supplied. */
+  publishSchema?: boolean;
   /**
-   * Discriminator persisted in the on-chain `contract_type` global
-   * state slot. Either `"object"` (this store holds user data) or
-   * `"schema"` (this store holds a JSON Schema document referenced by
-   * other apps via `schemaAppId`). Defaults to `"object"`.
-   */
-  contractType?: ContractType;
-  /**
-   * Optional pointer to another Crate app of type `"schema"` whose
-   * boxes hold the canonical JSON Schema document for this store.
-   * `0n` / undefined means "no schema app". Persisted in the on-chain
-   * `schema_app_id` global state slot.
+   * Optional pointer to another Crate app that publishes a JSON Schema
+   * document in its `d_` boxes. `0n` / undefined means no external schema.
    */
   schemaAppId?: bigint;
   /** Enable read-only foreign box access for newly created Crates (default true). */
   foreignReads?: boolean;
+}
+
+const SCHEMA_CHUNK_SIZE = 1800;
+const SCHEMA_MAX_SIZE = 32768;
+
+function isSchemaDocument(value: unknown): value is JSONSchema {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    (value as Record<string, unknown>).type !== "object" ||
+    !("properties" in value) ||
+    !value.properties ||
+    typeof value.properties !== "object" ||
+    Array.isArray(value.properties)
+  ) {
+    return false;
+  }
+  const compiled = new CompiledSchema(value as JSONSchema);
+  return compiled.root.kind === "struct";
 }
 
 /**
@@ -305,8 +390,11 @@ export class Store<TState extends object>
         ? value
         : new TextDecoder().decode(value ?? new Uint8Array());
     store.contractName = decodeGlobal(global.contract_name);
+    const typeValue = decodeGlobal(global.contract_type);
     store.contractType =
-      decodeGlobal(global.contract_type) === "schema" ? "schema" : "object";
+      typeValue === "schema" || typeValue === "schema-object"
+        ? typeValue
+        : "object";
     store.schemaAppId = global.schema_app_id ?? 0n;
     const rawHash = global.schema_hash;
     store.schemaHash =
@@ -316,31 +404,72 @@ export class Store<TState extends object>
           ? base64ToBytes(rawHash)
           : new Uint8Array();
 
-    if (!store.schema && store.schemaAppId !== 0n) {
-      store.schema = new CompiledSchema(
-        await fetchSchema(algod, store.schemaAppId),
-      );
-    }
-
-    if (store.schema && store.schemaHash.length > 0) {
-      const actualHash = layoutHashHex(store.schema.raw);
+    store.publishSchema = false;
+    store.publishSchemaExplicit = true;
+    store.pendingSchemaDocument = null;
+    const published = await loadPublishedSchemaBoxes(algod, appId);
+    store.publishedSchemas = published.documents;
+    store.publishedVersions = published.versions;
+    if (store.contractType === "schema") {
+      const document = await readSchemaDocument(algod, appId, store.schemaHash);
+      const resolved = await resolveRefs(document, { algod });
+      const actualHash = layoutHashHex(resolved);
       const expectedHash = bytesToHex(store.schemaHash);
       if (actualHash !== expectedHash) {
-        if (!options.allowOutdated) {
-          throw new SchemaMismatchError(expectedHash, actualHash);
-        }
-        store.schemaOutdated = true;
+        throw new SchemaMismatchError(expectedHash, actualHash);
       }
-    } else if (store.schemaHash.length > 0) {
-      console.warn(
-        `${TAG} ⚠️ Store ${appId} has schema hash ${bytesToHex(store.schemaHash)} but no schema document is available; opening untyped`,
-      );
+      store._suppressDelta = true;
+      try {
+        store.setState(() => resolved as TState);
+      } finally {
+        store._suppressDelta = false;
+      }
+      store.schema = null;
+    } else {
+      if (store.contractType === "schema-object" && !store.schema) {
+        store.schema = new CompiledSchema(
+          await fetchSchema(algod, appId, store.schemaHash),
+        );
+      } else if (!store.schema && store.schemaAppId !== 0n) {
+        store.schema = new CompiledSchema(
+          await fetchSchema(algod, store.schemaAppId, store.schemaHash),
+        );
+      }
+
+      if (store.schemaAppId !== 0n && store.schemaHash.length > 0) {
+        const currentSchema = await fetchSchema(algod, store.schemaAppId);
+        const currentHash = layoutHashHex(currentSchema);
+        const pinnedHash = bytesToHex(store.schemaHash);
+        if (currentHash !== pinnedHash) {
+          store.schemaOutdated = true;
+          if (!options.allowOutdated) {
+            throw new SchemaMismatchError(pinnedHash, currentHash);
+          }
+        }
+      }
+
+      if (store.schema && store.schemaHash.length > 0) {
+        const actualHash = layoutHashHex(store.schema.raw);
+        const expectedHash = bytesToHex(store.schemaHash);
+        if (actualHash !== expectedHash) {
+          if (!options.allowOutdated) {
+            throw new SchemaMismatchError(expectedHash, actualHash);
+          }
+          store.schemaOutdated = true;
+        }
+      } else if (store.schemaHash.length > 0) {
+        console.warn(
+          `${TAG} ⚠️ Store ${appId} has schema hash ${bytesToHex(store.schemaHash)} but no schema document is available; opening untyped`,
+        );
+      }
     }
 
-    const remoteData = await fromBoxesRaw(algod, appId, {
-      schema: store.schema,
-    });
-    store.applyRemote(remoteData, { source: "fromApp" });
+    if (store.contractType !== "schema") {
+      const remoteData = await fromBoxesRaw(algod, appId, {
+        schema: store.schema,
+      });
+      store.applyRemote(remoteData, { source: "fromApp" });
+    }
     store._initialized = true;
     store.status = "ready";
     store.touch();
@@ -427,10 +556,14 @@ export class Store<TState extends object>
         : updater;
 
     const renewedState = this._publishedCopies.renew(nextState);
-    const changes = diff(previousSnapshot, renewedState, {
-      schema: this.schema,
-    });
-    if (changes.length === 0) return;
+    const schemaState = this.schema === null && isSchemaDocument(renewedState);
+    const schemaStateChanged =
+      schemaState &&
+      JSON.stringify(previousSnapshot) !== JSON.stringify(renewedState);
+    const changes = schemaState
+      ? []
+      : diff(previousSnapshot, renewedState, { schema: this.schema });
+    if (changes.length === 0 && !schemaStateChanged) return;
 
     if (this.status !== "loading") {
       console.log(
@@ -440,7 +573,7 @@ export class Store<TState extends object>
       );
       if (this._suppressDelta) {
         console.log(`${TAG} 🤫 Suppressing delta recording for canonical emit`);
-      } else {
+      } else if (!schemaState) {
         console.log(
           `${TAG} 📝 Recording ${changes.length} delta(s):`,
           changes.map(([k, v]) => [k.replace(PREFIX, ""), v]),
@@ -450,6 +583,7 @@ export class Store<TState extends object>
     }
 
     super.setState(() => renewedState);
+    if (!this._suppressDelta) this._refreshSchemaDocument(renewedState);
     this.touch();
 
     console.log(`${TAG} 🔀 Updated State (${this.status})`, renewedState);
@@ -457,7 +591,7 @@ export class Store<TState extends object>
     // first save creates the application.
     if (
       (this.client || this._initialized) &&
-      this.deltas.size > 0 &&
+      (this.deltas.size > 0 || this.pendingSchemaDocument !== null) &&
       this._autoSave &&
       autoSave &&
       !this._suppressDelta
@@ -479,6 +613,19 @@ export class Store<TState extends object>
    * use ARC4 packing instead of JSON.
    */
   schema: CompiledSchema | null;
+  /** Whether this Crate writes a copy of its schema document into `d_` boxes. */
+  publishSchema = false;
+  private publishSchemaExplicit = false;
+  /** Schema documents known to exist in this Crate, keyed by layout hash hex. */
+  publishedSchemas = new Map<string, number>();
+  /** Version-tag boxes known to exist in this Crate, keyed by tag. */
+  publishedVersions = new Map<string, number>();
+  /** A schema document awaiting publication. */
+  pendingSchemaDocument: {
+    hash: Uint8Array;
+    bytes: Uint8Array;
+    offset: number;
+  } | null = null;
 
   /**
    * Contract descriptor that mirrors the global state slots
@@ -517,10 +664,16 @@ export class Store<TState extends object>
     if (this._initialized && !this.client) {
       return (
         this.schemaDirty ||
-        toPaths(this.state, undefined, this.schema).length > 0
+        this.pendingSchemaDocument !== null ||
+        (this.contractType !== "schema" &&
+          toPaths(this.state, undefined, this.schema).length > 0)
       );
     }
-    return this.deltas.size > 0 || this.schemaDirty;
+    return (
+      this.deltas.size > 0 ||
+      this.schemaDirty ||
+      this.pendingSchemaDocument !== null
+    );
   }
 
   /**
@@ -533,7 +686,8 @@ export class Store<TState extends object>
       this.pendingContractType !== null ||
       this.pendingSchemaAppId !== null ||
       this.pendingSchemaHash !== null ||
-      this.pendingForeignReads !== null
+      this.pendingForeignReads !== null ||
+      this.pendingSchemaDocument !== null
     );
   }
 
@@ -732,6 +886,15 @@ export class Store<TState extends object>
       ? new CompiledSchema(options.schema as any)
       : null;
     this.foreignReads = options.foreignReads ?? true;
+    this.schemaAppId = options.schemaAppId ?? 0n;
+    this.publishSchema =
+      options.publishSchema ??
+      (isSchemaDocument(initialState) ||
+        (this.schema !== null && this.schemaAppId === 0n));
+    this.publishSchemaExplicit = options.publishSchema !== undefined;
+    this.contractType = this._contractTypeFor(initialState);
+    if (options.name) this.contractName = options.name;
+    this._refreshSchemaDocument(initialState);
     if (this.schema) {
       console.log(`${TAG} 🔣 Schema compiled (client-side packing enabled)`);
     }
@@ -739,18 +902,15 @@ export class Store<TState extends object>
     // by the next save/deploy if they differ from what the contract
     // already has (see `_ensureContract`).
     if (options.name) this.contractName = options.name;
-    if (options.contractType) this.contractType = options.contractType;
-    if (options.schemaAppId !== undefined)
-      this.schemaAppId = options.schemaAppId;
     this.meta = new BaseStore(readStoreMeta(this));
   }
 
   /**
    * Replace (or clear) the JSON-Schema bound to this store at runtime.
    *
-   * Its layout hash is persisted in global state; callers that want a
-   * discoverable schema document can use a sibling Crate app of type
-   * `schema` and {@link setSchemaAppId}.
+   * Its layout hash is persisted in global state. By default, the schema
+   * document is published into this Crate unless a separate schema app is
+   * configured.
    *
    * Pass `null` to clear. After a rotation, callers should
    * `await assemble()` since existing boxes packed under the previous
@@ -762,6 +922,9 @@ export class Store<TState extends object>
     const prev = this.schema;
     if (prev === compiled) return this;
     this.schema = compiled;
+    if (!this.publishSchemaExplicit) {
+      this.publishSchema = compiled !== null && this.schemaAppId === 0n;
+    }
     for (const path of compiled?.packedPaths() ?? []) {
       const descendants = Array.from(this.deltas.keys()).filter((key) => {
         const deltaPath = key.slice(PREFIX.length);
@@ -779,18 +942,120 @@ export class Store<TState extends object>
       for (const key of descendants) this.removeDelta(key);
       this.recordDelta(`${PREFIX}${path}`, getIn(this.state, toSegments(path)));
     }
-    if (this.client) {
-      this.pendingSchemaHash = compiled?.layoutHash ?? new Uint8Array();
-    }
+    this._refreshSchemaDocument(this.state);
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
     return this;
+  }
+
+  private _contractTypeFor(state: unknown): ContractType {
+    if (!this.schema && isSchemaDocument(state)) return "schema";
+    if (this.schema && this.publishSchema) return "schema-object";
+    return "object";
+  }
+
+  private _refreshSchemaDocument(state: unknown): void {
+    let changed = false;
+    const type = this._contractTypeFor(state);
+    if (type !== this.contractType) {
+      this.contractType = type;
+      if (this.client) this.pendingContractType = type;
+      changed = true;
+    }
+    const document =
+      type === "schema" && isSchemaDocument(state)
+        ? new CompiledSchema(state).bytes
+        : type === "schema-object" && this.publishSchema
+          ? this.schema?.bytes
+          : undefined;
+    if (document) {
+      const schema =
+        type === "schema" && isSchemaDocument(state)
+          ? new CompiledSchema(state)
+          : this.schema;
+      const hash = schema?.layoutHash;
+      if (!hash) return;
+      if (document.length === 0 || document.length > SCHEMA_MAX_SIZE) {
+        throw new RangeError(
+          `Schema document must be between 1 and ${SCHEMA_MAX_SIZE} bytes`,
+        );
+      }
+      const key = bytesToHex(hash);
+      if (!this.publishedSchemas.has(key)) {
+        if (
+          !this.pendingSchemaDocument ||
+          !sameBytes(this.pendingSchemaDocument.hash, hash) ||
+          !sameBytes(this.pendingSchemaDocument.bytes, document)
+        ) {
+          changed = true;
+        }
+        this.pendingSchemaDocument = { hash, bytes: document, offset: 0 };
+      } else if (
+        this.pendingSchemaDocument &&
+        sameBytes(this.pendingSchemaDocument.hash, hash)
+      ) {
+        this.pendingSchemaDocument = null;
+        changed = true;
+      }
+    } else if (this.pendingSchemaDocument) {
+      this.pendingSchemaDocument = null;
+      changed = true;
+    }
+    if (this.client) {
+      const expected = this._expectedSchemaHash(state as TState);
+      if (!sameBytes(expected, this.schemaHash)) {
+        changed ||=
+          !this.pendingSchemaHash ||
+          !sameBytes(this.pendingSchemaHash, expected);
+        this.pendingSchemaHash = expected;
+      }
+    }
+    if (changed) this.schemaVersion = (this.schemaVersion + 1) | 0;
   }
 
   /** Surface that the linked schema app no longer matches this store's hash. */
   setSchemaOutdated(outdated: boolean): void {
     if (this.schemaOutdated === outdated) return;
     this.schemaOutdated = outdated;
+    this.schemaVersion = (this.schemaVersion + 1) | 0;
+    this.touch();
+  }
+
+  /** Refresh a schema-only Crate from its current content-addressed document. */
+  async refreshSchemaDocument(): Promise<void> {
+    if (this.contractType !== "schema" || !this.algod || this.appId === null) {
+      return;
+    }
+    this.client ??= await getClient(this.algod, this.appId);
+    if (!this.client)
+      throw new Error(`Schema Crate ${this.appId} was not found`);
+    const global = (await this.client.getState.global()).keys;
+    const rawHash = global.schema_hash;
+    const hash =
+      rawHash instanceof Uint8Array
+        ? rawHash
+        : typeof rawHash === "string"
+          ? base64ToBytes(rawHash)
+          : new Uint8Array();
+    if (hash.length !== 32) {
+      throw new TypeError(
+        `Schema Crate ${this.appId} has no 32-byte schema_hash`,
+      );
+    }
+    const document = await readSchemaDocument(this.algod, this.appId, hash);
+    const resolved = await resolveRefs(document, { algod: this.algod });
+    const actualHash = layoutHashHex(resolved);
+    const expectedHash = bytesToHex(hash);
+    if (actualHash !== expectedHash) {
+      throw new SchemaMismatchError(expectedHash, actualHash);
+    }
+    this._suppressDelta = true;
+    try {
+      this.setState(() => resolved as TState);
+    } finally {
+      this._suppressDelta = false;
+    }
+    this.schemaHash = hash;
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
   }
@@ -832,12 +1097,12 @@ export class Store<TState extends object>
    * save/deploy.
    */
   setContractType(type: ContractType): this {
-    if (type === this.contractType && this.pendingContractType === null) {
-      return this;
+    const derived = this._contractTypeFor(this.state);
+    if (type !== derived) {
+      throw new TypeError(
+        `contract_type is derived from the Store schema and state (${derived})`,
+      );
     }
-    this.pendingContractType = type;
-    this.schemaVersion = (this.schemaVersion + 1) | 0;
-    this.touch();
     return this;
   }
 
@@ -850,9 +1115,92 @@ export class Store<TState extends object>
       return this;
     }
     this.pendingSchemaAppId = appId;
+    if (!this.publishSchemaExplicit) {
+      this.publishSchema = appId === 0n && this.schema !== null;
+      this._refreshSchemaDocument(this.state);
+    }
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
     return this;
+  }
+
+  /** Link a schema-marked object field to another Store application. */
+  async setLink(
+    path: string,
+    target: bigint | Store<any> | null,
+    options: { verify?: boolean } = {},
+  ): Promise<this> {
+    const shape = this.schema?.link(path);
+    if (!shape) throw new TypeError(`Schema path '${path}' is not a link`);
+    const appId = target instanceof Store ? target.appId : target;
+    if (target instanceof Store && appId === null) {
+      throw new TypeError(`Linked Store at '${path}' has not been deployed`);
+    }
+    if (appId !== null && appId < 0n) {
+      throw new RangeError("A linked application id cannot be negative");
+    }
+    if (appId !== null && appId !== 0n && options.verify !== false) {
+      if (!this.algod) throw new Error(ALGOD_REQUIRED);
+      const actual =
+        target instanceof Store
+          ? target.schemaHash.length > 0
+            ? target.schemaHash
+            : (target.schema?.layoutHash ?? new Uint8Array())
+          : (() => new Uint8Array())();
+      let actualHash = actual;
+      if (!(target instanceof Store)) {
+        const client = await getClient(this.algod, appId);
+        if (!client)
+          throw new Error(`Linked application ${appId} was not found`);
+        const global = (await client.getState.global())
+          .keys as CrateGlobalState["keys"];
+        const value = global.schema_hash;
+        actualHash =
+          value instanceof Uint8Array
+            ? value
+            : typeof value === "string"
+              ? base64ToBytes(value)
+              : new Uint8Array();
+      }
+      if (shape.schema && !sameBytes(shape.schema.layoutHash, actualHash)) {
+        throw new SchemaMismatchError(
+          bytesToHex(shape.schema.layoutHash),
+          bytesToHex(actualHash),
+        );
+      }
+    }
+    const numericId = appId === null ? 0 : Number(appId);
+    if (!Number.isSafeInteger(numericId)) {
+      throw new RangeError(
+        "Linked application id exceeds safe JSON number range",
+      );
+    }
+    this.setState((previous) => {
+      const next = deepCopy(previous);
+      setIn(next as object, toSegments(path), numericId);
+      return next;
+    });
+    return this;
+  }
+
+  /** Open the Store application named by a link field, or return `null`. */
+  async link(
+    path: string,
+    options: { allowOutdated?: boolean } = {},
+  ): Promise<Store<Record<string, unknown>> | null> {
+    const shape = this.schema?.link(path);
+    if (!shape) throw new TypeError(`Schema path '${path}' is not a link`);
+    const value = getIn(this.state, toSegments(path));
+    if (value === null || value === undefined || value === 0 || value === 0n) {
+      return null;
+    }
+    if (!this.algod) throw new Error(ALGOD_REQUIRED);
+    const appId = BigInt(value as number | bigint);
+    return Store.fromApp<Record<string, unknown>>(this.algod, appId, {
+      schema: shape.schema?.raw,
+      allowOutdated: options.allowOutdated,
+      account: this.deployer ?? undefined,
+    });
   }
 
   async balance() {
@@ -909,6 +1257,25 @@ export class Store<TState extends object>
     if (typeof state === "undefined") {
       return BigInt(MIN_BALANCE);
     }
+    let mbr = BigInt(MIN_BALANCE);
+    const schemaBoxes = new Map(this.publishedSchemas);
+    if (this.pendingSchemaDocument) {
+      schemaBoxes.set(
+        bytesToHex(this.pendingSchemaDocument.hash),
+        this.pendingSchemaDocument.bytes.length,
+      );
+    }
+    for (const [hash, valueLength] of schemaBoxes) {
+      const keyLength = schemaBoxName(fromHex(hash)).length;
+      mbr += PER_BOX + PER_UNIT * (BigInt(keyLength) + BigInt(valueLength));
+    }
+    for (const [tag, valueLength] of this.publishedVersions) {
+      const keyLength = new TextEncoder().encode(
+        `${VERSION_PREFIX}${tag}`,
+      ).length;
+      mbr += PER_BOX + PER_UNIT * (BigInt(keyLength) + BigInt(valueLength));
+    }
+    if (this.contractType === "schema") return mbr;
     // Paths honour the schema's `whole` granularity: a packed subtree
     // contributes a single box, not one per leaf.
     const paths = toPaths(state, undefined, this.schema);
@@ -947,7 +1314,7 @@ export class Store<TState extends object>
       const keySize = BigInt(path!.length) + BigInt(PREFIX.length);
       const valSize = BigInt(wireByteLength(wire));
       return acc + (PER_BOX + PER_UNIT * (keySize + valSize));
-    }, BigInt(MIN_BALANCE));
+    }, mbr);
     // NOTE: The schema descriptor lives in global state, not in a box. Global state
     // contributes to the app's *creation* MBR (already covered by the
     // base `MIN_BALANCE`), not per-key, so we do NOT add anything here
@@ -1221,11 +1588,13 @@ export class Store<TState extends object>
         await this._ensureContract();
         if (epoch !== this._epoch) continue;
 
-        const remoteData = await fromBoxesRaw(this.algod, client.appId, {
-          schema: this.schema,
-        });
-        if (epoch !== this._epoch) continue;
-        this.applyRemote(remoteData, { source: "init" });
+        if (this.contractType !== "schema") {
+          const remoteData = await fromBoxesRaw(this.algod, client.appId, {
+            schema: this.schema,
+          });
+          if (epoch !== this._epoch) continue;
+          this.applyRemote(remoteData, { source: "init" });
+        }
 
         // Start any registered adapters now that we have a client.
         await this._startAdapters();
@@ -1253,6 +1622,7 @@ export class Store<TState extends object>
    */
   async sync(): Promise<void> {
     if (!this.algod || !this.appId) return;
+    if (this.contractType === "schema") return;
     try {
       const remoteData = await fromBoxesRaw(this.algod, this.appId, {
         schema: this.schema,
@@ -1535,7 +1905,9 @@ export class Store<TState extends object>
         ? typeValue
         : decoder.decode(typeValue ?? new Uint8Array());
     const onChainType: ContractType =
-      onChainTypeValue === "schema" ? "schema" : "object";
+      onChainTypeValue === "schema" || onChainTypeValue === "schema-object"
+        ? onChainTypeValue
+        : "object";
     const onChainAppId = global.schema_app_id ?? 0n;
     const rawSchemaHash = global.schema_hash;
     const onChainSchemaHash =
@@ -1544,9 +1916,93 @@ export class Store<TState extends object>
         : typeof rawSchemaHash === "string"
           ? base64ToBytes(rawSchemaHash)
           : new Uint8Array();
-    const expectedSchemaHash = this._expectedSchemaHash();
 
+    if (!this.publishSchemaExplicit && onChainType !== "schema") {
+      this.publishSchema =
+        onChainType === "schema-object" && onChainAppId === 0n;
+      this.contractType = this._contractTypeFor(this.state);
+      if (!this.publishSchema) this.pendingSchemaDocument = null;
+    }
+
+    const published = await loadPublishedSchemaBoxes(this.algod!, this.appId!);
+    this.publishedSchemas = published.documents;
+    this.publishedVersions = published.versions;
+    if (!this.schema && onChainSchemaHash.length > 0) {
+      if (onChainType === "schema") {
+        const document = await readSchemaDocument(
+          this.algod!,
+          this.appId!,
+          onChainSchemaHash,
+        );
+        const resolved = await resolveRefs(document, { algod: this.algod! });
+        this._suppressDelta = true;
+        try {
+          this.setState(() => resolved as TState);
+        } finally {
+          this._suppressDelta = false;
+        }
+      } else {
+        const schemaApp = onChainAppId === 0n ? this.appId! : onChainAppId;
+        this.schema = new CompiledSchema(
+          await fetchSchema(this.algod!, schemaApp, onChainSchemaHash),
+        );
+      }
+    }
+    if (onChainAppId !== 0n && onChainSchemaHash.length > 0) {
+      const currentSchema = await fetchSchema(this.algod!, onChainAppId);
+      const currentHash = layoutHashHex(currentSchema);
+      const pinnedHash = bytesToHex(onChainSchemaHash);
+      if (currentHash !== pinnedHash) {
+        this.schemaOutdated = true;
+        throw new SchemaMismatchError(pinnedHash, currentHash);
+      }
+    }
+    if (this.pendingSchemaDocument) {
+      const key = bytesToHex(this.pendingSchemaDocument.hash);
+      const existingSize = this.publishedSchemas.get(key);
+      if (existingSize !== undefined) {
+        const existing = await this.algod!.getApplicationBoxByName(
+          this.appId!,
+          schemaBoxName(this.pendingSchemaDocument.hash),
+        ).do();
+        const prefix = this.pendingSchemaDocument.bytes.subarray(
+          0,
+          existing.value.length,
+        );
+        if (sameBytes(existing.value, this.pendingSchemaDocument.bytes)) {
+          this.pendingSchemaDocument = null;
+        } else if (
+          existing.value.length < this.pendingSchemaDocument.bytes.length &&
+          sameBytes(existing.value, prefix)
+        ) {
+          this.pendingSchemaDocument.offset = existing.value.length;
+        } else {
+          throw new Error(
+            `Schema box d_${key} exists with content that does not match the pending document`,
+          );
+        }
+      }
+    }
     let changed = false;
+
+    // Reconcile type before calculating the expected hash. In particular, a
+    // schema-only Crate's document is installed above while its local Store
+    // may have started with the default `object` type.
+    if (this.pendingContractType === null) {
+      if (this.contractType === "object" && onChainType !== "object") {
+        if (onChainType === "schema-object" && onChainAppId !== 0n) {
+          this.pendingContractType = "object";
+          changed = true;
+        } else {
+          this.contractType = onChainType;
+          changed = true;
+        }
+      } else if (this.contractType !== onChainType) {
+        this.pendingContractType = this.contractType;
+        changed = true;
+      }
+    }
+    const expectedSchemaHash = this._expectedSchemaHash();
 
     // `contract_name`
     if (this.pendingContractName === null) {
@@ -1556,20 +2012,6 @@ export class Store<TState extends object>
         changed = true;
       } else if (this.contractName !== onChainName) {
         this.pendingContractName = this.contractName;
-        changed = true;
-      }
-    }
-
-    // `contract_type`
-    if (this.pendingContractType === null) {
-      if (this.contractType === "object" && onChainType !== "object") {
-        // Adopt on-chain unless caller explicitly configured "object".
-        // (We can't distinguish; default-to-on-chain favors not
-        // clobbering an existing schema-type contract.)
-        this.contractType = onChainType;
-        changed = true;
-      } else if (this.contractType !== onChainType) {
-        this.pendingContractType = this.contractType;
         changed = true;
       }
     }
@@ -1805,7 +2247,10 @@ export class Store<TState extends object>
     for (const [key, { v }] of Array.from(this.deltas)) {
       if (v === undefined) this.removeDelta(key);
     }
-    toPaths(this.state, undefined, this.schema).forEach((path) => {
+    (this.contractType === "schema"
+      ? []
+      : toPaths(this.state, undefined, this.schema)
+    ).forEach((path) => {
       this.recordDelta(
         `${PREFIX}${path}`,
         getIn(this.state, toSegments(path!)),
@@ -1816,6 +2261,19 @@ export class Store<TState extends object>
   }
 
   private async _doSave(): Promise<void> {
+    if (
+      this.algod &&
+      this.appId !== null &&
+      typeof this.algod.getApplicationBoxes === "function"
+    ) {
+      this.publishedVersions = await loadPublishedVersions(
+        this.algod,
+        this.appId,
+      );
+    }
+    if (this._schemaDocumentNeedsStaging()) {
+      await this._publishPendingSchemaDocument();
+    }
     // The minimum balance of the app account is checked after each
     // transaction, and the save funds the account for the state at its end.
     // So the writes that free space go first: removals, then the values
@@ -2039,12 +2497,15 @@ export class Store<TState extends object>
       this.pendingSchemaHash,
       this.pendingForeignReads,
     ].filter((pending) => pending !== null).length;
+    const pendingSchemaCalls = this.pendingSchemaDocument
+      ? Math.ceil(this.pendingSchemaDocument.bytes.length / SCHEMA_CHUNK_SIZE)
+      : 0;
     // The calls of a list buy the opcodes that they need with inner
     // transactions, and a group takes only so many: no group holds list
     // calls that need more than one group can buy.
     const chunks = planGroups(
       writes,
-      (needsFunding ? 1 : 0) + pendingContractCalls,
+      (needsFunding ? 1 : 0) + pendingContractCalls + pendingSchemaCalls,
       needsReclaim ? 1 : 0,
       (write) => ("op" in write ? write.op.cost : 0),
       ENGINE_GROUP_COST,
@@ -2373,7 +2834,144 @@ export class Store<TState extends object>
       );
       n++;
     }
+    const schema = this.pendingSchemaDocument;
+    if (schema) {
+      const box = schemaBoxName(schema.hash);
+      for (
+        let offset = schema.offset;
+        offset < schema.bytes.length;
+        offset += SCHEMA_CHUNK_SIZE
+      ) {
+        const chunk = schema.bytes.slice(offset, offset + SCHEMA_CHUNK_SIZE);
+        const boxes = [{ appIndex: 0, name: box }];
+        if (offset === 0) {
+          atc.addMethodCall(
+            this.client!.params.set_schema({
+              args: { hash: schema.hash, document: chunk },
+              boxes,
+              sender: this.deployer!,
+            }),
+          );
+        } else {
+          atc.addMethodCall(
+            this.client!.params.append_schema({
+              args: { hash: schema.hash, chunk },
+              boxes,
+              sender: this.deployer!,
+            }),
+          );
+        }
+        n++;
+      }
+    }
     return n;
+  }
+
+  private _schemaDocumentNeedsStaging(): boolean {
+    if (!this.pendingSchemaDocument) return false;
+    const descriptorCalls = [
+      this.pendingContractName,
+      this.pendingContractType,
+      this.pendingSchemaAppId,
+      this.pendingSchemaHash,
+      this.pendingForeignReads,
+    ].filter((pending) => pending !== null).length;
+    const chunks = Math.ceil(
+      (this.pendingSchemaDocument.bytes.length -
+        this.pendingSchemaDocument.offset) /
+        SCHEMA_CHUNK_SIZE,
+    );
+    return chunks + descriptorCalls + 1 > MAX_GROUP_SIZE;
+  }
+
+  /** Publish a large document in bounded groups before exposing its new hash. */
+  private async _publishPendingSchemaDocument(): Promise<void> {
+    const schema = this.pendingSchemaDocument;
+    if (!schema) return;
+    while (this.pendingSchemaDocument === schema) {
+      const atc = this.newComposer();
+      const firstGroup = schema.offset === 0;
+      let slots = MAX_GROUP_SIZE;
+      if (firstGroup) {
+        const requiredMbr = this.getStorageMBR(this.state);
+        const balance = await this.balance();
+        if (balance < requiredMbr) {
+          atc.addPayment({
+            sender: this.deployer!,
+            receiver: this.client!.appAddress,
+            amount: requiredMbr - balance,
+          });
+          slots--;
+        }
+        if (
+          this.pendingContractType === "schema" ||
+          this.pendingContractType === "schema-object"
+        ) {
+          atc.addMethodCall(
+            this.client!.params.set_contract_type({
+              args: {
+                contract_type: new TextEncoder().encode(
+                  this.pendingContractType,
+                ),
+              },
+              sender: this.deployer!,
+            }),
+          );
+          slots--;
+        }
+      }
+
+      const box = schemaBoxName(schema.hash);
+      let calls = 0;
+      let offset = schema.offset;
+      while (offset < schema.bytes.length && calls < slots) {
+        const chunk = schema.bytes.slice(offset, offset + SCHEMA_CHUNK_SIZE);
+        const boxes = [{ appIndex: 0, name: box }];
+        if (offset === 0) {
+          atc.addMethodCall(
+            this.client!.params.set_schema({
+              args: { hash: schema.hash, document: chunk },
+              boxes,
+              sender: this.deployer!,
+            }),
+          );
+        } else {
+          atc.addMethodCall(
+            this.client!.params.append_schema({
+              args: { hash: schema.hash, chunk },
+              boxes,
+              sender: this.deployer!,
+            }),
+          );
+        }
+        offset += chunk.length;
+        calls++;
+      }
+      if (calls === 0)
+        throw new Error("Schema document staging made no progress");
+
+      const result = await atc.execute(this.algod!);
+      schema.offset = offset;
+      if (result.txIDs?.length) {
+        const confirmedRound = Number(
+          result.confirmedRound ??
+            (typeof this.algod?.status === "function"
+              ? (await this.algod.status().do()).lastRound
+              : 0),
+        );
+        for (const id of result.txIDs) {
+          this.lastSubmittedTxIds.set(id, confirmedRound);
+        }
+      }
+      if (firstGroup && this.pendingContractType) {
+        this.contractType = this.pendingContractType;
+        this.pendingContractType = null;
+      }
+      if (schema.offset >= schema.bytes.length) {
+        this.publishedSchemas.set(bytesToHex(schema.hash), schema.bytes.length);
+        this.pendingSchemaDocument = null;
+      }
+    }
   }
 
   /**
@@ -2384,6 +2982,26 @@ export class Store<TState extends object>
    */
   private async _saveContractOnly(): Promise<void> {
     const atc = this.newComposer();
+    const pending = [
+      this.pendingContractName,
+      this.pendingContractType,
+      this.pendingSchemaAppId,
+      this.pendingSchemaHash,
+      this.pendingForeignReads,
+      this.pendingSchemaDocument,
+    ].some((value) => value !== null);
+    if (!pending) return;
+    if (this.pendingSchemaDocument) {
+      const requiredMbr = this.getStorageMBR(this.state);
+      const balance = await this.balance();
+      if (balance < requiredMbr) {
+        atc.addPayment({
+          sender: this.deployer!,
+          receiver: this.client!.appAddress,
+          amount: requiredMbr - balance,
+        });
+      }
+    }
     const n = this._appendContractUpdates(atc);
     if (n === 0) return;
     console.log(`${TAG} 🏷️  Contract-only save: ${n} field update(s)`);
@@ -2434,6 +3052,14 @@ export class Store<TState extends object>
     if (this.pendingForeignReads !== null) {
       this.foreignReads = this.pendingForeignReads;
       this.pendingForeignReads = null;
+      changed = true;
+    }
+    if (this.pendingSchemaDocument) {
+      this.publishedSchemas.set(
+        bytesToHex(this.pendingSchemaDocument.hash),
+        this.pendingSchemaDocument.bytes.length,
+      );
+      this.pendingSchemaDocument = null;
       changed = true;
     }
     if (changed) this.schemaVersion = (this.schemaVersion + 1) | 0;
@@ -2615,6 +3241,16 @@ export class Store<TState extends object>
               composer.addMethodCall(
                 this.client!.params.remove_version({
                   args: { tag: found.tag },
+                  boxes: [{ appIndex: 0, name }],
+                  sender: this.deployer!,
+                }),
+              ),
+            );
+          } else if (found.kind === "schema") {
+            removals.push((composer) =>
+              composer.addMethodCall(
+                this.client!.params.remove_schema({
+                  args: { hash: found.hash },
                   boxes: [{ appIndex: 0, name }],
                   sender: this.deployer!,
                 }),

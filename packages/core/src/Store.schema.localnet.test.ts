@@ -5,18 +5,20 @@
  *   STOREKIT_LOCALNET=1 npx vitest run src/Store.schema.localnet.test.ts
  */
 import { describe, expect, test } from "vitest";
-import { fromBoxes } from "@store-kit/objects";
 import {
   CompiledSchema,
+  fetchSchema,
   layoutHash,
   layoutHashHex,
+  readSchemaDocument,
   resolveRefs,
   SchemaPinError,
   type JSONSchema,
+  type JSONSchemaObject,
 } from "@store-kit/objects/schema";
 import { createLocalnet } from "../test/localnet.js";
 import { BearReaderClient } from "../../contracts/clients/bear-reader/client.js";
-import { Store } from "./Store.js";
+import { SchemaMismatchError, Store } from "./Store.js";
 import { publishSchemaVersion, readSchemaVersion } from "./schemaVersions.js";
 
 /** The document of the schema app: a named shape and a document that uses it. */
@@ -34,6 +36,13 @@ const bearSchema = {
         count: { type: "integer", format: "uint64" },
       },
     },
+    Location: {
+      type: "object",
+      properties: {
+        latitude: { type: "integer", format: "uint64" },
+        longitude: { type: "integer", format: "uint64" },
+      },
+    },
   },
 } satisfies JSONSchema;
 
@@ -48,9 +57,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
 
       // The schema app: a Crate of type `schema` whose state is the
       // document. Its own layout hash is that of the document it holds.
-      const schemaStore = new Store(bearSchema as Record<string, unknown>, {
-        contractType: "schema",
-      });
+      const schemaStore = new Store(bearSchema as Record<string, unknown>);
       schemaStore.setAlgod(algod).setAccount(deployer, false);
       const objectStore = new Store(
         { bear: { species: "Grizzly", count: 5 } },
@@ -64,11 +71,25 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
         const schemaAppId = schemaStore.appId!;
         expect(schemaStore.contractType).toBe("schema");
         expect(schemaStore.schemaHash).toEqual(layoutHash(bearSchema));
-        // The document comes back from the boxes as it was written.
-        expect(await fromBoxes(algod, schemaAppId)).toEqual(bearSchema);
+        // The schema document is addressable by its layout hash, not an `o_` path.
+        expect(
+          await readSchemaDocument(algod, schemaAppId, schemaStore.schemaHash),
+        ).toEqual(bearSchema);
         const schemaGlobals = (await schemaStore.client!.getState.global())
           .keys;
         expect(schemaGlobals.schema_hash).toEqual(layoutHash(bearSchema));
+        const reopenedSchema = await Store.fromApp(algod, schemaAppId);
+        expect(reopenedSchema.contractType).toBe("schema");
+        expect(reopenedSchema.state).toEqual(bearSchema);
+        const namedSchema = new Store<Record<string, unknown>>(
+          {},
+          { name: schemaStore.contractName },
+        );
+        namedSchema.setAlgod(algod).setAccount(deployer, false);
+        await namedSchema.init();
+        expect(namedSchema.contractType).toBe("schema");
+        expect(namedSchema.state).toEqual(bearSchema);
+        expect(namedSchema.schemaDirty).toBe(false);
 
         // A version tag is a box beside the document, not a path of it.
         const hash = await publishSchemaVersion({
@@ -83,7 +104,10 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
           hash,
         );
         expect(await readSchemaVersion(algod, schemaAppId, "v9")).toBeNull();
-        expect(await fromBoxes(algod, schemaAppId)).toEqual(bearSchema);
+        const fetched = await fetchSchema(algod, schemaAppId, hash);
+        expect((fetched as JSONSchemaObject).properties.bear).toEqual(
+          bearSchema.$defs.Bear,
+        );
         await expect(
           publishSchemaVersion({
             algod,
@@ -160,6 +184,24 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
         expect(again.schemaHash).toEqual(hash);
         expect(again.schemaDirty).toBe(false);
 
+        const nextSchema: JSONSchema = {
+          ...bearSchema,
+          properties: {
+            ...bearSchema.properties,
+            habitat: { type: "string" as const },
+          },
+        };
+        schemaStore.setState(nextSchema as unknown as Record<string, unknown>);
+        await schemaStore.save();
+        await expect(Store.fromApp(algod, objectStore.appId!)).rejects.toThrow(
+          SchemaMismatchError,
+        );
+        const outdated = await Store.fromApp(algod, objectStore.appId!, {
+          allowOutdated: true,
+        });
+        expect(outdated.schemaOutdated).toBe(true);
+        expect(outdated.schema?.layoutHash).toEqual(hash);
+
         // A consumer references the shape by tag, by hash and floating.
         for (const pin of ["", `/${layoutHashHex(bearSchema)}`, "/v1.0.0"]) {
           const consumer = await resolveRefs(
@@ -209,6 +251,100 @@ describe.runIf(process.env.STOREKIT_LOCALNET)("schema apps on LocalNet", () => {
         }
         if (schemaStore.appId !== null) {
           await schemaStore.destroy(schemaStore.state).catch(() => {});
+        }
+      }
+    },
+  );
+
+  test(
+    "one Crate stores its schema, and a linked object opens through a foreign schema ref",
+    { timeout: 180_000 },
+    async () => {
+      const localnet = createLocalnet();
+      const { algod } = localnet;
+      const deployer = await localnet.generateAccount({ fund: 100_000_000n });
+      const locationShape: JSONSchema = {
+        type: "object",
+        properties: {
+          latitude: { type: "integer", format: "uint64" },
+          longitude: { type: "integer", format: "uint64" },
+        },
+      };
+      const locationSchemaApp = new Store({
+        type: "object",
+        properties: {
+          location: {
+            $ref: "#/$defs/Location",
+            "x-storekit-link": true,
+          },
+        },
+        $defs: { Location: locationShape },
+      });
+      locationSchemaApp.setAlgod(algod).setAccount(deployer, false);
+      const locationStore = new Store(
+        { latitude: 37, longitude: 122 },
+        { schema: locationShape },
+      );
+      locationStore.setAlgod(algod).setAccount(deployer, false);
+      let linkedParent: Store<Record<string, unknown>> | null = null;
+      let parent: Store<any> | null = null;
+
+      try {
+        await locationSchemaApp.init(`location-schema-${Date.now()}`);
+        await locationSchemaApp.save();
+        const schemaAppId = locationSchemaApp.appId!;
+        await publishSchemaVersion({
+          algod,
+          sender: deployer,
+          appId: schemaAppId,
+          tag: "v1.0.0",
+          schema: locationSchemaApp.state as JSONSchema,
+        });
+        const parentSchema = await resolveRefs(
+          {
+            type: "object",
+            properties: {
+              location: {
+                $ref: `storekit://${schemaAppId}/v1.0.0#/$defs/Location`,
+                "x-storekit-link": true as const,
+              },
+            },
+          },
+          { algod },
+        );
+        parent = new Store({ location: 0 }, { schema: parentSchema });
+        parent.setAlgod(algod).setAccount(deployer, false);
+        await locationStore.init(`location-${Date.now()}`);
+        await locationStore.save();
+        await parent.init(`map-${Date.now()}`);
+        await parent.setLink("location", locationStore);
+        await parent.save();
+
+        expect(parent.contractType).toBe("schema-object");
+        expect(parent.schema?.arc4TypeOf("location")).toBe("uint64");
+        expect(parent.state.location).toBe(Number(locationStore.appId));
+        linkedParent = await Store.fromApp(algod, parent.appId!);
+        expect(
+          linkedParent.schema?.link("location")?.schema?.layoutHash,
+        ).toEqual(locationStore.schema!.layoutHash);
+        const openedLocation = await linkedParent.link("location");
+        expect(openedLocation?.appId).toBe(locationStore.appId);
+        expect(openedLocation?.state).toEqual({ latitude: 37, longitude: 122 });
+
+        await expect(
+          parent.setLink("location", locationSchemaApp),
+        ).rejects.toBeInstanceOf(SchemaMismatchError);
+
+        await parent.destroy(parent.state);
+        await locationStore.destroy(locationStore.state);
+        await locationSchemaApp.destroy(locationSchemaApp.state);
+      } finally {
+        if (parent) await parent.destroy(parent.state);
+        if (locationStore.appId !== null) {
+          await locationStore.destroy(locationStore.state);
+        }
+        if (locationSchemaApp.appId !== null) {
+          await locationSchemaApp.destroy(locationSchemaApp.state);
         }
       }
     },

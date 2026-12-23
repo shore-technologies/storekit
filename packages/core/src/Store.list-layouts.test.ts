@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { freshListMBR } from "@store-kit/objects";
+import {
+  freshListMBR,
+  PER_BOX,
+  PER_UNIT,
+  schemaBoxName,
+} from "@store-kit/objects";
 import { CompiledSchema } from "@store-kit/objects/schema";
 import { Store } from "./Store.js";
 import type { JSONSchema } from "@store-kit/objects/schema";
@@ -70,7 +75,15 @@ describe("Store list-layout deltas", () => {
     const compiled = new CompiledSchema(schema);
     const shape = compiled.packed("players")!;
     const store = new Store(state, { schema });
+    const schemaMBR =
+      PER_BOX +
+      PER_UNIT *
+        BigInt(
+          schemaBoxName(compiled.layoutHash).length + compiled.bytes.length,
+        );
 
-    expect(store.toMBR()).toBe(100_000n + freshListMBR("players", 1, shape));
+    expect(store.toMBR()).toBe(
+      100_000n + schemaMBR + freshListMBR("players", 1, shape),
+    );
   });
 });

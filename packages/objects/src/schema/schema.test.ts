@@ -298,6 +298,73 @@ describe("storekit/objects/schema/compile", () => {
     ).toThrow("cyclic '$ref'");
   });
 
+  test("linked objects compile as uint64 ids and expose their object schema", () => {
+    const schema = new CompiledSchema({
+      type: "object",
+      properties: {
+        location: { $ref: "#/$defs/Location", "x-storekit-link": true },
+        entries: {
+          type: "array",
+          "x-storekit-list": "orderedlist",
+          items: { "x-storekit-link": true },
+        },
+      },
+      $defs: {
+        Location: {
+          type: "object",
+          properties: {
+            latitude: { type: "integer", format: "uint64" },
+            longitude: { type: "integer", format: "uint64" },
+          },
+        },
+      },
+    });
+
+    expect(schema.arc4TypeOf("location")).toBe("uint64");
+    expect(schema.linkPaths()).toEqual(["entries[*]", "location"]);
+    expect(schema.link("location")?.schema?.arc4TypeOf("latitude")).toBe(
+      "uint64",
+    );
+    expect(schema.link("entries.0")).toEqual({ schema: null });
+  });
+
+  test("bare links are allowed and non-object link targets are rejected", () => {
+    expect(compile({ "x-storekit-link": true }).arc4).toBe("uint64");
+    expect(() =>
+      compile({ type: "string", "x-storekit-link": true } as never),
+    ).toThrow("only supported on object schemas");
+    expect(() =>
+      compile({
+        type: "object",
+        properties: {
+          location: {
+            $ref: "#/$defs/Name",
+            "x-storekit-link": true,
+          },
+        },
+        $defs: { Name: { type: "string" } },
+      }),
+    ).toThrow("only supported on object schemas");
+    expect(() =>
+      compile({
+        type: "object",
+        properties: {
+          location: {
+            $ref: "#/$defs/Location",
+            type: "string",
+            "x-storekit-link": true,
+          } as never,
+        },
+        $defs: {
+          Location: {
+            type: "object",
+            properties: { latitude: { type: "integer", format: "uint64" } },
+          },
+        },
+      }),
+    ).toThrow("shape keyword 'type'");
+  });
+
   test("nested object + array", () => {
     const node = compile({
       type: "object",
@@ -570,6 +637,36 @@ describe("storekit/objects/schema/CompiledSchema", () => {
     expect(layoutHashHex(inline)).toBe(layoutHashHex(referenced));
     expect(schemaHashHex(inline)).not.toBe(schemaHashHex(referenced));
     expect(new CompiledSchema(referenced).layoutHash).toHaveLength(32);
+  });
+
+  test("a linked object has a different layout identity from an inline object", () => {
+    const inline = {
+      type: "object" as const,
+      properties: {
+        location: {
+          type: "object" as const,
+          properties: {
+            latitude: { type: "integer" as const, format: "uint64" as const },
+          },
+        },
+      },
+    };
+    const linked = {
+      type: "object" as const,
+      properties: {
+        location: {
+          type: "object" as const,
+          "x-storekit-link": true as const,
+          properties: {
+            latitude: { type: "integer" as const, format: "uint64" as const },
+          },
+        },
+      },
+    };
+
+    expect(new CompiledSchema(inline).arc4TypeOf("location")).toBe("(uint64)");
+    expect(new CompiledSchema(linked).arc4TypeOf("location")).toBe("uint64");
+    expect(layoutHashHex(inline)).not.toBe(layoutHashHex(linked));
   });
 
   test("accepts bare JSONSchema (no url required)", () => {

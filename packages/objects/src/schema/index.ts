@@ -134,6 +134,34 @@ export class CompiledSchema {
     return fromABIValue(this, path, value);
   }
 
+  /** Paths whose values are application ids linking to another Store. */
+  linkPaths(): string[] {
+    const found: string[] = [];
+    const walk = (node: CompiledNode, path: string) => {
+      if (node.kind === "uint" && node.link) {
+        found.push(path);
+      } else if (node.kind === "struct") {
+        for (const field of node.fields) {
+          const name = escapeSegment(field.name);
+          walk(field.node, path ? `${path}.${name}` : name);
+        }
+      } else if (node.kind === "array") {
+        walk(node.items, path ? `${path}[*]` : "[*]");
+      }
+    };
+    walk(this.root, "");
+    return found;
+  }
+
+  /** The linked object's schema for `path`, or `null` when the shape is unknown. */
+  link(path: string): { schema: CompiledSchema | null } | null {
+    const node = this.resolve(path)?.node;
+    if (!node || node.kind !== "uint" || !node.link) return null;
+    return {
+      schema: node.link.schema ? new CompiledSchema(node.link.schema) : null,
+    };
+  }
+
   /**
    * The record list of `path`: the size in bytes and the ARC-4 type of one
    * record. `null` when the path is not an array marked `x-storekit-list`.

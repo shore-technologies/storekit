@@ -64,8 +64,8 @@ export class Crate extends Contract {
   });
 
   /**
-   * `object`: the boxes hold a document. `schema`: the boxes hold a JSON
-   * Schema document that `object` stores point to with `schema_app_id`.
+   * `object` holds data, `schema-object` holds data and a local `d_`
+   * document, and `schema` holds only a schema document.
    */
   contract_type = GlobalState<bytes>({
     key: "contract_type",
@@ -91,6 +91,9 @@ export class Crate extends Contract {
   /** Immutable version-tag to layout-hash mapping, separate from `o_` paths. */
   versions = BoxMap<string, bytes>({ keyPrefix: "v_" });
 
+  /** Content-addressed schema documents, keyed by their 32-byte layout hash. */
+  definitions = BoxMap<bytes, bytes>({ keyPrefix: "d_" });
+
   /**
    * Protocol declaration, `storekit/1`: tells explorers and indexers that
    * this app is a StoreKit store whose boxes are `o_<path>` and whose
@@ -114,7 +117,7 @@ export class Crate extends Contract {
     this.contract_name.value = name;
   }
 
-  /** Set the contract type to `object` or `schema`. Creator only. */
+  /** Set the contract type. Creator only. */
   @abimethod({ name: "set_contract_type" })
   setContractType(contract_type: bytes): void {
     assert(
@@ -122,8 +125,10 @@ export class Crate extends Contract {
       "only the creator can call this",
     );
     assert(
-      contract_type === Bytes("object") || contract_type === Bytes("schema"),
-      "contract_type must be 'object' or 'schema'",
+      contract_type === Bytes("object") ||
+        contract_type === Bytes("schema-object") ||
+        contract_type === Bytes("schema"),
+      "contract_type must be 'object', 'schema-object' or 'schema'",
     );
     this.contract_type.value = contract_type;
   }
@@ -159,6 +164,40 @@ export class Crate extends Contract {
   @abimethod({ name: "get_schema_hash", readonly: true })
   getSchemaHash(): bytes {
     return this.schema_hash.value;
+  }
+
+  /** Store the first chunk of a canonical schema document in `d_<hash>`. */
+  @abimethod({ name: "set_schema" })
+  setSchema(hash: bytes<32>, document: bytes): void {
+    this.onlyNamedCreator();
+    this.assertCanStoreSchema();
+    assert(document.length > 0, "schema document must not be empty");
+    assert(document.length <= 1800, "schema chunk is too large");
+    assert(!this.definitions(hash).exists, "schema document already exists");
+    this.definitions(hash).value = document;
+  }
+
+  /** Append a further chunk to a schema document already stored in `d_`. */
+  @abimethod({ name: "append_schema" })
+  appendSchema(hash: bytes<32>, chunk: bytes): void {
+    this.onlyNamedCreator();
+    this.assertCanStoreSchema();
+    assert(this.definitions(hash).exists, "schema document does not exist");
+    assert(chunk.length > 0, "schema chunk must not be empty");
+    assert(chunk.length <= 1800, "schema chunk is too large");
+    const current = this.definitions(hash).value;
+    assert(
+      current.length + chunk.length <= 32768,
+      "schema document is too large",
+    );
+    this.definitions(hash).value = op.concat(current, chunk);
+  }
+
+  /** Remove a schema document in `d_`. Creator only. */
+  @abimethod({ name: "remove_schema" })
+  removeSchema(hash: bytes<32>): void {
+    this.onlyNamedCreator();
+    if (this.definitions(hash).exists) this.definitions(hash).delete();
   }
 
   /** Enable or disable read-only access to this app's boxes from other apps. */
@@ -254,6 +293,7 @@ export class Crate extends Contract {
       Txn.sender === Global.creatorAddress,
       "only the creator can call this",
     );
+    this.assertCanStoreData();
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
     this.public(path).value = value;
     const written = Bytes(value);
@@ -278,6 +318,7 @@ export class Crate extends Contract {
       Txn.sender === Global.creatorAddress,
       "only the creator can call this",
     );
+    this.assertCanStoreData();
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
     if (this.public(path).exists) {
       this.public(path).delete();
@@ -295,6 +336,7 @@ export class Crate extends Contract {
       Txn.sender === Global.creatorAddress,
       "only the creator can call this",
     );
+    this.assertCanStoreData();
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
     this.bin(path).value = value;
     emit<Written>({ path, length: value.length, digest: op.sha256(value) });
@@ -314,6 +356,7 @@ export class Crate extends Contract {
       Txn.sender === Global.creatorAddress,
       "only the creator can call this",
     );
+    this.assertCanStoreData();
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
     assert(this.public(path).exists, "the box does not exist");
     this.public(path).value = this.public(path).value + value;
@@ -333,12 +376,28 @@ export class Crate extends Contract {
     assert(this.contract_name.value !== Bytes(""), "contract_name is required");
   }
 
+  private assertCanStoreData(): void {
+    assert(
+      this.contract_type.value !== Bytes("schema"),
+      "schema crates cannot store object data",
+    );
+  }
+
+  private assertCanStoreSchema(): void {
+    assert(
+      this.contract_type.value === Bytes("schema") ||
+        this.contract_type.value === Bytes("schema-object"),
+      "schema documents require contract_type 'schema' or 'schema-object'",
+    );
+  }
+
   /**
    * The box-name stem of a list, as bytes. Creator only. The `o_` boxes of
    * the document are out of reach of the list calls.
    */
   private stem(name: string): bytes {
     this.onlyNamedCreator();
+    this.assertCanStoreData();
     const stem = Bytes(name);
     assert(
       op.extract(stem, 0, 2) !== Bytes("o_"),

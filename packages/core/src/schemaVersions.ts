@@ -1,11 +1,10 @@
 /**
  * The version tags of a schema app.
  *
- * A Crate of type `schema` holds a JSON Schema document in its `o_` boxes,
- * as any store does. Beside it, the creator can publish version tags: a box
- * `v_<tag>` that holds the 32-byte layout hash of the document at that
- * version. A tag is written once, so `storekit://<appId>/<tag>` always
- * resolves to the same layout.
+ * A schema Crate holds its document in a content-addressed `d_` box. Beside
+ * it, the creator can publish version tags: a `v_<tag>` box that holds the
+ * 32-byte layout hash of the document at that version. A tag is written
+ * once, so `storekit://<appId>/<tag>` always resolves to the same layout.
  *
  * @module store-kit/core/schemaVersions
  */

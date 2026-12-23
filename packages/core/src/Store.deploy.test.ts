@@ -199,7 +199,9 @@ describe("Store deployment lifecycle", () => {
       [
         "pay",
         "set_contract_name bears",
+        "set_contract_type schema-object",
         `set_schema_hash ${layoutHashHex(schema)}`,
+        `set_schema ${layoutHashHex(schema)}`,
         "set_bytes count",
       ],
     ]);
@@ -212,6 +214,65 @@ describe("Store deployment lifecycle", () => {
     expect(store.schemaDirty).toBe(true);
     await store.save();
     expect(chain.groups[1]).toEqual(["set_foreign_reads true"]);
+  });
+
+  test("a schema document state creates a schema-only Crate automatically", async () => {
+    const chain = mockChain();
+    const document = {
+      type: "object" as const,
+      properties: {
+        location: { type: "string" as const },
+      },
+    };
+    const store = connect(document, { name: "location-schema" });
+    await store.init("location-schema");
+    await store.save();
+
+    expect(store.contractType).toBe("schema");
+    expect(chain.groups).toEqual([
+      [
+        "pay",
+        "set_contract_name location-schema",
+        "set_contract_type schema",
+        `set_schema_hash ${layoutHashHex(document)}`,
+        "set_foreign_reads true",
+        `set_schema ${layoutHashHex(document)}`,
+      ],
+    ]);
+    expect(store.dirty).toBe(false);
+  });
+
+  test("large schema documents are chunked across bounded transaction groups", async () => {
+    const chain = mockChain();
+    const document = {
+      type: "object" as const,
+      description: "x".repeat(30_000),
+      properties: { location: { type: "string" as const } },
+    };
+    const store = connect(document, { name: "large-schema" });
+    await store.init("large-schema");
+    await store.save();
+
+    expect(chain.groups.length).toBeGreaterThan(1);
+    expect(chain.groups.every((group) => group.length <= 16)).toBe(true);
+    const calls = chain.groups.flat();
+    expect(calls.filter((call) => call.startsWith("set_schema "))).toHaveLength(
+      1,
+    );
+    expect(
+      calls.filter((call) => call.startsWith("append_schema ")).length,
+    ).toBeGreaterThan(0);
+    expect(store.dirty).toBe(false);
+  });
+
+  test("schema-document-shaped initial state is validated immediately", () => {
+    expect(
+      () =>
+        new Store({
+          type: "object",
+          properties: { count: { type: "integer" } },
+        }),
+    ).toThrow("integer requires format");
   });
 
   test("setting foreign reads off before deploy does not send a redundant call", async () => {
@@ -230,7 +291,16 @@ describe("Store deployment lifecycle", () => {
     const chain = mockChain();
     const store = connect(
       { count: 1, type: "Grizzly" },
-      { name: "bears", contractType: "schema", schemaAppId: 5n },
+      {
+        name: "bears",
+        schemaAppId: 5n,
+        schema: {
+          type: "object",
+          properties: {
+            count: { type: "integer", format: "uint64" },
+          },
+        },
+      },
     );
     await store.init();
 
@@ -250,10 +320,13 @@ describe("Store deployment lifecycle", () => {
       [
         "pay",
         "set_contract_name bears",
-        "set_contract_type schema",
         "set_schema_app_id 5",
+        `set_schema_hash ${layoutHashHex({
+          type: "object",
+          properties: { count: { type: "integer", format: "uint64" } },
+        })}`,
         "set_foreign_reads true",
-        "set count",
+        "set_bytes count",
         "set type",
       ],
     ]);
@@ -271,7 +344,7 @@ describe("Store deployment lifecycle", () => {
 
     expect(chain.create).toHaveBeenCalledOnce();
     expect(chain.groups).toHaveLength(2);
-    expect(chain.groups[1]).toEqual(["pay", "set count"]);
+    expect(chain.groups[1]).toEqual(["pay", "set_bytes count"]);
   });
 
   test("the first save writes the state as it is then, not what was removed", async () => {

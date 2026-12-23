@@ -477,6 +477,48 @@ test("replayMeta tracks version tags and foreign box-read settings", () => {
   expect(meta).toMatchObject({ foreignReads: true, versions: {} });
 });
 
+test("schema document calls decode and replay content-addressed chunks", () => {
+  const hash = new Uint8Array(32).fill(11);
+  const first = enc.encode('{"type":"object",');
+  const second = enc.encode('"properties":{}}');
+  const decoded = [
+    decodeStoreCall(call("set_schema", hash, first)),
+    decodeStoreCall(call("append_schema", hash, second)),
+    decodeStoreCall(call("remove_schema", hash)),
+  ];
+  expect(decoded).toEqual([
+    { kind: "schema", hash, document: first },
+    { kind: "schema", hash, document: second, append: true },
+    { kind: "schema", hash, document: null },
+  ]);
+
+  const mutations = decoded.slice(0, 2).map((op, index) => ({
+    round: BigInt(index + 1),
+    offset: index,
+    seq: 0,
+    txId: `schema-${index}`,
+    sender: SENDER,
+    op: op!,
+  }));
+  const key = Array.from(hash, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const expected = new Uint8Array(first.length + second.length);
+  expected.set(first);
+  expected.set(second, first.length);
+  expect(replayMeta(mutations).schemas?.[key]).toEqual(expected);
+
+  mutations.push({
+    round: 3n,
+    offset: 2,
+    seq: 0,
+    txId: "schema-remove",
+    sender: SENDER,
+    op: decoded[2]!,
+  });
+  expect(replayMeta(mutations).schemas).toEqual({});
+});
+
 describe("store events", () => {
   const sha = (bytes: Uint8Array) =>
     new Uint8Array(createHash("sha256").update(bytes).digest());

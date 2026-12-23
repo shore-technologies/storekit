@@ -78,13 +78,15 @@ function layoutNode(
       );
     }
     const target = resolveLocalRef(schema.$ref, root);
-    const merged =
-      schema["x-storekit-box"] === undefined
-        ? target
-        : ({
-            ...target,
-            "x-storekit-box": schema["x-storekit-box"],
-          } as JSONSchema);
+    const merged = {
+      ...target,
+      ...(schema["x-storekit-box"] === undefined
+        ? {}
+        : { "x-storekit-box": schema["x-storekit-box"] }),
+      ...(schema["x-storekit-link"] === undefined
+        ? {}
+        : { "x-storekit-link": schema["x-storekit-link"] }),
+    } as JSONSchema;
     return layoutNode(merged, root, [...refStack, schema.$ref]);
   }
 

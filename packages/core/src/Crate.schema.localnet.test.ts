@@ -9,6 +9,7 @@ import { TransactionComposer } from "@algosdk/transaction-composer";
 import { describe, expect, test } from "vitest";
 import { createLocalnet } from "../test/localnet.js";
 import { APP_SPEC, CrateClient } from "@store-kit/contracts/crate";
+import { schemaBoxName } from "@store-kit/objects";
 
 const encoder = new TextEncoder();
 const hashOf = (byte: number) => new Uint8Array(32).fill(byte);
@@ -77,6 +78,49 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           new Uint8Array(),
         );
 
+        const document = encoder.encode('{"type":"object"}');
+        const documentHash = hashOf(4);
+        const schemaName = schemaBoxName(documentHash);
+        await expect(
+          client.call.set_schema({
+            args: { hash: documentHash, document },
+            boxes: [{ appIndex: 0, name: schemaName }],
+            sender: creator,
+          }),
+        ).rejects.toThrow("schema documents require contract_type");
+        await client.call.set_contract_type({
+          args: { contract_type: encoder.encode("schema") },
+          sender: creator,
+        });
+        await expect(
+          client.call.set({
+            args: { path: "field", value: "1" },
+            sender: creator,
+          }),
+        ).rejects.toThrow("schema crates cannot store object data");
+        const firstChunk = document.slice(0, 7);
+        const secondChunk = document.slice(7);
+        await client.call.set_schema({
+          args: { hash: documentHash, document: firstChunk },
+          boxes: [{ appIndex: 0, name: schemaName }],
+          sender: creator,
+        });
+        await client.call.append_schema({
+          args: { hash: documentHash, chunk: secondChunk },
+          boxes: [{ appIndex: 0, name: schemaName }],
+          sender: creator,
+        });
+        await expect(
+          client.call.set_schema({
+            args: { hash: documentHash, document },
+            boxes: [{ appIndex: 0, name: schemaName }],
+            sender: creator,
+          }),
+        ).rejects.toThrow("schema document already exists");
+        expect(
+          (await algod.getApplicationBoxByName(appId, schemaName).do()).value,
+        ).toEqual(document);
+
         // The foreign reads flag is an application parameter of AVM 13.
         await expect(
           client.call.set_foreign_reads({
@@ -129,7 +173,10 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         const names = (await algod.getApplicationBoxes(appId).do()).boxes.map(
           (box) => new TextDecoder().decode(box.name),
         );
-        expect(names).toEqual(["v_v1.0.0"]);
+        expect(names.filter((name) => name.startsWith("v_"))).toEqual([
+          "v_v1.0.0",
+        ]);
+        expect(names.filter((name) => name.startsWith("d_"))).toHaveLength(1);
         expect(
           (
             await algod
@@ -138,10 +185,15 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           ).value,
         ).toEqual(hashOf(2));
 
-        // Removing the tag frees the box, so the app can go.
+        // Removing tags and documents frees their boxes.
         await client.call.remove_version({
           args: { tag: "v1.0.0" },
           boxes: [tagBox("v1.0.0")],
+          sender: creator,
+        });
+        await client.call.remove_schema({
+          args: { hash: documentHash },
+          boxes: [{ appIndex: 0, name: schemaName }],
           sender: creator,
         });
         expect((await algod.getApplicationBoxes(appId).do()).boxes).toEqual([]);

@@ -80,11 +80,35 @@ const schema = {
   shared shape in one place.
 - A reference cycle is a compile error: an ARC-4 tuple is not recursive.
 
-## 🌐 A schema app
+## 🌐 Schema Crates
 
-A schema can live on chain, in a Crate of type `schema` whose state is the
-document. Any store can then point at it with `schemaAppId`, and any schema
-can reference its shapes by URI:
+Crates choose their type from their contents; do not set a `contractType`
+option manually:
+
+| Type            | Meaning                                                                        |
+| --------------- | ------------------------------------------------------------------------------ |
+| `object`        | User data; its schema may be local/off-chain or fetched through `schemaAppId`. |
+| `schema-object` | User data and a schema document published in the same Crate.                   |
+| `schema`        | A schema document only; the document is not exposed as user object fields.     |
+
+Passing a JSON Schema document as the initial state creates a `schema` Crate.
+Passing data plus `{ schema }` publishes that schema beside the data as a
+`schema-object` by default. Set `publishSchema: false` to keep the schema
+off-chain or point at a separate schema Crate instead.
+
+Each Crate's document is stored in one content-addressed `d_` box whose suffix
+is the raw 32-byte layout hash. The `schema_hash` global points at its current
+layout; the document is read by `fetchSchema` / `Store.fromApp`, not assembled
+from user-facing `o_` paths. Version names are stored separately as `v_`
+boxes. `s_` remains reserved for record lists.
+
+```ts
+const schemaStore = new Store(schema); // detected as `schema`
+const objectStore = new Store(data, { schema }); // `schema-object` by default
+```
+
+An object store can still point at a dedicated schema Crate with
+`schemaAppId`. A schema can reference shapes from it by URI:
 
 ```
 storekit://<appId>#/$defs/Bear             the current document
@@ -97,7 +121,7 @@ import { Store, publishSchemaVersion } from "@store-kit/core";
 import { resolveRefs } from "@store-kit/objects/schema";
 
 // Publish the document, then tag it.
-const schemaStore = new Store(schema, { contractType: "schema" });
+const schemaStore = new Store(schema);
 await schemaStore
   .setAlgod(algod)
   .setAccount(deployer, false)
@@ -137,13 +161,50 @@ const store = new Store(
   the app changes.
 - A tag is written once: `set_version` fails when the tag exists, so
   `storekit://<appId>/v1.0.0` always names the same layout. A tag is a box
-  `v_<tag>` of the schema app, beside the `o_` boxes of the document, so the
+  `v_<tag>` beside the schema document; user paths remain in `o_`, so a
   document can have a field named `v1.0.0` of its own.
 - A reference with a tag or a hash fails with `SchemaPinError` when the
   document the app holds compiles to another layout: the owner moved on, and
   the consumer keeps the layout it was built for until it chooses to follow.
+- Old schema Crates whose documents were spread across `o_` leaves are not
+  read by this release; before 1.0, recreate them with the current StoreKit.
 - Only `storekit://` is read. A `$ref` to `https://` or to a file is refused:
   the compiler reads no network and no file system.
+
+## 🧷 Link to another Store
+
+`$ref` shares a shape; `x-storekit-link: true` says that a field holds the
+application ID of a separate Store with that shape. A link compiles to an
+ARC-4 `uint64` and is stored in the parent's ordinary `o_` field. The shape
+can be inline, a local `$ref`, or a foreign schema reference:
+
+```ts
+const schema = await resolveRefs(
+  {
+    type: "object",
+    properties: {
+      location: {
+        $ref: `storekit://${locationSchemaAppId}/v1.0.0#/$defs/Location`,
+        "x-storekit-link": true,
+      },
+    },
+  },
+  { algod },
+);
+
+const map = new Store({ location: 0 }, { schema });
+await map.setLink("location", locationStore);
+await map.save();
+const location = await map.link("location");
+```
+
+The link value is the application id, not an inline copy of the object.
+`setLink(path, appId)` verifies the target's `schema_hash` against the
+referenced object shape by default; `setLink(path, null)` clears the link.
+`link(path)` opens the referenced Store lazily, so callers choose when to read
+the target. A bare `{ "x-storekit-link": true }` stores an app id without a
+known shape and cannot be decoded automatically. Array elements can be links;
+address an element by its concrete index, such as `locations.0`.
 
 ## 🧩 Use schema types in ABI calls
 
@@ -192,9 +253,10 @@ contract in the LocalNet tests.
 
 ## 📥 Open a store by app ID
 
-`Store.fromApp` reads an existing Crate's globals and boxes. When
-`schema_app_id` is set, it fetches and compiles that schema app's document,
-then checks it against the object's `schema_hash` before decoding the boxes.
+`Store.fromApp` reads an existing Crate's globals and boxes. For
+`schema-object`, it reads and verifies the local `d_` document. When
+`schema_app_id` is set, it fetches the referenced schema Crate's document and
+checks it against the object's `schema_hash` before decoding the boxes.
 
 ```ts
 const store = await Store.fromApp(algod, appId);

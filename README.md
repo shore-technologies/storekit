@@ -119,10 +119,17 @@ A store with a JSON Schema writes the fields that the schema covers as ARC-4
 bytes, with the fields of an object in alphabetical order, so two documents
 with the same fields compile to the same layout. A schema names a shape once
 with `$ref` and any local JSON Pointer, and a schema that lives on chain, in a
-Crate of type `schema`, lends its shapes by URI:
+Crate lends its shapes by URI:
 `storekit://<appId>/v1.0.0#/$defs/Bear`. The store keeps the SHA-256 of its
 layout in the `schema_hash` global of its Crate, so a contract compiled
 against a layout checks one global before it reads a box.
+
+Schema documents live in content-addressed `d_` boxes, not user paths. Crate
+types are inferred: `object` holds data, `schema-object` holds data plus its
+schema, and `schema` holds only a schema document. Add
+`"x-storekit-link": true` to a `$ref`-shaped object field to store another
+Store's app ID as `uint64`; `Store.setLink` validates the target hash and
+`Store.link` opens it lazily.
 
 The Crate is AVM 13 bytecode and opts in to foreign box reads when it is
 created, so another contract reads `o_<path>` with `app_box_get`; every write

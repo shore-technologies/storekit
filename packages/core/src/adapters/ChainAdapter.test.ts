@@ -116,6 +116,26 @@ test("watchChain shares the block poll across stores using the same algod client
   }
 });
 
+test("schema-only Crates refresh their document instead of reading object boxes", async () => {
+  const algod = makeAlgod();
+  const store = readyStore(algod);
+  store.contractType = "schema";
+  const refresh = vi.spyOn(store, "refreshSchemaDocument").mockResolvedValue();
+  const adapter = new ChainAdapter();
+
+  await adapter.start(store);
+  try {
+    await vi.waitFor(() =>
+      expect(algod.counts.statusAfterBlock).toBeGreaterThan(0),
+    );
+    await algod.mine([{ type: "appl", apid: 7n }]);
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(algod.counts.boxes).toBe(0);
+  } finally {
+    await adapter.stop();
+  }
+});
+
 test("watchChain unwraps a proxied store and stops its watcher", async () => {
   const algod = makeAlgod();
   const original = readyStore(algod);

@@ -16,6 +16,7 @@ import {
   listRecords,
   planList,
   recordGaps,
+  schemaBoxName,
   splitRecords,
   toPaths,
   type EngineCall,
@@ -206,6 +207,15 @@ describe("box names", () => {
     expect(classifyBoxName(new TextEncoder().encode("p_x.meta")).kind).toBe(
       "list-meta",
     );
+  });
+
+  test("content-addressed schema names preserve raw hash bytes", () => {
+    const hash = new Uint8Array(32).fill(0xff);
+    const name = schemaBoxName(hash);
+
+    expect(name).toHaveLength(34);
+    expect(classifyBoxName(name)).toEqual({ kind: "schema", hash });
+    expect(classifyBoxName(name.slice(2))).toEqual({ kind: "unknown" });
   });
 });
 

@@ -5,12 +5,12 @@ description: See a store's state at any past round, and step through every write
 
 import { Aside } from "@astrojs/starlight/components";
 
-A StoreKit store's full history is already on chain. A store's boxes
-only change through its own ABI calls (`set`, `set_bytes`, `concat` and
-`remove`, which only the creator can make) and through its deletion. Every
+A StoreKit store's full history is already on chain. User boxes change through
+the Crate ABI; content-addressed schema documents use `set_schema`,
+`append_schema` and `remove_schema`. Every
 confirmed call succeeded, so replaying the app's calls in chain order rebuilds
-the **exact** boxes at every round. Any indexer can serve that history; no
-extra contract state, events or services are needed.
+the **exact** boxes at every round. Any indexer can serve that history; replay
+needs no extra events or services.
 
 <Aside>
   History needs an Indexer. TestNet, FNet and MainNet have public ones; a
@@ -30,7 +30,7 @@ import {
 } from "@store-kit/history";
 
 // `indexer` is an algosdk Indexer client.
-// Every create / set / concat / remove / meta update / delete, in chain order
+// Every create / data write / schema document update / metadata update / delete
 const history = await fetchStoreHistory(indexer, appId);
 
 // The store at the end of a round...
@@ -50,7 +50,8 @@ const changes = diffBoxes(before, after); // [{ path, kind: "added" | "changed" 
   values by path. Pass `{ schema }` for stores packed with a JSON Schema.
 - `replayMeta(history, until)` gives the store's metadata at that point:
   whether it exists, its creation/deletion round, `contract_name`,
-  `contract_type`, `schema_app_id` and `schema_hash` (see
+  `contract_type`, `schema_app_id`, `schema_hash` and the content-addressed
+  schema documents (see
   [Schemas](/schemas/#the-hash-of-a-layout)).
 - `changeRounds(history)` lists the rounds at which the store changed.
 
