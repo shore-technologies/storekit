@@ -551,20 +551,21 @@ function free(
 
 /**
  * Opcodes of the parts of a call, measured on LocalNet with page numbers of
- * one digit and rounded up by a quarter or more: a longer number costs some
- * twenty opcodes a digit for each name that is built.
+ * one digit and rounded up by a fifth or more: a longer number costs 19
+ * opcodes a digit for each name that is built, and each purchase of budget,
+ * one for every 700 opcodes, costs 21.
  */
 const COST = {
   create: 300,
-  /** An insert, a removal or an overwrite in one page: at most 417. */
-  page: 600,
-  /** Two pages: at most 579. */
+  /** An insert, a removal or an overwrite in one page: at most 439. */
+  page: 650,
+  /** Two pages: at most 601. */
   move: 900,
-  /** The record of one slot: 173. */
+  /** The record of one slot: 195. */
   setSlot: 350,
-  /** A call on a slot store before its runs: under 250. */
+  /** A call on a slot store before its runs: some 255. */
   slots: 400,
-  /** Each run of slot ids: 146 to write, 185 to free. */
+  /** Each run of slot ids, its slots apart: 166 to write, 155 to free. */
   run: 200,
   /** Each slot of a run: 40 to write, 42 to free. */
   slot: 50,

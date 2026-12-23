@@ -290,12 +290,15 @@ export class Crate extends Contract {
    * brought. The budget of a group is one pool: a list call that needs more
    * than its own 700 opcodes buys more, but only once the pool is low, so it
    * first spends what the later calls of the group brought. Those calls do
-   * not all buy budget, and would fail. The last list call of a group, or a
-   * call that used less than it brought, buys nothing here.
+   * not all buy budget, and would fail. A call that used less than it
+   * brought buys nothing here.
+   *
+   * The call itself still has to return, which takes up to 9 opcodes: the
+   * last 20 are for that.
    */
   private leaveBudget(): void {
     ensureBudget(
-      700 * (Global.groupSize - Txn.groupIndex - 1),
+      700 * (Global.groupSize - Txn.groupIndex - 1) + 20,
       OpUpFeeSource.GroupCredit,
     );
   }

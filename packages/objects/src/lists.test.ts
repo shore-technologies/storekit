@@ -390,7 +390,7 @@ describe("the cost of a call", () => {
   test("a call on pages alone costs the same at any size", () => {
     const dense = planList("x", null, ten.map(record), shapeOf("superbox"));
     const [, insert] = dense.ops;
-    expect(insert.cost).toBe(600);
+    expect(insert.cost).toBe(650);
     expect(
       planList(
         "x",
@@ -398,7 +398,7 @@ describe("the cost of a call", () => {
         [...ten, 10].map(record),
         shapeOf("superbox"),
       ).ops[0].cost,
-    ).toBe(600);
+    ).toBe(650);
   });
 
   test("no call names more slots than a group can pay for", () => {

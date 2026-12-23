@@ -429,7 +429,7 @@ export const OTHER_LIST_LAYOUTS = [
     records: 1_000,
     boxes: 25,
     deposit: 19_467_200,
-    fees: 83_020,
+    fees: 84_008,
     transactions: 29,
   },
   {
@@ -437,7 +437,7 @@ export const OTHER_LIST_LAYOUTS = [
     records: 1_000,
     boxes: 27,
     deposit: 20_282_600,
-    fees: 90_008,
+    fees: 91_000,
     transactions: 28,
   },
 ] as const;

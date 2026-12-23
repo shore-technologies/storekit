@@ -709,7 +709,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         const call = remove(0, 0, 200);
         // The estimate counts 200 runs, and is under the limit of a group.
         expect(engineCallCost(before, call)).toBe(
-          400 + 600 + 200 * 200 + 200 * 50 + 200 * 35,
+          400 + 650 + 200 * 200 + 200 * 50 + 200 * 35,
         );
         expect(engineCallCost(before, call)).toBeLessThanOrEqual(
           ENGINE_GROUP_COST,

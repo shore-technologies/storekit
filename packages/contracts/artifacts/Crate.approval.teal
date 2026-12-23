@@ -227,10 +227,10 @@ ensure_budget_after_while@6:
 
 // src/list/engine.algo.ts::decimal(value: uint64) -> bytes:
 decimal:
-    // src/list/engine.algo.ts:72
+    // src/list/engine.algo.ts:98
     // function decimal(value: uint64): bytes {
     proto 1 1
-    // src/list/engine.algo.ts:73
+    // src/list/engine.algo.ts:99
     // const digit = op.extract(Bytes("0123456789"), value % 10, 1);
     frame_dig -1
     pushint 10
@@ -239,7 +239,7 @@ decimal:
     swap
     intc_1 // 1
     extract3
-    // src/list/engine.algo.ts:74
+    // src/list/engine.algo.ts:100
     // return value < 10 ? digit : decimal(value / 10).concat(digit);
     frame_dig -1
     pushint 10
@@ -248,7 +248,7 @@ decimal:
     retsub
 
 decimal_ternary_false@2:
-    // src/list/engine.algo.ts:74
+    // src/list/engine.algo.ts:100
     // return value < 10 ? digit : decimal(value / 10).concat(digit);
     frame_dig -1
     pushint 10
@@ -261,16 +261,16 @@ decimal_ternary_false@2:
 
 // src/list/engine.algo.ts::write32(meta: bytes, at: uint64, value: uint64) -> void:
 write32:
-    // src/list/engine.algo.ts:93
+    // src/list/engine.algo.ts:119
     // function write32(meta: bytes, at: uint64, value: uint64): void {
     proto 3 0
-    // src/list/engine.algo.ts:94
+    // src/list/engine.algo.ts:120
     // assert(value < 4294967296, "ERR:FULL");
     frame_dig -1
     pushint 4294967296
     <
     assert // ERR:FULL
-    // src/list/engine.algo.ts:95
+    // src/list/engine.algo.ts:121
     // op.Box.replace(meta, at, op.extract(op.itob(value), 4, 4));
     frame_dig -1
     itob
@@ -284,23 +284,23 @@ write32:
 
 // src/list/engine.algo.ts::open(stem: bytes) -> bytes:
 open:
-    // src/list/engine.algo.ts:99
+    // src/list/engine.algo.ts:125
     // function open(stem: bytes): bytes {
     proto 1 1
-    // src/list/engine.algo.ts:100
+    // src/list/engine.algo.ts:126
     // const meta = stem.concat(Bytes(".meta"));
     frame_dig -1
     bytec 8 // ".meta"
     concat
-    // src/list/engine.algo.ts:101
+    // src/list/engine.algo.ts:127
     // const [, found] = op.Box.length(meta);
     dup
     box_len
     bury 1
-    // src/list/engine.algo.ts:102
+    // src/list/engine.algo.ts:128
     // assert(found, "ERR:NEXIST");
     assert // ERR:NEXIST
-    // src/list/engine.algo.ts:103
+    // src/list/engine.algo.ts:129
     // assert(op.Box.extract(meta, 0, 1) === Bytes.fromHex("01"), "ERR:NEXIST");
     dup
     intc_0 // 0
@@ -309,14 +309,14 @@ open:
     pushbytes 0x01
     ==
     assert // ERR:NEXIST
-    // src/list/engine.algo.ts:104
+    // src/list/engine.algo.ts:130
     // return meta;
     retsub
 
 
 // src/list/engine.algo.ts::splice(stem: bytes, meta: bytes, page: uint64, fresh: uint64, offset: uint64, cut: uint64, data: bytes) -> bytes:
 splice:
-    // src/list/engine.algo.ts:144-152
+    // src/list/engine.algo.ts:170-178
     // function splice(
     //   stem: bytes,
     //   meta: bytes,
@@ -329,24 +329,24 @@ splice:
     proto 7 1
     intc_0 // 0
     bytec_0 // ""
-    // src/list/engine.algo.ts:155
-    // ensureBudget(500, OpUpFeeSource.GroupCredit);
+    // src/list/engine.algo.ts:179
+    // ensureBudget(BUDGET_SPLICE, OpUpFeeSource.GroupCredit);
     pushint 500
     intc_0 // 0
     callsub ensure_budget
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     frame_dig -6
-    // src/list/engine.algo.ts:156
+    // src/list/engine.algo.ts:180
     // const w: uint64 = read(meta, OFF_W, 2);
     intc_1 // 1
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     dup
-    // src/list/engine.algo.ts:157
+    // src/list/engine.algo.ts:181
     // assert(w > 0 && data.length % w === 0, "ERR:DATALEN");
     bz splice_bool_false@3
     frame_dig -1
@@ -357,69 +357,69 @@ splice:
     intc_1 // 1
 
 splice_bool_merge@4:
-    // src/list/engine.algo.ts:157
+    // src/list/engine.algo.ts:181
     // assert(w > 0 && data.length % w === 0, "ERR:DATALEN");
     assert // ERR:DATALEN
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     frame_dig -6
-    // src/list/engine.algo.ts:158
+    // src/list/engine.algo.ts:182
     // let pages: uint64 = read(meta, OFF_PAGES, 2);
     pushint 17
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     swap
-    // src/list/engine.algo.ts:159
+    // src/list/engine.algo.ts:183
     // const [metaLength] = op.Box.length(meta);
     frame_dig -6
     box_len
     pop
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     frame_dig -6
-    // src/list/engine.algo.ts:160
+    // src/list/engine.algo.ts:184
     // const entryAt: uint64 = read(meta, OFF_DIR, 2) + 4 * page;
     pushint 19
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:160
+    // src/list/engine.algo.ts:184
     // const entryAt: uint64 = read(meta, OFF_DIR, 2) + 4 * page;
     pushint 4
     frame_dig -5
     *
     +
     cover 3
-    // src/list/engine.algo.ts:162
+    // src/list/engine.algo.ts:186
     // if (fresh) {
     frame_dig -4
     bnz splice_if_body@5
     cover 3
 
 splice_after_if_else@6:
-    // src/list/engine.algo.ts:173
+    // src/list/engine.algo.ts:197
     // assert(page < pages, "ERR:OOB");
     frame_dig -5
     dig 2
     <
     assert // ERR:OOB
-    // src/list/engine.algo.ts:174
+    // src/list/engine.algo.ts:198
     // const entry = op.Box.extract(meta, entryAt, 4);
     frame_dig -6
     dig 3
     pushint 4
     box_extract
-    // src/list/engine.algo.ts:175
+    // src/list/engine.algo.ts:199
     // const box = pageName(stem, op.extractUint16(entry, 0));
     dup
     intc_0 // 0
     extract_uint16
-    // src/list/engine.algo.ts:78
+    // src/list/engine.algo.ts:104
     // return stem.concat(Bytes("[")).concat(decimal(id)).concat(Bytes("]"));
     frame_dig -7
     bytec 9 // "["
@@ -432,13 +432,13 @@ splice_after_if_else@6:
     dup
     cover 2
     frame_bury 0
-    // src/list/engine.algo.ts:176
+    // src/list/engine.algo.ts:200
     // const c: uint64 = op.extractUint16(entry, 2);
     intc_2 // 2
     extract_uint16
     dup
     cover 6
-    // src/list/engine.algo.ts:177
+    // src/list/engine.algo.ts:201
     // assert(offset + cut <= c, "ERR:OOB");
     frame_dig -3
     frame_dig -2
@@ -446,7 +446,7 @@ splice_after_if_else@6:
     dig 1
     <=
     assert // ERR:OOB
-    // src/list/engine.algo.ts:178
+    // src/list/engine.algo.ts:202
     // const next: uint64 = c - cut + data.length / w;
     frame_dig -2
     -
@@ -459,7 +459,7 @@ splice_after_if_else@6:
     +
     dup
     cover 6
-    // src/list/engine.algo.ts:179
+    // src/list/engine.algo.ts:203
     // assert(next * w <= BOX, "ERR:FULL");
     dup
     dig 2
@@ -469,7 +469,7 @@ splice_after_if_else@6:
     intc 4 // 2048
     <=
     assert // ERR:FULL
-    // src/list/engine.algo.ts:180
+    // src/list/engine.algo.ts:204
     // const removed = op.Box.extract(box, offset * w, cut * w);
     frame_dig -3
     dig 2
@@ -487,26 +487,26 @@ splice_after_if_else@6:
     uncover 2
     box_extract
     cover 4
-    // src/list/engine.algo.ts:181
+    // src/list/engine.algo.ts:205
     // if (next === 0) {
     bnz splice_else_body@8
     uncover 4
     pop
     uncover 4
     pop
-    // src/list/engine.algo.ts:182
+    // src/list/engine.algo.ts:206
     // op.Box.delete(box);
     frame_dig 0
     box_del
     pop
-    // src/list/engine.algo.ts:183
+    // src/list/engine.algo.ts:207
     // op.Box.splice(meta, entryAt, 4, Bytes());
     frame_dig -6
     uncover 2
     pushint 4
     bytec_0 // 0x
     box_splice
-    // src/list/engine.algo.ts:184
+    // src/list/engine.algo.ts:208
     // op.Box.resize(meta, length - 4);
     swap
     pushint 4
@@ -514,37 +514,37 @@ splice_after_if_else@6:
     frame_dig -6
     swap
     box_resize
-    // src/list/engine.algo.ts:185
+    // src/list/engine.algo.ts:209
     // pages -= 1;
     intc_1 // 1
     -
 
 splice_after_if_else@13:
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     itob
     extract 6 2
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     frame_dig -6
-    // src/list/engine.algo.ts:192
+    // src/list/engine.algo.ts:216
     // write16(meta, OFF_PAGES, pages);
     pushint 17
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     uncover 2
     box_replace
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     frame_dig -6
-    // src/list/engine.algo.ts:193
+    // src/list/engine.algo.ts:217
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) + next - c);
     pushints 7 4
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:193
+    // src/list/engine.algo.ts:217
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) + next - c);
     uncover 2
     +
@@ -554,7 +554,7 @@ splice_after_if_else@13:
     pushint 7
     uncover 2
     callsub write32
-    // src/list/engine.algo.ts:194
+    // src/list/engine.algo.ts:218
     // return removed;
     frame_bury 0
     retsub
@@ -562,7 +562,7 @@ splice_after_if_else@13:
 splice_else_body@8:
     uncover 2
     pop
-    // src/list/engine.algo.ts:187
+    // src/list/engine.algo.ts:211
     // if (next > c) op.Box.resize(box, next * w);
     dig 5
     dig 7
@@ -573,14 +573,14 @@ splice_else_body@8:
     box_resize
 
 splice_after_if_else@10:
-    // src/list/engine.algo.ts:188
+    // src/list/engine.algo.ts:212
     // op.Box.splice(box, offset * w, cut * w, data);
     frame_dig 0
     uncover 5
     uncover 5
     frame_dig -1
     box_splice
-    // src/list/engine.algo.ts:189
+    // src/list/engine.algo.ts:213
     // if (next < c) op.Box.resize(box, next * w);
     dig 3
     dig 5
@@ -591,17 +591,17 @@ splice_after_if_else@10:
     box_resize
 
 splice_after_if_else@12:
-    // src/list/engine.algo.ts:190
+    // src/list/engine.algo.ts:214
     // write16(meta, entryAt + 2, next);
     swap
     intc_2 // 2
     +
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     dig 3
     itob
     extract 6 2
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     frame_dig -6
     cover 2
@@ -609,7 +609,7 @@ splice_after_if_else@12:
     b splice_after_if_else@13
 
 splice_if_body@5:
-    // src/list/engine.algo.ts:163
+    // src/list/engine.algo.ts:187
     // assert(page <= pages, "ERR:OOB");
     frame_dig -5
     uncover 3
@@ -617,41 +617,41 @@ splice_if_body@5:
     cover 2
     <=
     assert // ERR:OOB
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     frame_dig -6
-    // src/list/engine.algo.ts:164
+    // src/list/engine.algo.ts:188
     // const id: uint64 = read(meta, OFF_NEXT, 2);
     pushint 15
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:165
+    // src/list/engine.algo.ts:189
     // assert(id < 65535, "ERR:PAGEID");
     dup
     pushint 65535
     <
     assert // ERR:PAGEID
-    // src/list/engine.algo.ts:166
+    // src/list/engine.algo.ts:190
     // length += 4;
     uncover 2
     pushint 4
     +
     dup
     cover 5
-    // src/list/engine.algo.ts:167
+    // src/list/engine.algo.ts:191
     // op.Box.resize(meta, length);
     frame_dig -6
     swap
     box_resize
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     dup
     itob
     extract 6 2
-    // src/list/engine.algo.ts:168
+    // src/list/engine.algo.ts:192
     // op.Box.splice(meta, entryAt, 0, u16(id).concat(Bytes.fromHex("0000")));
     pushbytes 0x0000
     concat
@@ -660,26 +660,26 @@ splice_if_body@5:
     intc_0 // 0
     uncover 3
     box_splice
-    // src/list/engine.algo.ts:169
+    // src/list/engine.algo.ts:193
     // write16(meta, OFF_NEXT, id + 1);
     dup
     intc_1 // 1
     +
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     itob
     extract 6 2
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     frame_dig -6
-    // src/list/engine.algo.ts:169
+    // src/list/engine.algo.ts:193
     // write16(meta, OFF_NEXT, id + 1);
     pushint 15
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     uncover 2
     box_replace
-    // src/list/engine.algo.ts:78
+    // src/list/engine.algo.ts:104
     // return stem.concat(Bytes("[")).concat(decimal(id)).concat(Bytes("]"));
     frame_dig -7
     bytec 9 // "["
@@ -689,12 +689,12 @@ splice_if_body@5:
     concat
     bytec_2 // "]"
     concat
-    // src/list/engine.algo.ts:170
+    // src/list/engine.algo.ts:194
     // assert(op.Box.create(pageName(stem, id), 0), "ERR:EXISTS");
     intc_0 // 0
     box_create
     assert // ERR:EXISTS
-    // src/list/engine.algo.ts:171
+    // src/list/engine.algo.ts:195
     // pages += 1;
     intc_1 // 1
     +
@@ -1437,7 +1437,7 @@ concat:
 
 // src/crate.algo.ts::Crate.listCreate[routing]() -> void:
 listCreate:
-    // src/crate.algo.ts:309
+    // src/crate.algo.ts:312
     // @abimethod({ name: "list_create" })
     txna ApplicationArgs 1
     dup
@@ -1479,12 +1479,12 @@ listCreate:
     assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
     extract 2 0
     cover 2
-    // src/crate.algo.ts:316
+    // src/crate.algo.ts:319
     // engine.create(this.stem(name), item_size, record_size, Bytes(record_type));
     swap
     callsub stem
     swap
-    // src/list/engine.algo.ts:118
+    // src/list/engine.algo.ts:144
     // assert(w <= BOX && r < BOX && w + r > 0, "ERR:SIZE");
     intc 4 // 2048
     <=
@@ -1500,10 +1500,10 @@ listCreate:
     intc_1 // 1
 
 listCreate_bool_merge@6:
-    // src/list/engine.algo.ts:118
+    // src/list/engine.algo.ts:144
     // assert(w <= BOX && r < BOX && w + r > 0, "ERR:SIZE");
     assert // ERR:SIZE
-    // src/list/engine.algo.ts:119
+    // src/list/engine.algo.ts:145
     // assert(r === 0 || w <= 4, "ERR:SIZE");
     dig 2
     bz listCreate_bool_true@8
@@ -1516,31 +1516,31 @@ listCreate_bool_true@8:
     intc_1 // 1
 
 listCreate_bool_merge@10:
-    // src/list/engine.algo.ts:119
+    // src/list/engine.algo.ts:145
     // assert(r === 0 || w <= 4, "ERR:SIZE");
     assert // ERR:SIZE
-    // src/list/engine.algo.ts:120
+    // src/list/engine.algo.ts:146
     // const perBox: uint64 = r === 0 ? 0 : 16384 / (8 * r + 1);
     dig 2
     bnz listCreate_ternary_false@12
     intc_0 // 0
 
 listCreate_ternary_merge@13:
-    // src/list/engine.algo.ts:121
+    // src/list/engine.algo.ts:147
     // const meta = stem.concat(Bytes(".meta"));
     swap
     bytec 8 // ".meta"
     concat
-    // src/list/engine.algo.ts:123
+    // src/list/engine.algo.ts:149
     // const [, found] = op.Box.length(meta);
     dup
     box_len
     bury 1
-    // src/list/engine.algo.ts:124
+    // src/list/engine.algo.ts:150
     // assert(!found, "ERR:EXISTS");
     !
     assert // ERR:EXISTS
-    // src/list/engine.algo.ts:125
+    // src/list/engine.algo.ts:151
     // op.Box.create(meta, HEADER + recordType.length);
     uncover 2
     dup
@@ -1551,57 +1551,57 @@ listCreate_ternary_merge@13:
     dup2
     box_create
     pop
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     uncover 5
     itob
     extract 6 2
-    // src/list/engine.algo.ts:129
+    // src/list/engine.algo.ts:155
     // Bytes.fromHex("01")
     pushbytes 0x01
-    // src/list/engine.algo.ts:129-130
+    // src/list/engine.algo.ts:155-156
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     swap
     concat
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     uncover 5
     itob
     extract 6 2
-    // src/list/engine.algo.ts:129-131
+    // src/list/engine.algo.ts:155-157
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     //   .concat(u16(r))
     concat
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     uncover 4
     itob
     extract 6 2
-    // src/list/engine.algo.ts:129-132
+    // src/list/engine.algo.ts:155-158
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     //   .concat(u16(r))
     //   .concat(u16(perBox))
     concat
-    // src/list/engine.algo.ts:133
+    // src/list/engine.algo.ts:159
     // .concat(op.bzero(12))
     pushint 12
     bzero
-    // src/list/engine.algo.ts:129-133
+    // src/list/engine.algo.ts:155-159
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     //   .concat(u16(r))
     //   .concat(u16(perBox))
     //   .concat(op.bzero(12))
     concat
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     swap
     itob
     extract 6 2
-    // src/list/engine.algo.ts:129-134
+    // src/list/engine.algo.ts:155-160
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     //   .concat(u16(r))
@@ -1609,7 +1609,7 @@ listCreate_ternary_merge@13:
     //   .concat(op.bzero(12))
     //   .concat(u16(HEADER + recordType.length))
     concat
-    // src/list/engine.algo.ts:129-135
+    // src/list/engine.algo.ts:155-161
     // Bytes.fromHex("01")
     //   .concat(u16(w))
     //   .concat(u16(r))
@@ -1619,10 +1619,10 @@ listCreate_ternary_merge@13:
     //   .concat(recordType),
     uncover 2
     concat
-    // src/list/engine.algo.ts:128
+    // src/list/engine.algo.ts:154
     // 0,
     intc_0 // 0
-    // src/list/engine.algo.ts:126-136
+    // src/list/engine.algo.ts:152-162
     // op.Box.replace(
     //   meta,
     //   0,
@@ -1636,16 +1636,16 @@ listCreate_ternary_merge@13:
     // );
     swap
     box_replace
-    // src/crate.algo.ts:317
+    // src/crate.algo.ts:320
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:309
+    // src/crate.algo.ts:312
     // @abimethod({ name: "list_create" })
     intc_1 // 1
     return
 
 listCreate_ternary_false@12:
-    // src/list/engine.algo.ts:120
+    // src/list/engine.algo.ts:146
     // const perBox: uint64 = r === 0 ? 0 : 16384 / (8 * r + 1);
     intc_3 // 8
     dig 3
@@ -1670,7 +1670,7 @@ listCreate_bool_false@5:
 listInsert:
     bytec_0 // ""
     dupn 4
-    // src/crate.algo.ts:326
+    // src/crate.algo.ts:329
     // @abimethod({ name: "list_insert" })
     txna ApplicationArgs 1
     dup
@@ -1732,24 +1732,24 @@ listInsert:
     assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
     extract 2 0
     cover 2
-    // src/crate.algo.ts:335
+    // src/crate.algo.ts:338
     // engine.insert(this.stem(name), page, fresh, offset, items, records);
     callsub stem
     dup
     cover 2
-    // src/list/engine.algo.ts:328
+    // src/list/engine.algo.ts:353
     // const meta = open(stem);
     callsub open
     dupn 2
-    // src/list/engine.algo.ts:311
+    // src/list/engine.algo.ts:336
     // const w: uint64 = read(meta, OFF_W, 2);
     intc_1 // 1
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:312
+    // src/list/engine.algo.ts:337
     // return w === 0 ? 4 : w;
     dup
     !
@@ -1757,47 +1757,47 @@ listInsert:
     swap
     select
     cover 3
-    // src/list/engine.algo.ts:330
+    // src/list/engine.algo.ts:355
     // if (read(meta, OFF_R, 2) > 0) put(stem, meta, items, width, records);
     pushint 3
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:330
+    // src/list/engine.algo.ts:355
     // if (read(meta, OFF_R, 2) > 0) put(stem, meta, items, width, records);
     bz listInsert_else_body@24
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dupn 2
-    // src/list/engine.algo.ts:214
+    // src/list/engine.algo.ts:238
     // const r: uint64 = read(meta, OFF_R, 2);
     pushint 3
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     cover 3
-    // src/list/engine.algo.ts:215
+    // src/list/engine.algo.ts:239
     // const perBox: uint64 = read(meta, OFF_PER_BOX, 2);
     pushint 5
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     dup
     cover 7
-    // src/list/engine.algo.ts:216
+    // src/list/engine.algo.ts:240
     // const bitmap: uint64 = (perBox + 7) / 8;
     pushint 7
     +
     intc_3 // 8
     /
     swap
-    // src/list/engine.algo.ts:218
+    // src/list/engine.algo.ts:242
     // ids.length % width === 0 && ids.length * r === records.length * width,
     dig 2
     len
@@ -1818,49 +1818,49 @@ listInsert:
     intc_1 // 1
 
 listInsert_bool_merge@6:
-    // src/list/engine.algo.ts:217-220
+    // src/list/engine.algo.ts:241-244
     // assert(
     //   ids.length % width === 0 && ids.length * r === records.length * width,
     //   "ERR:DATALEN",
     // );
     assert // ERR:DATALEN
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dup
-    // src/list/engine.algo.ts:221
+    // src/list/engine.algo.ts:245
     // let high: uint64 = read(meta, OFF_HIGH, 4);
     pushints 11 4
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     bury 16
-    // src/list/engine.algo.ts:222
+    // src/list/engine.algo.ts:246
     // let at: uint64 = 0;
     intc_0 // 0
     swap
-    // src/list/engine.algo.ts:223
+    // src/list/engine.algo.ts:247
     // let dataAt: uint64 = 0;
     intc_0 // 0
     cover 5
 
 listInsert_while_top@7:
-    // src/list/engine.algo.ts:224
+    // src/list/engine.algo.ts:248
     // while (at < ids.length) {
     dig 1
     dig 4
     <
-    // src/list/engine.algo.ts:224-255
+    // src/list/engine.algo.ts:248-279
     // while (at < ids.length) {
+    //   ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
     //   const id: uint64 = op.btoi(op.extract(ids, at, width));
     //   assert(id <= high, "ERR:SKIP");
     //   const index: uint64 = id % perBox;
     //   const box = slotsName(stem, id / perBox);
     //   const [size, found] = op.Box.length(box);
-    //   // Measured: a run takes under 240 opcodes and 40 more for each slot,
-    //   // whatever the names of the boxes are.
     //   ensureBudget(
-    //     260 + 45 * longest(perBox - index, (ids.length - at) / width),
+    //     BUDGET_RUN +
+    //       BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
     //     OpUpFeeSource.GroupCredit,
     //   );
     //   let flags = found ? op.Box.extract(box, 0, bitmap) : op.bzero(bitmap);
@@ -1884,7 +1884,12 @@ listInsert_while_top@7:
     //   dataAt += n * r;
     // }
     bz listInsert_after_while@23
-    // src/list/engine.algo.ts:225
+    // src/list/engine.algo.ts:249
+    // ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
+    pushint 320
+    intc_0 // 0
+    callsub ensure_budget
+    // src/list/engine.algo.ts:250
     // const id: uint64 = op.btoi(op.extract(ids, at, width));
     dig 4
     dig 2
@@ -1897,13 +1902,13 @@ listInsert_while_top@7:
     btoi
     dup
     cover 11
-    // src/list/engine.algo.ts:226
+    // src/list/engine.algo.ts:251
     // assert(id <= high, "ERR:SKIP");
     dup
     dig 22
     <=
     assert // ERR:SKIP
-    // src/list/engine.algo.ts:227
+    // src/list/engine.algo.ts:252
     // const index: uint64 = id % perBox;
     dup
     dig 15
@@ -1913,11 +1918,11 @@ listInsert_while_top@7:
     dup
     cover 3
     bury 22
-    // src/list/engine.algo.ts:228
+    // src/list/engine.algo.ts:253
     // const box = slotsName(stem, id / perBox);
     dig 1
     /
-    // src/list/engine.algo.ts:82
+    // src/list/engine.algo.ts:108
     // return stem.concat(Bytes(".slots[")).concat(decimal(n)).concat(Bytes("]"));
     dig 14
     bytec 5 // ".slots["
@@ -1929,15 +1934,15 @@ listInsert_while_top@7:
     concat
     dup
     cover 5
-    // src/list/engine.algo.ts:229
+    // src/list/engine.algo.ts:254
     // const [size, found] = op.Box.length(box);
     box_len
     dup
     cover 4
     bury 27
     bury 22
-    // src/list/engine.algo.ts:233
-    // 260 + 45 * longest(perBox - index, (ids.length - at) / width),
+    // src/list/engine.algo.ts:257
+    // BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
     swap
     -
     dig 8
@@ -1945,29 +1950,35 @@ listInsert_while_top@7:
     -
     uncover 3
     /
-    // src/list/engine.algo.ts:199
+    // src/list/engine.algo.ts:223
     // return inBox < inCall ? inBox : inCall;
     dup2
     <
     swap
     cover 2
     select
-    // src/list/engine.algo.ts:233
-    // 260 + 45 * longest(perBox - index, (ids.length - at) / width),
+    // src/list/engine.algo.ts:257
+    // BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
     pushint 45
     *
+    // src/list/engine.algo.ts:256
+    // BUDGET_RUN +
     pushint 260
+    // src/list/engine.algo.ts:256-257
+    // BUDGET_RUN +
+    //   BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
     +
-    // src/list/engine.algo.ts:234
+    // src/list/engine.algo.ts:258
     // OpUpFeeSource.GroupCredit,
     intc_0 // 0
-    // src/list/engine.algo.ts:232-235
+    // src/list/engine.algo.ts:255-259
     // ensureBudget(
-    //   260 + 45 * longest(perBox - index, (ids.length - at) / width),
+    //   BUDGET_RUN +
+    //     BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
     //   OpUpFeeSource.GroupCredit,
     // );
     callsub ensure_budget
-    // src/list/engine.algo.ts:236
+    // src/list/engine.algo.ts:260
     // let flags = found ? op.Box.extract(box, 0, bitmap) : op.bzero(bitmap);
     bz listInsert_ternary_false@10
     dup
@@ -1977,13 +1988,13 @@ listInsert_while_top@7:
     cover 2
 
 listInsert_ternary_merge@11:
-    // src/list/engine.algo.ts:237
+    // src/list/engine.algo.ts:261
     // let n: uint64 = 0;
     intc_0 // 0
     cover 5
 
 listInsert_while_top@12:
-    // src/list/engine.algo.ts:239
+    // src/list/engine.algo.ts:263
     // index + n < perBox &&
     dig 19
     dig 6
@@ -1991,20 +2002,20 @@ listInsert_while_top@12:
     dup
     dig 16
     <
-    // src/list/engine.algo.ts:239-240
+    // src/list/engine.algo.ts:263-264
     // index + n < perBox &&
     // at < ids.length &&
     bz listInsert_after_while@16
-    // src/list/engine.algo.ts:240
+    // src/list/engine.algo.ts:264
     // at < ids.length &&
     dig 4
     dig 8
     <
-    // src/list/engine.algo.ts:239-240
+    // src/list/engine.algo.ts:263-264
     // index + n < perBox &&
     // at < ids.length &&
     bz listInsert_after_while@16
-    // src/list/engine.algo.ts:241
+    // src/list/engine.algo.ts:265
     // op.btoi(op.extract(ids, at, width)) === id + n
     dig 8
     dig 5
@@ -2015,12 +2026,12 @@ listInsert_while_top@12:
     dig 8
     +
     ==
-    // src/list/engine.algo.ts:239-241
+    // src/list/engine.algo.ts:263-265
     // index + n < perBox &&
     // at < ids.length &&
     // op.btoi(op.extract(ids, at, width)) === id + n
     bz listInsert_after_while@16
-    // src/list/engine.algo.ts:243
+    // src/list/engine.algo.ts:267
     // assert(!op.getBit(flags, index + n), "ERR:INUSE");
     uncover 3
     dup
@@ -2028,19 +2039,19 @@ listInsert_while_top@12:
     getbit
     !
     assert // ERR:INUSE
-    // src/list/engine.algo.ts:244
+    // src/list/engine.algo.ts:268
     // flags = op.setBit(flags, index + n, 1);
     swap
     intc_1 // 1
     setbit
     cover 2
-    // src/list/engine.algo.ts:245
+    // src/list/engine.algo.ts:269
     // n += 1;
     uncover 5
     intc_1 // 1
     +
     cover 5
-    // src/list/engine.algo.ts:246
+    // src/list/engine.algo.ts:270
     // at += width;
     uncover 3
     dig 10
@@ -2049,7 +2060,7 @@ listInsert_while_top@12:
     b listInsert_while_top@12
 
 listInsert_after_while@16:
-    // src/list/engine.algo.ts:248
+    // src/list/engine.algo.ts:272
     // if (id + n > high) high = id + n;
     uncover 12
     dig 7
@@ -2063,14 +2074,14 @@ listInsert_after_while@16:
     bury 22
 
 listInsert_after_if_else@18:
-    // src/list/engine.algo.ts:249
+    // src/list/engine.algo.ts:273
     // const end: uint64 = bitmap + (index + n) * r;
     dig 10
     *
     dig 5
     +
     cover 5
-    // src/list/engine.algo.ts:250
+    // src/list/engine.algo.ts:274
     // if (!found) op.Box.create(box, end);
     dig 22
     bnz listInsert_else_body@20
@@ -2080,13 +2091,13 @@ listInsert_after_if_else@18:
     pop
 
 listInsert_after_if_else@22:
-    // src/list/engine.algo.ts:252
+    // src/list/engine.algo.ts:276
     // op.Box.replace(box, 0, flags);
     dup
     intc_0 // 0
     uncover 4
     box_replace
-    // src/list/engine.algo.ts:253
+    // src/list/engine.algo.ts:277
     // op.Box.replace(box, end - n * r, op.extract(records, dataAt, n * r));
     uncover 5
     dig 9
@@ -2103,14 +2114,14 @@ listInsert_after_if_else@22:
     uncover 4
     cover 2
     box_replace
-    // src/list/engine.algo.ts:254
+    // src/list/engine.algo.ts:278
     // dataAt += n * r;
     +
     cover 5
     b listInsert_while_top@7
 
 listInsert_else_body@20:
-    // src/list/engine.algo.ts:251
+    // src/list/engine.algo.ts:275
     // else if (size < end) op.Box.resize(box, end);
     dig 18
     dig 6
@@ -2122,7 +2133,7 @@ listInsert_else_body@20:
     b listInsert_after_if_else@22
 
 listInsert_ternary_false@10:
-    // src/list/engine.algo.ts:236
+    // src/list/engine.algo.ts:260
     // let flags = found ? op.Box.extract(box, 0, bitmap) : op.bzero(bitmap);
     dig 3
     bzero
@@ -2141,7 +2152,7 @@ listInsert_after_while@23:
     pop
     uncover 4
     pop
-    // src/list/engine.algo.ts:256
+    // src/list/engine.algo.ts:280
     // write32(meta, OFF_HIGH, high);
     dup
     pushint 11
@@ -2149,23 +2160,23 @@ listInsert_after_while@23:
     callsub write32
 
 listInsert_after_if_else@25:
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dup
-    // src/list/engine.algo.ts:332
+    // src/list/engine.algo.ts:357
     // if (read(meta, OFF_W, 2) > 0)
     intc_1 // 1
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:332
+    // src/list/engine.algo.ts:357
     // if (read(meta, OFF_W, 2) > 0)
     bz listInsert_else_body@27
     uncover 2
     pop
-    // src/list/engine.algo.ts:333
+    // src/list/engine.algo.ts:358
     // splice(stem, meta, page, fresh, offset, 0, items);
     uncover 2
     swap
@@ -2178,10 +2189,10 @@ listInsert_after_if_else@25:
     pop
 
 listInsert_after_if_else@28:
-    // src/crate.algo.ts:336
+    // src/crate.algo.ts:339
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:326
+    // src/crate.algo.ts:329
     // @abimethod({ name: "list_insert" })
     intc_1 // 1
     return
@@ -2189,17 +2200,17 @@ listInsert_after_if_else@28:
 listInsert_else_body@27:
     uncover 3
     pop
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dup
-    // src/list/engine.algo.ts:335
+    // src/list/engine.algo.ts:360
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) + items.length / width);
     pushints 7 4
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:335
+    // src/list/engine.algo.ts:360
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) + items.length / width);
     uncover 2
     len
@@ -2216,7 +2227,7 @@ listInsert_bool_false@5:
     b listInsert_bool_merge@6
 
 listInsert_else_body@24:
-    // src/list/engine.algo.ts:331
+    // src/list/engine.algo.ts:356
     // else assert(records.length === 0, "ERR:DATALEN");
     uncover 4
     len
@@ -2229,7 +2240,7 @@ listInsert_else_body@24:
 listRemove:
     bytec_0 // ""
     dupn 9
-    // src/crate.algo.ts:344
+    // src/crate.algo.ts:347
     // @abimethod({ name: "list_remove" })
     txna ApplicationArgs 1
     dup
@@ -2278,26 +2289,26 @@ listRemove:
     assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
     extract 2 0
     cover 3
-    // src/crate.algo.ts:352
+    // src/crate.algo.ts:355
     // engine.remove(this.stem(name), page, offset, n, ids);
     callsub stem
     dup
-    // src/list/engine.algo.ts:349
+    // src/list/engine.algo.ts:374
     // const meta = open(stem);
     callsub open
     dup
     cover 4
-    // src/list/engine.algo.ts:311
+    // src/list/engine.algo.ts:336
     // const w: uint64 = read(meta, OFF_W, 2);
     intc_1 // 1
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     dup
     cover 4
-    // src/list/engine.algo.ts:312
+    // src/list/engine.algo.ts:337
     // return w === 0 ? 4 : w;
     dup
     !
@@ -2306,7 +2317,7 @@ listRemove:
     uncover 2
     select
     cover 4
-    // src/list/engine.algo.ts:353
+    // src/list/engine.algo.ts:378
     // if (sequence) {
     bnz listRemove_if_body@2
     bury 1
@@ -2314,51 +2325,51 @@ listRemove:
     dig 4
 
 listRemove_after_if_else@3:
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dig 4
-    // src/list/engine.algo.ts:357
+    // src/list/engine.algo.ts:382
     // if (read(meta, OFF_R, 2) > 0) free(stem, meta, gone, width);
     pushint 3
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:357
+    // src/list/engine.algo.ts:382
     // if (read(meta, OFF_R, 2) > 0) free(stem, meta, gone, width);
     bz listRemove_after_if_else@19
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dig 4
     dup
-    // src/list/engine.algo.ts:265
+    // src/list/engine.algo.ts:289
     // const r: uint64 = read(meta, OFF_R, 2);
     pushint 3
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     bury 13
-    // src/list/engine.algo.ts:266
+    // src/list/engine.algo.ts:290
     // const perBox: uint64 = read(meta, OFF_PER_BOX, 2);
     pushint 5
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     dup
     bury 14
-    // src/list/engine.algo.ts:267
+    // src/list/engine.algo.ts:291
     // const bitmap: uint64 = (perBox + 7) / 8;
     pushint 7
     +
     intc_3 // 8
     /
     bury 16
-    // src/list/engine.algo.ts:268
+    // src/list/engine.algo.ts:292
     // assert(ids.length % width === 0, "ERR:DATALEN");
     dup
     len
@@ -2368,19 +2379,20 @@ listRemove_after_if_else@3:
     %
     !
     assert // ERR:DATALEN
-    // src/list/engine.algo.ts:269
+    // src/list/engine.algo.ts:293
     // let at: uint64 = 0;
     intc_0 // 0
     bury 17
 
 listRemove_while_top@5:
-    // src/list/engine.algo.ts:270
+    // src/list/engine.algo.ts:294
     // while (at < ids.length) {
     dig 16
     dig 8
     <
-    // src/list/engine.algo.ts:270-306
+    // src/list/engine.algo.ts:294-331
     // while (at < ids.length) {
+    //   ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
     //   const id: uint64 = op.btoi(op.extract(ids, at, width));
     //   const index: uint64 = id % perBox;
     //   const box = slotsName(stem, id / perBox);
@@ -2388,10 +2400,10 @@ listRemove_while_top@5:
     //   assert(found, "ERR:DEAD");
     //   let slots: uint64 = (size - bitmap) / r;
     //   assert(index < slots, "ERR:DEAD");
-    //   // Measured: a run takes under 240 opcodes and 42 more for each slot.
     //   // The free slots at the end of the box are paid for one by one below.
     //   ensureBudget(
-    //     260 + 50 * longest(slots - index, (ids.length - at) / width),
+    //     BUDGET_RUN +
+    //       BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
     //     OpUpFeeSource.GroupCredit,
     //   );
     //   let flags = op.Box.extract(box, 0, bitmap);
@@ -2407,7 +2419,7 @@ listRemove_while_top@5:
     //     at += width;
     //   }
     //   while (slots > 0 && !op.getBit(flags, slots - 1)) {
-    //     ensureBudget(60, OpUpFeeSource.GroupCredit);
+    //     ensureBudget(BUDGET_CUT, OpUpFeeSource.GroupCredit);
     //     slots -= 1;
     //   }
     //   if (slots === 0) {
@@ -2418,7 +2430,12 @@ listRemove_while_top@5:
     //   }
     // }
     bz listRemove_after_if_else@19
-    // src/list/engine.algo.ts:271
+    // src/list/engine.algo.ts:295
+    // ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
+    pushint 320
+    intc_0 // 0
+    callsub ensure_budget
+    // src/list/engine.algo.ts:296
     // const id: uint64 = op.btoi(op.extract(ids, at, width));
     dup
     dig 17
@@ -2431,7 +2448,7 @@ listRemove_while_top@5:
     btoi
     dup
     bury 18
-    // src/list/engine.algo.ts:272
+    // src/list/engine.algo.ts:297
     // const index: uint64 = id % perBox;
     dup
     dig 16
@@ -2441,11 +2458,11 @@ listRemove_while_top@5:
     dup
     cover 3
     bury 19
-    // src/list/engine.algo.ts:273
+    // src/list/engine.algo.ts:298
     // const box = slotsName(stem, id / perBox);
     swap
     /
-    // src/list/engine.algo.ts:82
+    // src/list/engine.algo.ts:108
     // return stem.concat(Bytes(".slots[")).concat(decimal(n)).concat(Bytes("]"));
     dig 5
     bytec 5 // ".slots["
@@ -2457,14 +2474,14 @@ listRemove_while_top@5:
     concat
     dup
     cover 5
-    // src/list/engine.algo.ts:274
+    // src/list/engine.algo.ts:299
     // const [size, found] = op.Box.length(box);
     dup
     box_len
-    // src/list/engine.algo.ts:275
+    // src/list/engine.algo.ts:300
     // assert(found, "ERR:DEAD");
     assert // ERR:DEAD
-    // src/list/engine.algo.ts:276
+    // src/list/engine.algo.ts:301
     // let slots: uint64 = (size - bitmap) / r;
     dig 21
     dup
@@ -2474,14 +2491,14 @@ listRemove_while_top@5:
     /
     dup
     bury 18
-    // src/list/engine.algo.ts:277
+    // src/list/engine.algo.ts:302
     // assert(index < slots, "ERR:DEAD");
     dig 3
     dig 1
     <
     assert // ERR:DEAD
-    // src/list/engine.algo.ts:281
-    // 260 + 50 * longest(slots - index, (ids.length - at) / width),
+    // src/list/engine.algo.ts:306
+    // BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
     uncover 3
     -
     dig 13
@@ -2489,41 +2506,47 @@ listRemove_while_top@5:
     -
     uncover 4
     /
-    // src/list/engine.algo.ts:199
+    // src/list/engine.algo.ts:223
     // return inBox < inCall ? inBox : inCall;
     dup2
     <
     swap
     cover 2
     select
-    // src/list/engine.algo.ts:281
-    // 260 + 50 * longest(slots - index, (ids.length - at) / width),
+    // src/list/engine.algo.ts:306
+    // BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
     pushint 50
     *
+    // src/list/engine.algo.ts:305
+    // BUDGET_RUN +
     pushint 260
+    // src/list/engine.algo.ts:305-306
+    // BUDGET_RUN +
+    //   BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
     +
-    // src/list/engine.algo.ts:282
+    // src/list/engine.algo.ts:307
     // OpUpFeeSource.GroupCredit,
     intc_0 // 0
-    // src/list/engine.algo.ts:280-283
+    // src/list/engine.algo.ts:304-308
     // ensureBudget(
-    //   260 + 50 * longest(slots - index, (ids.length - at) / width),
+    //   BUDGET_RUN +
+    //     BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
     //   OpUpFeeSource.GroupCredit,
     // );
     callsub ensure_budget
-    // src/list/engine.algo.ts:284
+    // src/list/engine.algo.ts:309
     // let flags = op.Box.extract(box, 0, bitmap);
     intc_0 // 0
     uncover 2
     box_extract
     swap
-    // src/list/engine.algo.ts:285
+    // src/list/engine.algo.ts:310
     // let n: uint64 = 0;
     intc_0 // 0
     bury 9
 
 listRemove_while_top@7:
-    // src/list/engine.algo.ts:287
+    // src/list/engine.algo.ts:312
     // index + n < slots &&
     dig 15
     dig 9
@@ -2532,20 +2555,20 @@ listRemove_while_top@7:
     bury 12
     dig 13
     <
-    // src/list/engine.algo.ts:287-288
+    // src/list/engine.algo.ts:312-313
     // index + n < slots &&
     // at < ids.length &&
     bz listRemove_while_top@12
-    // src/list/engine.algo.ts:288
+    // src/list/engine.algo.ts:313
     // at < ids.length &&
     dig 18
     dig 10
     <
-    // src/list/engine.algo.ts:287-288
+    // src/list/engine.algo.ts:312-313
     // index + n < slots &&
     // at < ids.length &&
     bz listRemove_while_top@12
-    // src/list/engine.algo.ts:289
+    // src/list/engine.algo.ts:314
     // op.btoi(op.extract(ids, at, width)) === id + n
     dup
     dig 19
@@ -2556,12 +2579,12 @@ listRemove_while_top@7:
     dig 10
     +
     ==
-    // src/list/engine.algo.ts:287-289
+    // src/list/engine.algo.ts:312-314
     // index + n < slots &&
     // at < ids.length &&
     // op.btoi(op.extract(ids, at, width)) === id + n
     bz listRemove_while_top@12
-    // src/list/engine.algo.ts:291
+    // src/list/engine.algo.ts:316
     // assert(op.getBit(flags, index + n), "ERR:DEAD");
     swap
     dup
@@ -2570,19 +2593,19 @@ listRemove_while_top@7:
     cover 3
     getbit
     assert // ERR:DEAD
-    // src/list/engine.algo.ts:292
+    // src/list/engine.algo.ts:317
     // flags = op.setBit(flags, index + n, 0);
     swap
     intc_0 // 0
     setbit
     swap
-    // src/list/engine.algo.ts:293
+    // src/list/engine.algo.ts:318
     // n += 1;
     dig 8
     intc_1 // 1
     +
     bury 9
-    // src/list/engine.algo.ts:294
+    // src/list/engine.algo.ts:319
     // at += width;
     dig 18
     dig 5
@@ -2591,7 +2614,7 @@ listRemove_while_top@7:
     b listRemove_while_top@7
 
 listRemove_while_top@12:
-    // src/list/engine.algo.ts:296
+    // src/list/engine.algo.ts:321
     // while (slots > 0 && !op.getBit(flags, slots - 1)) {
     dig 12
     bz listRemove_after_while@15
@@ -2604,9 +2627,9 @@ listRemove_while_top@12:
     swap
     getbit
     bnz listRemove_after_while@15
-    // src/list/engine.algo.ts:297
-    // ensureBudget(60, OpUpFeeSource.GroupCredit);
-    pushint 60
+    // src/list/engine.algo.ts:322
+    // ensureBudget(BUDGET_CUT, OpUpFeeSource.GroupCredit);
+    pushint 140
     intc_0 // 0
     callsub ensure_budget
     dig 11
@@ -2614,12 +2637,12 @@ listRemove_while_top@12:
     b listRemove_while_top@12
 
 listRemove_after_while@15:
-    // src/list/engine.algo.ts:300
+    // src/list/engine.algo.ts:325
     // if (slots === 0) {
     dig 12
     bnz listRemove_else_body@17
     bury 1
-    // src/list/engine.algo.ts:301
+    // src/list/engine.algo.ts:326
     // op.Box.delete(box);
     swap
     box_del
@@ -2627,14 +2650,14 @@ listRemove_after_while@15:
     b listRemove_while_top@5
 
 listRemove_else_body@17:
-    // src/list/engine.algo.ts:303
+    // src/list/engine.algo.ts:328
     // op.Box.replace(box, 0, flags);
     uncover 2
     dup
     intc_0 // 0
     uncover 4
     box_replace
-    // src/list/engine.algo.ts:304
+    // src/list/engine.algo.ts:329
     // op.Box.resize(box, bitmap + slots * r);
     dig 11
     dig 13
@@ -2646,22 +2669,22 @@ listRemove_else_body@17:
 
 listRemove_after_if_else@19:
     popn 2
-    // src/list/engine.algo.ts:359
+    // src/list/engine.algo.ts:384
     // if (!sequence) {
     dig 1
     bnz listRemove_after_if_else@21
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dig 2
     dup
-    // src/list/engine.algo.ts:360
+    // src/list/engine.algo.ts:385
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) - ids.length / width);
     pushints 7 4
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:360
+    // src/list/engine.algo.ts:385
     // write32(meta, OFF_COUNT, read(meta, OFF_COUNT, 4) - ids.length / width);
     dig 5
     len
@@ -2673,22 +2696,22 @@ listRemove_after_if_else@19:
     callsub write32
 
 listRemove_after_if_else@21:
-    // src/crate.algo.ts:353
+    // src/crate.algo.ts:356
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:344
+    // src/crate.algo.ts:347
     // @abimethod({ name: "list_remove" })
     intc_1 // 1
     return
 
 listRemove_if_body@2:
-    // src/list/engine.algo.ts:354
+    // src/list/engine.algo.ts:379
     // assert(ids.length === 0, "ERR:DATALEN");
     dig 6
     len
     !
     assert // ERR:DATALEN
-    // src/list/engine.algo.ts:355
+    // src/list/engine.algo.ts:380
     // gone = splice(stem, meta, page, false, offset, n, Bytes());
     dup
     dig 6
@@ -2703,7 +2726,7 @@ listRemove_if_body@2:
 
 // src/crate.algo.ts::Crate.listSet[routing]() -> void:
 listSet:
-    // src/crate.algo.ts:361
+    // src/crate.algo.ts:364
     // @abimethod({ name: "list_set" })
     txna ApplicationArgs 1
     dup
@@ -2744,40 +2767,40 @@ listSet:
     assert // invalid number of bytes for arc4.dynamic_array<arc4.uint8>
     extract 2 0
     swap
-    // src/crate.algo.ts:363
+    // src/crate.algo.ts:366
     // engine.set(this.stem(name), page, at, data);
     callsub stem
     dup
     cover 2
-    // src/list/engine.algo.ts:369
+    // src/list/engine.algo.ts:394
     // const meta = open(stem);
     callsub open
     dup
-    // src/list/engine.algo.ts:370
+    // src/list/engine.algo.ts:395
     // const r: uint64 = read(meta, OFF_R, 2);
     pushint 3
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     dup
-    // src/list/engine.algo.ts:371
+    // src/list/engine.algo.ts:396
     // if (r === 0) {
     bnz listSet_after_if_else@3
     pop
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dup
-    // src/list/engine.algo.ts:372
+    // src/list/engine.algo.ts:397
     // const w: uint64 = read(meta, OFF_W, 2);
     intc_1 // 1
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:373
+    // src/list/engine.algo.ts:398
     // splice(stem, meta, page, false, at, data.length / w, data);
     uncover 2
     dup
@@ -2796,10 +2819,10 @@ listSet:
     pop
 
 listSet_after_inlined_src/list/engine.algo.ts::set@4:
-    // src/crate.algo.ts:364
+    // src/crate.algo.ts:367
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:361
+    // src/crate.algo.ts:364
     // @abimethod({ name: "list_set" })
     intc_1 // 1
     return
@@ -2807,7 +2830,7 @@ listSet_after_inlined_src/list/engine.algo.ts::set@4:
 listSet_after_if_else@3:
     uncover 5
     pop
-    // src/list/engine.algo.ts:376
+    // src/list/engine.algo.ts:401
     // assert(data.length === r, "ERR:DATALEN");
     uncover 2
     dup
@@ -2817,30 +2840,30 @@ listSet_after_if_else@3:
     cover 2
     ==
     assert // ERR:DATALEN
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     uncover 2
-    // src/list/engine.algo.ts:377
+    // src/list/engine.algo.ts:402
     // const perBox: uint64 = read(meta, OFF_PER_BOX, 2);
     pushint 5
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:378
+    // src/list/engine.algo.ts:403
     // const index: uint64 = at % perBox;
     uncover 4
     dup
     cover 2
     dig 1
     %
-    // src/list/engine.algo.ts:379
+    // src/list/engine.algo.ts:404
     // const box = slotsName(stem, at / perBox);
     uncover 2
     dig 2
     /
-    // src/list/engine.algo.ts:82
+    // src/list/engine.algo.ts:108
     // return stem.concat(Bytes(".slots[")).concat(decimal(n)).concat(Bytes("]"));
     uncover 5
     bytec 5 // ".slots["
@@ -2850,15 +2873,15 @@ listSet_after_if_else@3:
     concat
     bytec_2 // "]"
     concat
-    // src/list/engine.algo.ts:380
+    // src/list/engine.algo.ts:405
     // const [, found] = op.Box.length(box);
     dup
     box_len
     bury 1
-    // src/list/engine.algo.ts:381
+    // src/list/engine.algo.ts:406
     // assert(found, "ERR:DEAD");
     assert // ERR:DEAD
-    // src/list/engine.algo.ts:382
+    // src/list/engine.algo.ts:407
     // assert(op.getBit(op.Box.extract(box, index / 8, 1), index % 8), "ERR:DEAD");
     dig 1
     intc_3 // 8
@@ -2872,7 +2895,7 @@ listSet_after_if_else@3:
     %
     getbit
     assert // ERR:DEAD
-    // src/list/engine.algo.ts:383
+    // src/list/engine.algo.ts:408
     // op.Box.replace(box, (perBox + 7) / 8 + index * r, data);
     uncover 2
     pushint 7
@@ -2885,14 +2908,14 @@ listSet_after_if_else@3:
     +
     uncover 2
     box_replace
-    // src/crate.algo.ts:363
+    // src/crate.algo.ts:366
     // engine.set(this.stem(name), page, at, data);
     b listSet_after_inlined_src/list/engine.algo.ts::set@4
 
 
 // src/crate.algo.ts::Crate.listMove[routing]() -> void:
 listMove:
-    // src/crate.algo.ts:371
+    // src/crate.algo.ts:374
     // @abimethod({ name: "list_move" })
     txna ApplicationArgs 1
     dup
@@ -2948,15 +2971,15 @@ listMove:
     ==
     assert // invalid number of bytes for arc4.uint64
     btoi
-    // src/crate.algo.ts:382
+    // src/crate.algo.ts:385
     // this.stem(name),
     uncover 6
     callsub stem
-    // src/list/engine.algo.ts:400
+    // src/list/engine.algo.ts:425
     // const meta = open(stem);
     dup
     callsub open
-    // src/list/engine.algo.ts:401
+    // src/list/engine.algo.ts:426
     // const items = splice(stem, meta, fromPage, false, fromOffset, n, Bytes());
     dup2
     uncover 9
@@ -2965,7 +2988,7 @@ listMove:
     uncover 10
     bytec_0 // 0x
     callsub splice
-    // src/list/engine.algo.ts:402
+    // src/list/engine.algo.ts:427
     // splice(stem, meta, toPage, toFresh, toOffset, 0, items);
     cover 2
     uncover 5
@@ -2975,10 +2998,10 @@ listMove:
     uncover 6
     callsub splice
     pop
-    // src/crate.algo.ts:390
+    // src/crate.algo.ts:393
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:371
+    // src/crate.algo.ts:374
     // @abimethod({ name: "list_move" })
     intc_1 // 1
     return
@@ -2986,7 +3009,7 @@ listMove:
 
 // src/crate.algo.ts::Crate.listDrop[routing]() -> void:
 listDrop:
-    // src/crate.algo.ts:398
+    // src/crate.algo.ts:401
     // @abimethod({ name: "list_drop" })
     txna ApplicationArgs 1
     dup
@@ -3006,58 +3029,58 @@ listDrop:
     ==
     assert // invalid number of bytes for arc4.uint64
     btoi
-    // src/crate.algo.ts:400
+    // src/crate.algo.ts:403
     // const left = engine.drop(this.stem(name), max_boxes);
     swap
     callsub stem
     dup
     cover 2
-    // src/list/engine.algo.ts:413
+    // src/list/engine.algo.ts:438
     // const meta = stem.concat(Bytes(".meta"));
     bytec 8 // ".meta"
     concat
     dup
     cover 2
-    // src/list/engine.algo.ts:414
+    // src/list/engine.algo.ts:439
     // const [metaLength, found] = op.Box.length(meta);
     dup
     box_len
-    // src/list/engine.algo.ts:415
+    // src/list/engine.algo.ts:440
     // assert(found, "ERR:NEXIST");
     assert // ERR:NEXIST
-    // src/list/engine.algo.ts:416
+    // src/list/engine.algo.ts:441
     // op.Box.replace(meta, 0, Bytes.fromHex("81"));
     dig 1
     intc_0 // 0
     pushbytes 0x81
     box_replace
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dig 1
-    // src/list/engine.algo.ts:417
+    // src/list/engine.algo.ts:442
     // const perBox: uint64 = read(meta, OFF_PER_BOX, 2);
     pushint 5
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     cover 4
     dig 1
-    // src/list/engine.algo.ts:418
+    // src/list/engine.algo.ts:443
     // let pages: uint64 = read(meta, OFF_PAGES, 2);
     pushint 17
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
     cover 3
     swap
-    // src/list/engine.algo.ts:419
+    // src/list/engine.algo.ts:444
     // let high: uint64 = read(meta, OFF_HIGH, 4);
     pushints 11 4
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
@@ -3065,36 +3088,36 @@ listDrop:
     cover 6
 
 listDrop_while_top@2:
-    // src/list/engine.algo.ts:422
+    // src/list/engine.algo.ts:447
     // while (pages > 0 && left > 0) {
     dig 2
     bz listDrop_after_while@5
     dig 6
     bz listDrop_after_while@5
-    // src/list/engine.algo.ts:423
-    // ensureBudget(200, OpUpFeeSource.GroupCredit);
-    pushint 200
+    // src/list/engine.algo.ts:448
+    // ensureBudget(BUDGET_DROP_PAGE, OpUpFeeSource.GroupCredit);
+    pushint 240
     intc_0 // 0
     callsub ensure_budget
-    // src/list/engine.algo.ts:424
+    // src/list/engine.algo.ts:449
     // length -= 4;
     swap
     pushint 4
     -
     dup
     cover 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     dig 4
     swap
-    // src/list/engine.algo.ts:425
+    // src/list/engine.algo.ts:450
     // op.Box.delete(pageName(stem, read(meta, length, 2)));
     intc_2 // 2
-    // src/list/engine.algo.ts:86
+    // src/list/engine.algo.ts:112
     // return op.btoi(op.Box.extract(meta, at, width));
     box_extract
     btoi
-    // src/list/engine.algo.ts:78
+    // src/list/engine.algo.ts:104
     // return stem.concat(Bytes("[")).concat(decimal(id)).concat(Bytes("]"));
     dig 6
     bytec 9 // "["
@@ -3104,17 +3127,17 @@ listDrop_while_top@2:
     concat
     bytec_2 // "]"
     concat
-    // src/list/engine.algo.ts:425
+    // src/list/engine.algo.ts:450
     // op.Box.delete(pageName(stem, read(meta, length, 2)));
     box_del
     pop
-    // src/list/engine.algo.ts:426
+    // src/list/engine.algo.ts:451
     // pages -= 1;
     uncover 2
     intc_1 // 1
     -
     cover 2
-    // src/list/engine.algo.ts:427
+    // src/list/engine.algo.ts:452
     // left -= 1;
     dig 6
     intc_1 // 1
@@ -3123,25 +3146,25 @@ listDrop_while_top@2:
     b listDrop_while_top@2
 
 listDrop_after_while@5:
-    // src/list/engine.algo.ts:429
+    // src/list/engine.algo.ts:454
     // op.Box.resize(meta, length);
     dig 3
     uncover 2
     box_resize
 
 listDrop_while_top@6:
-    // src/list/engine.algo.ts:430
+    // src/list/engine.algo.ts:455
     // while (high > 0 && left > 0) {
     dup
     bz listDrop_after_while@9
     dig 5
     bz listDrop_after_while@9
-    // src/list/engine.algo.ts:431
-    // ensureBudget(200, OpUpFeeSource.GroupCredit);
-    pushint 200
+    // src/list/engine.algo.ts:456
+    // ensureBudget(BUDGET_DROP_SLOTS, OpUpFeeSource.GroupCredit);
+    pushint 340
     intc_0 // 0
     callsub ensure_budget
-    // src/list/engine.algo.ts:432
+    // src/list/engine.algo.ts:457
     // const n: uint64 = (high - 1) / perBox;
     intc_1 // 1
     -
@@ -3149,7 +3172,7 @@ listDrop_while_top@6:
     dup
     cover 2
     /
-    // src/list/engine.algo.ts:82
+    // src/list/engine.algo.ts:108
     // return stem.concat(Bytes(".slots[")).concat(decimal(n)).concat(Bytes("]"));
     dig 5
     bytec 5 // ".slots["
@@ -3159,14 +3182,14 @@ listDrop_while_top@6:
     concat
     bytec_2 // "]"
     concat
-    // src/list/engine.algo.ts:433
+    // src/list/engine.algo.ts:458
     // op.Box.delete(slotsName(stem, n));
     box_del
     pop
-    // src/list/engine.algo.ts:434
+    // src/list/engine.algo.ts:459
     // high = n * perBox;
     *
-    // src/list/engine.algo.ts:435
+    // src/list/engine.algo.ts:460
     // left -= 1;
     dig 5
     intc_1 // 1
@@ -3179,7 +3202,7 @@ listDrop_after_while@9:
     pop
     uncover 3
     pop
-    // src/list/engine.algo.ts:437
+    // src/list/engine.algo.ts:462
     // if (pages + high === 0 && left > 0) {
     dup2
     +
@@ -3187,20 +3210,20 @@ listDrop_after_while@9:
     dig 3
     bz listDrop_after_if_else@12
     popn 2
-    // src/list/engine.algo.ts:438
+    // src/list/engine.algo.ts:463
     // op.Box.delete(meta);
     box_del
     pop
-    // src/list/engine.algo.ts:439
+    // src/list/engine.algo.ts:464
     // return 0;
     intc_0 // 0
     bury 1
 
 listDrop_after_inlined_src/list/engine.algo.ts::drop@13:
-    // src/crate.algo.ts:401
+    // src/crate.algo.ts:404
     // this.leaveBudget();
     callsub leaveBudget
-    // src/crate.algo.ts:398
+    // src/crate.algo.ts:401
     // @abimethod({ name: "list_drop" })
     dup
     itob
@@ -3212,40 +3235,40 @@ listDrop_after_inlined_src/list/engine.algo.ts::drop@13:
     return
 
 listDrop_after_if_else@12:
-    // src/list/engine.algo.ts:69
+    // src/list/engine.algo.ts:95
     // return op.extract(op.itob(value), 6, 2);
     swap
     itob
     extract 6 2
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     uncover 2
     dup
     cover 2
-    // src/list/engine.algo.ts:441
+    // src/list/engine.algo.ts:466
     // write16(meta, OFF_PAGES, pages);
     pushint 17
-    // src/list/engine.algo.ts:90
+    // src/list/engine.algo.ts:116
     // op.Box.replace(meta, at, u16(value));
     uncover 2
     box_replace
-    // src/list/engine.algo.ts:442
+    // src/list/engine.algo.ts:467
     // write32(meta, OFF_HIGH, high);
     pushint 11
     uncover 2
     callsub write32
-    // src/list/engine.algo.ts:443
+    // src/list/engine.algo.ts:468
     // return 1;
     intc_1 // 1
     bury 1
-    // src/crate.algo.ts:400
+    // src/crate.algo.ts:403
     // const left = engine.drop(this.stem(name), max_boxes);
     b listDrop_after_inlined_src/list/engine.algo.ts::drop@13
 
 
 // src/crate.algo.ts::Crate.reclaim[routing]() -> void:
 reclaim:
-    // src/crate.algo.ts:406
+    // src/crate.algo.ts:409
     // @abimethod()
     txna ApplicationArgs 1
     dup
@@ -3254,18 +3277,18 @@ reclaim:
     ==
     assert // invalid number of bytes for arc4.uint64
     btoi
-    // src/crate.algo.ts:409
+    // src/crate.algo.ts:412
     // Txn.sender === Global.creatorAddress,
     txn Sender
     global CreatorAddress
     ==
-    // src/crate.algo.ts:408-411
+    // src/crate.algo.ts:411-414
     // assert(
     //   Txn.sender === Global.creatorAddress,
     //   "only the creator can call this",
     // );
     assert // only the creator can call this
-    // src/crate.algo.ts:412-419
+    // src/crate.algo.ts:415-422
     // itxn
     //   .payment({
     //     sender: Global.currentApplicationAddress,
@@ -3275,17 +3298,17 @@ reclaim:
     //   })
     //   .submit();
     itxn_begin
-    // src/crate.algo.ts:414
+    // src/crate.algo.ts:417
     // sender: Global.currentApplicationAddress,
     global CurrentApplicationAddress
-    // src/crate.algo.ts:415
+    // src/crate.algo.ts:418
     // receiver: Global.creatorAddress,
     global CreatorAddress
     uncover 2
     itxn_field Amount
     itxn_field Receiver
     itxn_field Sender
-    // src/crate.algo.ts:412-418
+    // src/crate.algo.ts:415-421
     // itxn
     //   .payment({
     //     sender: Global.currentApplicationAddress,
@@ -3295,11 +3318,11 @@ reclaim:
     //   })
     intc_1 // 1
     itxn_field TypeEnum
-    // src/crate.algo.ts:417
+    // src/crate.algo.ts:420
     // fee: 0,
     intc_0 // 0
     itxn_field Fee
-    // src/crate.algo.ts:412-419
+    // src/crate.algo.ts:415-422
     // itxn
     //   .payment({
     //     sender: Global.currentApplicationAddress,
@@ -3309,7 +3332,7 @@ reclaim:
     //   })
     //   .submit();
     itxn_submit
-    // src/crate.algo.ts:406
+    // src/crate.algo.ts:409
     // @abimethod()
     intc_1 // 1
     return
@@ -3367,8 +3390,8 @@ stem:
 
 // src/crate.algo.ts::Crate.leaveBudget() -> void:
 leaveBudget:
-    // src/crate.algo.ts:298
-    // 700 * (Global.groupSize - Txn.groupIndex - 1),
+    // src/crate.algo.ts:301
+    // 700 * (Global.groupSize - Txn.groupIndex - 1) + 20,
     global GroupSize
     txn GroupIndex
     -
@@ -3376,12 +3399,14 @@ leaveBudget:
     -
     pushint 700
     *
-    // src/crate.algo.ts:299
+    pushint 20
+    +
+    // src/crate.algo.ts:302
     // OpUpFeeSource.GroupCredit,
     intc_0 // 0
-    // src/crate.algo.ts:297-300
+    // src/crate.algo.ts:300-303
     // ensureBudget(
-    //   700 * (Global.groupSize - Txn.groupIndex - 1),
+    //   700 * (Global.groupSize - Txn.groupIndex - 1) + 20,
     //   OpUpFeeSource.GroupCredit,
     // );
     callsub ensure_budget

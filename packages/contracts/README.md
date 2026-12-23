@@ -41,4 +41,8 @@ describes the boxes and what a call cannot break.
 
 A list call that needs more than the 700 opcodes of its transaction buys
 more with inner transactions, and before it returns it leaves every later
-transaction of its group the budget that it brought.
+transaction of its group the budget that it brought. It buys at checks along
+the way, and each check asks for what the code up to the next check can
+spend. `packages/core/src/Crate.budget.localnet.test.ts` holds the contract to
+that: it reads the execution traces of simulated calls and fails when a
+stretch between two checks can spend more than the earlier check guarantees.

@@ -65,6 +65,32 @@ const OFF_PAGES: uint64 = 17;
 const OFF_DIR: uint64 = 19;
 const HEADER: uint64 = 21;
 
+/*
+ * Opcode budget. A call buys the opcodes that it needs beyond its own 700,
+ * at checks along the way. A check asks for what the code up to the next
+ * check can spend, and for the 17 opcodes that the next check takes to buy
+ * more: a call that reaches a check with less than that fails, whatever
+ * fee it pays.
+ *
+ * The figures are measured on LocalNet from execution traces. The name of a
+ * box takes 19 opcodes more for each further digit of its number, and the
+ * figures hold for the longest numbers: ten digits for a slot box, five
+ * for a page.
+ */
+/** One splice of a page: 200 to 270 opcodes, and its two names. */
+const BUDGET_SPLICE: uint64 = 500;
+/** Before a run of slots: the name of its box, up to the check of the run. */
+const BUDGET_HEAD: uint64 = 320;
+/** A run of slots, what follows it, and each slot that it writes or frees. */
+const BUDGET_RUN: uint64 = 260;
+const BUDGET_PUT: uint64 = 45;
+const BUDGET_FREE: uint64 = 50;
+/** One free slot cut from the end of a box, and what follows the last. */
+const BUDGET_CUT: uint64 = 140;
+/** One page of a drop, and one slot box of a drop. */
+const BUDGET_DROP_PAGE: uint64 = 240;
+const BUDGET_DROP_SLOTS: uint64 = 340;
+
 function u16(value: uint64): bytes {
   return op.extract(op.itob(value), 6, 2);
 }
@@ -150,9 +176,7 @@ function splice(
   cut: uint64,
   data: bytes,
 ): bytes {
-  // Measured: 200 to 270 opcodes with a page number of one digit, and more
-  // for each further digit of the names that are built below.
-  ensureBudget(500, OpUpFeeSource.GroupCredit);
+  ensureBudget(BUDGET_SPLICE, OpUpFeeSource.GroupCredit);
   const w: uint64 = read(meta, OFF_W, 2);
   assert(w > 0 && data.length % w === 0, "ERR:DATALEN");
   let pages: uint64 = read(meta, OFF_PAGES, 2);
@@ -222,15 +246,15 @@ function put(
   let at: uint64 = 0;
   let dataAt: uint64 = 0;
   while (at < ids.length) {
+    ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
     const id: uint64 = op.btoi(op.extract(ids, at, width));
     assert(id <= high, "ERR:SKIP");
     const index: uint64 = id % perBox;
     const box = slotsName(stem, id / perBox);
     const [size, found] = op.Box.length(box);
-    // Measured: a run takes under 240 opcodes and 40 more for each slot,
-    // whatever the names of the boxes are.
     ensureBudget(
-      260 + 45 * longest(perBox - index, (ids.length - at) / width),
+      BUDGET_RUN +
+        BUDGET_PUT * longest(perBox - index, (ids.length - at) / width),
       OpUpFeeSource.GroupCredit,
     );
     let flags = found ? op.Box.extract(box, 0, bitmap) : op.bzero(bitmap);
@@ -268,6 +292,7 @@ function free(stem: bytes, meta: bytes, ids: bytes, width: uint64): void {
   assert(ids.length % width === 0, "ERR:DATALEN");
   let at: uint64 = 0;
   while (at < ids.length) {
+    ensureBudget(BUDGET_HEAD, OpUpFeeSource.GroupCredit);
     const id: uint64 = op.btoi(op.extract(ids, at, width));
     const index: uint64 = id % perBox;
     const box = slotsName(stem, id / perBox);
@@ -275,10 +300,10 @@ function free(stem: bytes, meta: bytes, ids: bytes, width: uint64): void {
     assert(found, "ERR:DEAD");
     let slots: uint64 = (size - bitmap) / r;
     assert(index < slots, "ERR:DEAD");
-    // Measured: a run takes under 240 opcodes and 42 more for each slot.
     // The free slots at the end of the box are paid for one by one below.
     ensureBudget(
-      260 + 50 * longest(slots - index, (ids.length - at) / width),
+      BUDGET_RUN +
+        BUDGET_FREE * longest(slots - index, (ids.length - at) / width),
       OpUpFeeSource.GroupCredit,
     );
     let flags = op.Box.extract(box, 0, bitmap);
@@ -294,7 +319,7 @@ function free(stem: bytes, meta: bytes, ids: bytes, width: uint64): void {
       at += width;
     }
     while (slots > 0 && !op.getBit(flags, slots - 1)) {
-      ensureBudget(60, OpUpFeeSource.GroupCredit);
+      ensureBudget(BUDGET_CUT, OpUpFeeSource.GroupCredit);
       slots -= 1;
     }
     if (slots === 0) {
@@ -420,7 +445,7 @@ export function drop(stem: bytes, maxBoxes: uint64): uint64 {
   let length: uint64 = metaLength;
   let left: uint64 = maxBoxes;
   while (pages > 0 && left > 0) {
-    ensureBudget(200, OpUpFeeSource.GroupCredit);
+    ensureBudget(BUDGET_DROP_PAGE, OpUpFeeSource.GroupCredit);
     length -= 4;
     op.Box.delete(pageName(stem, read(meta, length, 2)));
     pages -= 1;
@@ -428,7 +453,7 @@ export function drop(stem: bytes, maxBoxes: uint64): uint64 {
   }
   op.Box.resize(meta, length);
   while (high > 0 && left > 0) {
-    ensureBudget(200, OpUpFeeSource.GroupCredit);
+    ensureBudget(BUDGET_DROP_SLOTS, OpUpFeeSource.GroupCredit);
     const n: uint64 = (high - 1) / perBox;
     op.Box.delete(slotsName(stem, n));
     high = n * perBox;
