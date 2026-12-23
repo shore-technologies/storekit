@@ -15,6 +15,7 @@ import {
   log,
   op,
   TemplateVar,
+  TransactionType,
   Txn,
   Uint64,
 } from "@algorandfoundation/algorand-typescript";
@@ -137,6 +138,11 @@ export class Registry extends Contract {
     let newAppId: uint64 = 0;
     for (let i: uint64 = 0; i < Global.groupSize; i++) {
       if (i === Txn.groupIndex) {
+        continue;
+      }
+      // A group may hold other transactions, such as the payment for the
+      // box of the namespace.
+      if (gtxn.Transaction(i).type !== TransactionType.ApplicationCall) {
         continue;
       }
       const candidate = gtxn.ApplicationCallTxn(i);

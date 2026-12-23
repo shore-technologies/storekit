@@ -65,17 +65,15 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
               sender: member,
             })
           ).returnValue;
-        const fund = async () => {
+        // The payment covers the account minimum and the namespace box. It
+        // is in the group of the call, as it may be for `register`.
+        const fromGroup = (sender: typeof member, withCreate: boolean) => {
           const group = newGroup();
           group.addPayment({
-            sender: member,
+            sender,
             receiver: registry.appAddress,
             amount: 300_000n,
           });
-          await group.execute(algod);
-        };
-        const fromGroup = (sender: typeof member, withCreate: boolean) => {
-          const group = newGroup();
           if (withCreate) group.addAppCreate({ ...crateCreate, sender });
           group.addMethodCall(
             registry.params.register_from_group({
@@ -85,9 +83,6 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           );
           return group.execute(algod);
         };
-
-        // The payment covers the account minimum and the namespace box.
-        await fund();
 
         // Without a create of a Crate in the group there is nothing to add.
         await expect(fromGroup(member, false)).rejects.toThrow(
