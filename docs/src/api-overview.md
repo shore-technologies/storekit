@@ -7,6 +7,7 @@ a canary, and the API can change before the first stable release.
 | `store-kit`                 | `@store-kit/core`            |
 | `store-kit/contracts/crate` | `@store-kit/contracts/crate` |
 | `store-kit/objects`         | `@store-kit/objects`         |
+| `store-kit/objects/schema`  | `@store-kit/objects/schema`  |
 | `store-kit/history`         | `@store-kit/history`         |
 | `store-kit/registry`        | `@store-kit/registry`        |
 

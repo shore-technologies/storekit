@@ -51,6 +51,16 @@ Core stores object paths through the
 `@store-kit/objects` for encoding and schema utilities. Existing deployments
 using the former experimental box-key layout are not read by this package.
 
+A store with a `schema` option writes the covered fields as ARC-4 bytes and
+keeps the hash of that layout in the `schema_hash` global of its application;
+`Store.fromApp(algod, appId)` opens an application by id, fetches the schema
+app that it points at and checks the hash before it decodes a box. The
+application is AVM 13 bytecode and opts in to foreign box reads when it is
+created, unless the store says `foreignReads: false`, so another contract
+reads a field with one `app_box_get`. `publishSchemaVersion` tags the layout
+of a schema app for `storekit://<appId>/<tag>` references. See
+[Schemas](https://storekit.io/schemas/).
+
 See the [Get started](https://storekit.io/get-started/) guide, [API reference](https://storekit.io/api/readme/),
 and [`@store-kit/history`](https://www.npmjs.com/package/@store-kit/history) for
 the history APIs.

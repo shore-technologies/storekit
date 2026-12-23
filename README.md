@@ -113,6 +113,23 @@ These layouts are on the canary channel, and a store that an earlier canary
 deployed has other calls and other boxes: deploy it again. See
 [Packed arrays](https://storekit.io/get-started/#packed-arrays).
 
+## 📐 Schemas
+
+A store with a JSON Schema writes the fields that the schema covers as ARC-4
+bytes, with the fields of an object in alphabetical order, so two documents
+with the same fields compile to the same layout. A schema names a shape once
+with `$ref` and any local JSON Pointer, and a schema that lives on chain, in a
+Crate of type `schema`, lends its shapes by URI:
+`storekit://<appId>/v1.0.0#/$defs/Bear`. The store keeps the SHA-256 of its
+layout in the `schema_hash` global of its Crate, so a contract compiled
+against a layout checks one global before it reads a box.
+
+The Crate is AVM 13 bytecode and opts in to foreign box reads when it is
+created, so another contract reads `o_<path>` with `app_box_get`; every write
+stays behind the methods of the Crate. The network must be at consensus v42 or
+later, which MainNet, TestNet, FNet and a current LocalNet are. See
+[Schemas](https://storekit.io/schemas/).
+
 ## 🧰 Development
 
 Development requires Node.js `>=22.23.4`, and Docker Compose for the LocalNet

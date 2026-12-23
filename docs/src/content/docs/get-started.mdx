@@ -410,7 +410,9 @@ again. To use your own node, give its address in the `networks` option of the
 
 The StoreKit repository keeps the networks of its tests in
 `storekit.config.ts`: `localnet`, `testnet`, `fnet`, `mainnet` and
-`shorenet-v1`, the private network of Shore Technologies.
+`shorenet-v1`, the private network of Shore Technologies. The contract of a
+store is AVM 13 bytecode, so the network must be at consensus v42 or later;
+all of these are.
 
 ## 🔩 What is underneath
 

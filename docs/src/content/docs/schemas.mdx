@@ -246,6 +246,10 @@ Crate that StoreKit creates opts in, unless the store says
 are the only thing the flag opens: every write still goes through the methods
 of the Crate, so the history of a store stays complete.
 
+The Crate itself is AVM 13 bytecode, so a store deploys on a network at
+consensus v42 or later: MainNet, TestNet, FNet, a current LocalNet and
+ShoreNet all are.
+
 The pattern of a contract compiled against a layout hash `H`:
 
 1. Read `schema_hash` of the store with `app_global_get_ex` and fail unless
@@ -255,6 +259,44 @@ The pattern of a contract compiled against a layout hash `H`:
    is one tuple of its `record_type`.
 3. To prove that a tag still names `H`, read the box `v_<tag>` of the schema
    app: it is the 32 bytes of the hash.
+
+In puya-ts, with the struct that `toPuyaTs` generates for the `Bear` shape
+above, the reader is the `BearReader` contract of `@store-kit/contracts`,
+which the LocalNet tests call against a store:
+
+```ts
+import {
+  abimethod,
+  arc4,
+  assert,
+  Bytes,
+  Contract,
+  op,
+} from "@algorandfoundation/algorand-typescript";
+import type { bytes, uint64 } from "@algorandfoundation/algorand-typescript";
+
+class Bear extends arc4.Struct<{ count: arc4.Uint64; species: arc4.Str }> {}
+
+export class BearReader extends Contract {
+  @abimethod({ readonly: true })
+  count(storeApp: uint64, expectedHash: bytes<32>, path: string): uint64 {
+    const [storedHash, hasSchemaHash] = op.AppGlobal.getExBytes(
+      storeApp,
+      Bytes("schema_hash"),
+    );
+    assert(
+      hasSchemaHash && storedHash === expectedHash,
+      "schema hash mismatch",
+    );
+
+    const [encodedBear, exists] = op.AppBox.get(storeApp, Bytes(`o_${path}`));
+    assert(exists, "bear box does not exist");
+    return arc4
+      .convertBytes<Bear>(encodedBear, { strategy: "validate" })
+      .count.asUint64();
+  }
+}
+```
 
 The transaction that calls the contract lists the box in its access list,
 `{ appId: storeApp, name: "o_lead" }`, and the store app, as any box read
@@ -274,3 +316,7 @@ method reads a box for an inner call, and stays for that.
 - Validation of values against the schema before a write. The compiler maps
   shapes to types; `required`, ranges and patterns are left to the
   application.
+
+The compiler, the codec, the serializers, the generators and the resolver are
+the `@store-kit/objects/schema` module of the
+[API reference](/api/store-kit/objects/schema/readme/).

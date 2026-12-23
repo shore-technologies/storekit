@@ -30,6 +30,15 @@ Crate logs two ARC-28 events, listed in its ARC-56 file:
 `Written(string,uint64,byte[32])` for `set`, `set_bytes` and `concat`, and
 `Removed(string)` for a `remove` that deleted a box.
 
+Crate is AVM 13 bytecode, for a network at consensus v42 or later. Its
+`schema_hash` global holds the hash of the ARC-4 layout that its boxes were
+written with, `set_foreign_reads` opens its boxes to the `app_box_*` opcodes of
+other applications, and `set_version`, `get_version` and `remove_version` keep
+the tags of a schema app in boxes `v_<tag>`, outside the `o_` namespace. The
+`bear-reader` subpath is `BearReader`, a small example of a contract that
+checks `schema_hash` and reads a box of a store; see
+[Schemas](https://storekit.io/schemas/).
+
 The lists of Crate are one engine, `src/list/engine.algo.ts`, behind six
 calls: `list_create`, `list_insert`, `list_remove`, `list_set`, `list_move`
 and `list_drop`. A list is a meta box and up to two parts: a sequence of

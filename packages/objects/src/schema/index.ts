@@ -5,10 +5,12 @@
  * option continue to use the existing JSON-string-per-box packing:
  * everything here is bypassed.
  *
- * The schema document is a pure CLIENT-SIDE concern: nothing about it
- * is persisted on-chain. Callers that need on-chain schema discovery
- * should deploy a sibling Crate app of `type === "schema"` and point
- * their `object`-type stores at it via `setSchemaAppId`.
+ * The schema document itself is compiled on the client. A store
+ * advertises only the hash of its ARC4 layout in the `schema_hash` global
+ * of its Crate. To share the document, deploy a sibling Crate app of
+ * `type === "schema"`, point `object`-type stores at it via
+ * `setSchemaAppId`, and let readers fetch it back with `fetchSchema` or
+ * reference it with `storekit://` URIs that `resolveRefs` follows.
  *
  * @module store-kit/objects/schema
  *
@@ -74,9 +76,9 @@ export interface SchemaConfig {
 export class CompiledSchema {
   readonly raw: JSONSchema;
   readonly root: CompiledNode;
-  /** sha256(canonicalSchemaJson): 32 bytes; informational, NOT persisted on-chain. */
+  /** sha256 of the canonical document, `$ref` strings included: 32 bytes; not persisted on-chain. */
   readonly hash: Uint8Array;
-  /** sha256 of the dereferenced ARC4 layout: 32 bytes. */
+  /** sha256 of the dereferenced ARC4 layout: 32 bytes; the `schema_hash` global of a store. */
   readonly layoutHash: Uint8Array;
   /** Canonical UTF-8 JSON bytes (informational; used for local debugging). */
   readonly bytes: Uint8Array;

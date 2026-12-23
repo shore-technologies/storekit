@@ -102,15 +102,18 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         try {
           writer.setState((state) => ({ ...state, count: 2 }));
           await writer.save();
+          // Read the rounds now: the watcher forgets a confirmed transaction
+          // a few rounds later, and other suites on the same LocalNet make
+          // rounds while the reader catches up.
+          const submittedRounds = Array.from(
+            writer.lastSubmittedTxIds.values(),
+          );
 
           await vi.waitFor(() => expect(reader.state.count).toBe(2), {
             timeout: 30_000,
             interval: 100,
           });
           expect(applyWriterRemote).not.toHaveBeenCalled();
-          const submittedRounds = Array.from(
-            writer.lastSubmittedTxIds.values(),
-          );
           expect(submittedRounds.length).toBeGreaterThan(0);
           expect(
             submittedRounds.every(

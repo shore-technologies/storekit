@@ -31,9 +31,18 @@ that engine call for call, so a plan knows the boxes and the deposit that it
 leaves, and `engineCallCost` is the most opcodes that a call uses, so a
 sender can keep the calls of a group within what one group can buy.
 
+The compiler follows `$ref` to any local JSON Pointer, lays the fields of an
+object out in alphabetical order, and gives a document two hashes: `schemaHash`
+of the document as written and `layoutHash` of the dereferenced layout, the
+`schema_hash` global of a store. `arc4TypeOf`, `toABIValue` and
+`fromABIValue` carry a covered path into an ABI call; `toPuyaTs` and
+`toArc56Structs` write its types for a contract; `resolveRefs` and
+`fetchSchema` read a schema that lives on chain by `storekit://` URI. See
+[Schemas](https://storekit.io/schemas/).
+
 `PREFIX` is `o_`. Reserved path segments are escaped according to the current
 ARC-87 draft. `@store-kit/objects` has no Store or wallet dependency; `algosdk`
 is a peer for ARC-4 encoding.
 
 See the [ARC-87 guide](https://storekit.io/arc-87/) and
-[API reference](https://storekit.io/reference/).
+[API reference](https://storekit.io/api/readme/).
