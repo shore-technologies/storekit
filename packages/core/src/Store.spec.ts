@@ -13,7 +13,6 @@ describe.skip("Store", async () => {
   let _manager: WalletManager;
 
   // Connect to the KMD Wallet
-  // TODO: Mock Wallet
   beforeAll(async () => {
     _algod = new algosdk.Algodv2("a".repeat(64), "http://localhost", "4001");
     _manager = new WalletManager({

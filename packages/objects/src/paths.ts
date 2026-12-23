@@ -171,15 +171,12 @@ export function toPaths(
 
   let result: string[];
 
-  // TODO: exclude the parent key from the result
   if (Array.isArray(obj)) {
     // Map the Array to paths
     result = obj.flatMap((value, idx) =>
       toPaths(value, (parentKey || "") + "[" + idx++ + "]", schema),
     );
-  }
-  // TODO: better object detection
-  else if (Object.prototype.toString.call(obj) === "[object Object]") {
+  } else if (Object.prototype.toString.call(obj) === "[object Object]") {
     // Map the Object Keys to paths
     // The child gets its whole path, so that the schema can resolve it.
     result = Object.keys(obj as object).flatMap((key) =>

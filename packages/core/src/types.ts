@@ -100,11 +100,6 @@ export interface StoreInterface<TState extends object> {
    * Synchronizes the local state with the on-chain box state.
    */
   sync(): Promise<void>;
-
-  // TODO:
-  // onDeploy(callback: (state: any) => void): void
-  // onSave(callback: (state: any) => void): void
-  //onError(callback: (error: any) => void): void
 }
 
 /**

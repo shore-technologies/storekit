@@ -2094,7 +2094,8 @@ export class Store<TState extends object>
   }
 
   /**
-   * TODO: get delta and update MBR
+   * What the app account holds above the minimum balance of the local state,
+   * in microAlgo, and 0 when it holds less. A save takes this much back.
    */
   async toMBRDelta() {
     const delta = (await this.balance()) - this.toMBR();
