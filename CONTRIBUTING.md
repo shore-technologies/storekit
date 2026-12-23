@@ -92,6 +92,10 @@ fees and the transactions as JSON, and deletes the store. Copy the output to
 `docs/src/data/justification.ts` when the contract or the Store changes what
 a save sends.
 
+`npm run bench` runs the benchmarks of the objects package, the files named
+`*.bench.ts`. They time functions off chain and need no network; no figure of
+the site comes from them.
+
 ### 🩹 Dependency advisories
 
 `npm audit --omit=dev` must report nothing: that is what an application
