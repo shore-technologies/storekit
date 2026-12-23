@@ -134,7 +134,7 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
             title: { type: "string" },
             rows: {
               type: "array",
-              "x-storekit-packed": true,
+              "x-storekit-list": "superbox",
               items: {
                 type: "object",
                 properties: {

@@ -3926,6 +3926,7 @@ listAppend_while_top@5:
     // while (dataWritten < data.length) {
     //   const dataBox = sbDataBoxRef(name, currentBoxNum)
     //   const chunkWritten = appendBox(dataBox, data.slice(dataWritten, dataWritten + maxBoxSize), maxBoxSize, valueSize)
+    //
     //   if (meta.boxByteLengths.length === currentBoxNum) {
     //     // new box
     //     meta.boxByteLengths.push(au16(chunkWritten))
@@ -3933,6 +3934,7 @@ listAppend_while_top@5:
     //     // existing box
     //     meta.boxByteLengths[currentBoxNum] = au16(meta.boxByteLengths[currentBoxNum].asUint64() + chunkWritten)
     //   }
+    //
     //   dataWritten += chunkWritten
     //   currentBoxNum++
     // }

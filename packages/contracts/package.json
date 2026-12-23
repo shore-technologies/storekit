@@ -38,7 +38,7 @@
   "scripts": {
     "vendor": "node scripts/vendor-superbox.mjs",
     "build": "npm run build:contracts && npm run build:clients",
-    "build:contracts": "npm run vendor && puya-ts src --out-dir ../artifacts --target-avm-version 13 --output-arc32 --output-arc56 --no-output-source-map",
+    "build:contracts": "npm run vendor && puya-ts src --out-dir ../artifacts --target-avm-version 13 --output-arc32 --output-arc56 --no-output-source-map && node scripts/normalize-teal.mjs",
     "build:clients": "npm run generate && tsc -p clients/tsconfig.json",
     "generate": "algosdk-future artifacts/Crate.arc56.json -o clients/crate/client.ts && algosdk-future artifacts/Registry.arc56.json -o clients/registry/client.ts",
     "check-types": "npm run vendor && tsc -p tsconfig.json",
