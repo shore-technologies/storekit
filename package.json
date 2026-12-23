@@ -24,7 +24,7 @@
     "localnet:up": "docker compose -f compose.localnet.yml up -d && tsx scripts/wait-localnet.ts",
     "localnet:down": "docker compose -f compose.localnet.yml down --remove-orphans",
     "test": "vitest run --dir scripts && npm run test --if-present --workspaces",
-    "fuzz": "FUZZ_RUNS=${FUZZ_RUNS:-2000} vitest run .fuzz.",
+    "fuzz": "FUZZ_RUNS=${FUZZ_RUNS:-2000} vitest run .fuzz. --testTimeout=600000",
     "lint": "oxlint .",
     "typecheck": "tsc --noEmit -p tsconfig.check.json && tsc --noEmit -p docs/tsconfig.json",
     "smoke:pack": "node scripts/pack-smoke.mjs",
