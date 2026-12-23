@@ -38,7 +38,13 @@ export * from "./hash.js";
  * store-kit needs to drive the pack/unpack pipeline. `Store` keeps an
  * instance of this so the schema is compiled exactly once.
  */
-import type { JSONSchema, CompiledArray, CompiledNode } from "./types.js";
+import type {
+  JSONSchema,
+  CompiledArray,
+  CompiledNode,
+  CompiledString,
+  StoreListLayout,
+} from "./types.js";
 import { compile } from "./compile.js";
 import { resolve, splitPath, type ResolveResult } from "./resolve.js";
 import { decodeARC4, encodeARC4 } from "./codec.js";
@@ -105,28 +111,59 @@ export class CompiledSchema {
 
   /**
    * The record list of `path`: the size in bytes and the ARC-4 type of one
-   * record. `null` when the path is not an array marked `x-storekit-packed`.
+   * record. `null` when the path is not an array marked `x-storekit-list`.
    */
-  packed(path: string): { recordSize: number; recordType: string } | null {
+  packed(path: string): {
+    recordSize: number;
+    recordType: string;
+    layout: StoreListLayout;
+  } | null {
     const node = this.resolve(path)?.node;
-    if (!node || node.kind !== "array" || !(node as CompiledArray).packed) {
+    if (!node || node.kind !== "array" || !(node as CompiledArray).layout) {
       return null;
     }
     const items = (node as CompiledArray).items;
     return {
       recordSize: encodeARC4(undefined, items).length,
       recordType: items.arc4,
+      layout: (node as CompiledArray).layout!,
     };
   }
 
-  /** The paths of every array marked `x-storekit-packed`. */
+  /** The paths of every array marked `x-storekit-list`. */
   packedPaths(): string[] {
     const found: string[] = [];
     const walk = (node: CompiledNode, path: string) => {
       if (node.kind === "array") {
-        if ((node as CompiledArray).packed) found.push(path);
+        if ((node as CompiledArray).layout) found.push(path);
         return;
       }
+      if (node.kind === "struct") {
+        for (const field of node.fields) {
+          const name = escapeSegment(field.name);
+          walk(field.node, path ? `${path}.${name}` : name);
+        }
+      }
+    };
+    walk(this.root, "");
+    return found;
+  }
+
+  /** Whether `path` is stored as the chunks of a BlobStorage value. */
+  blob(path: string): boolean {
+    const node = this.resolve(path)?.node;
+    return node?.kind === "string" && (node as CompiledString).box === "blob";
+  }
+
+  /** The paths of string fields stored with BlobStorage. */
+  blobPaths(): string[] {
+    const found: string[] = [];
+    const walk = (node: CompiledNode, path: string) => {
+      if (node.kind === "string") {
+        if ((node as CompiledString).box === "blob") found.push(path);
+        return;
+      }
+      if (node.kind === "array") return;
       if (node.kind === "struct") {
         for (const field of node.fields) {
           const name = escapeSegment(field.name);

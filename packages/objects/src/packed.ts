@@ -15,15 +15,18 @@ import type { BoxReader } from "./state.js";
  * Record lists: fixed-size records packed into a few large boxes (Superbox),
  * instead of one box per field.
  *
- * The list of `path` is a metadata box, `p_<path>.meta`, and data boxes,
- * `p_<path>[0]`, `p_<path>[1]` and so on. The names are in the notation of
+ * The list of `path` is a metadata box, `s_<path>.meta`, and data boxes,
+ * `s_<path>[0]`, `s_<path>[1]` and so on. The names are in the notation of
  * ARC-87 with a prefix of their own, so a path parser reads them. A data
  * box holds whole records, one after the other. A record has no key name:
  * it is found by its index only, so lists are outside ARC-87.
  */
 
-/** Box name prefix of every record list. */
-export const PACKED_PREFIX = "p_";
+/** Box name prefix of Superbox record lists. */
+export const SUPERBOX_PREFIX = "s_";
+/** @deprecated Superbox lists use `s_`; PackedList uses `p_`. */
+export const PACKED_PREFIX = SUPERBOX_PREFIX;
+const PACKEDLIST_PREFIX = "p_";
 /** What follows the path in the name of the metadata box of a list. */
 const LIST_META_KEY = ".meta";
 /** What follows the path in the name of a data box: its number as an index. */
@@ -36,12 +39,12 @@ const decoder = new TextDecoder();
 
 /** Name of the metadata box of the list of `path`. */
 export function listMetaBoxName(path: string): Uint8Array {
-  return checkedName(`${PACKED_PREFIX}${path}${LIST_META_KEY}`);
+  return checkedName(`${SUPERBOX_PREFIX}${path}${LIST_META_KEY}`);
 }
 
 /** Name of data box `box` of the list of `path`. */
 export function listDataBoxName(path: string, box: number): Uint8Array {
-  return checkedName(`${PACKED_PREFIX}${path}[${box}]`);
+  return checkedName(`${SUPERBOX_PREFIX}${path}[${box}]`);
 }
 
 function checkedName(name: string): Uint8Array {
@@ -60,8 +63,20 @@ function checkedName(name: string): Uint8Array {
  */
 export type BoxNameKind =
   | { kind: "field"; path: string }
-  | { kind: "list-meta"; path: string }
-  | { kind: "list-data"; path: string; box: number }
+  | {
+      kind: "list-meta";
+      path: string;
+      layout: "superbox" | "packedlist" | "orderedlist";
+    }
+  | {
+      kind: "list-data";
+      path: string;
+      box: number;
+      layout: "superbox" | "packedlist" | "orderedlist";
+    }
+  | { kind: "list-free"; path: string; box: number; layout: "packedlist" }
+  | { kind: "blob-meta"; path: string }
+  | { kind: "blob-data"; path: string; box: number }
   | { kind: "unknown" };
 
 /** Tell the boxes of fields and the boxes of record lists apart. */
@@ -70,13 +85,59 @@ export function classifyBoxName(name: Uint8Array | string): BoxNameKind {
   if (text.startsWith(PREFIX)) {
     return { kind: "field", path: text.slice(PREFIX.length) };
   }
-  if (text.startsWith(PACKED_PREFIX)) {
-    const rest = text.slice(PACKED_PREFIX.length);
+  if (text.startsWith("b_")) {
+    const rest = text.slice(2);
+    if (rest.endsWith(LIST_META_KEY)) {
+      return { kind: "blob-meta", path: rest.slice(0, -LIST_META_KEY.length) };
+    }
+    const chunk = LIST_DATA_INDEX.exec(rest);
+    if (chunk) {
+      return {
+        kind: "blob-data",
+        path: rest.slice(0, chunk.index),
+        box: Number(chunk[1]),
+      };
+    }
+    return { kind: "unknown" };
+  }
+  for (const [prefix, layout] of [
+    [SUPERBOX_PREFIX, "superbox"],
+    [PACKEDLIST_PREFIX, "packedlist"],
+    ["q_", "orderedlist"],
+  ] as const) {
+    if (!text.startsWith(prefix)) continue;
+    const rest = text.slice(prefix.length);
     if (rest.endsWith(LIST_META_KEY)) {
       return {
         kind: "list-meta",
         path: rest.slice(0, -LIST_META_KEY.length),
+        layout,
       };
+    }
+    if (layout === "packedlist") {
+      const free = /^(.*)\.free\[(0|[1-9][0-9]*)\]$/.exec(rest);
+      if (free) {
+        return {
+          kind: "list-free",
+          path: free[1],
+          box: Number(free[2]),
+          layout,
+        };
+      }
+    }
+    if (layout === "orderedlist") {
+      const page = /^(.*)\.order\[(0|[1-9][0-9]*)\]$/.exec(rest);
+      const slot = /^(.*)\.slots\[(0|[1-9][0-9]*)\]$/.exec(rest);
+      const match = page ?? slot;
+      if (match) {
+        return {
+          kind: "list-data",
+          path: match[1],
+          box: Number(match[2]),
+          layout,
+        };
+      }
+      continue;
     }
     const index = LIST_DATA_INDEX.exec(rest);
     if (index) {
@@ -84,6 +145,7 @@ export function classifyBoxName(name: Uint8Array | string): BoxNameKind {
         kind: "list-data",
         path: rest.slice(0, index.index),
         box: Number(index[1]),
+        layout,
       };
     }
   }
@@ -277,8 +339,8 @@ export function appendBoxes(meta: ListMeta, bytes: number): number[] {
 
 function packedItems(schema: CompiledSchema, path: string) {
   const node = schema.resolve(path)?.node;
-  if (!node || node.kind !== "array" || !(node as CompiledArray).packed) {
-    throw new TypeError(`"${path}" is not a packed array of the schema`);
+  if (!node || node.kind !== "array" || !(node as CompiledArray).layout) {
+    throw new TypeError(`"${path}" is not a list array of the schema`);
   }
   return (node as CompiledArray).items;
 }
@@ -427,10 +489,11 @@ export interface ListPlan {
 }
 
 /**
- * Data boxes that one `list_drop` call deletes. A transaction names eight
- * boxes at most, and one of them is the metadata box.
+ * Data boxes that one `list_drop` call deletes. Six box references remain
+ * available after reserving two for the program's I/O budget; one reference
+ * is the metadata box.
  */
-const DROP_BOXES = 6;
+const DROP_BOXES = 5;
 
 const join = (parts: readonly Uint8Array[]) => {
   const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));

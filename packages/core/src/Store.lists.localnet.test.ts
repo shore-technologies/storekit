@@ -26,7 +26,7 @@ const schema: JSONSchema = {
     name: { type: "string" },
     sightings: {
       type: "array",
-      "x-storekit-packed": true,
+      "x-storekit-list": "superbox",
       items: {
         type: "object",
         properties: {
@@ -220,6 +220,140 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
         expect(
           await readList(localnet.algod, store.appId!, "sightings"),
         ).toBeNull();
+      },
+    );
+
+    test(
+      "saves, edits, reloads and deletes a PackedList array",
+      { timeout: 600_000 },
+      async () => {
+        const localnet = createLocalnet();
+        const { algod } = localnet;
+        const deployer = await localnet.generateAccount({ fund: 60_000_000n });
+        const name = `packedlists-${Date.now()}`;
+        const packedSchema: JSONSchema = {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            sightings: {
+              type: "array",
+              "x-storekit-list": "packedlist",
+              items: {
+                type: "object",
+                properties: {
+                  at: { type: "integer", format: "uint32" },
+                  grams: { type: "integer", format: "uint32" },
+                  tagged: { type: "boolean" },
+                },
+              },
+            },
+          },
+        };
+        const packedCompiled = new CompiledSchema(packedSchema);
+        const store = new Store<State>(
+          { name: "Bo", sightings: range(0, 3) },
+          { schema: packedSchema },
+        );
+        store.setAlgod(algod).setAccount(deployer, false);
+        await store.init(name);
+        await store.save();
+        const appId = store.appId!;
+        const boxes = (await algod.getApplicationBoxes(appId).do()).boxes.map(
+          ({ name: box }) => classifyBoxName(box),
+        );
+        expect(boxes).toContainEqual({
+          kind: "list-meta",
+          path: "sightings",
+          layout: "packedlist",
+        });
+        expect(boxes).toContainEqual({
+          kind: "list-data",
+          path: "sightings",
+          box: 0,
+          layout: "packedlist",
+        });
+        expect(
+          plain(await fromBoxes(algod, appId, { schema: packedCompiled })),
+        ).toEqual(plain(store.state));
+        const first = (await readList(
+          algod,
+          appId,
+          "sightings",
+          "packedlist",
+        ))!;
+        expect(first.meta).toMatchObject({
+          valueSize: RECORD,
+          valuesPerBox: Math.floor(LIST_BOX_SIZE / RECORD),
+          high: 3,
+          holes: 0,
+          valueSchema: "(uint32,uint32,bool)",
+        });
+
+        const changed = range(0, 3);
+        changed[1] = { at: 9, grams: 99, tagged: true };
+        store.setState((state) => ({ ...state, sightings: changed }));
+        await store.save();
+        expect(
+          plain(await fromBoxes(algod, appId, { schema: packedCompiled })),
+        ).toEqual(plain(store.state));
+
+        store.setState((state) => ({
+          ...state,
+          sightings: state.sightings!.slice(0, 2),
+        }));
+        await store.save();
+        const shrunk = (await readList(
+          algod,
+          appId,
+          "sightings",
+          "packedlist",
+        ))!;
+        expect(shrunk.meta).toMatchObject({ high: 2, holes: 0 });
+        const reader = new Store<State>({ name: "" }, { schema: packedSchema });
+        reader.setAlgod(algod).setAccount(deployer, false);
+        await reader.init(name);
+        expect(reader.state).toEqual(store.state);
+        expect(reader.dirty).toBe(false);
+
+        const superboxSchema = structuredClone(packedSchema);
+        const sightingsSchema = superboxSchema.properties!.sightings;
+        if (sightingsSchema?.type !== "array") {
+          throw new Error("Expected the sightings schema to be an array");
+        }
+        sightingsSchema["x-storekit-list"] = "superbox";
+        store.setSchema(superboxSchema);
+        store.setState((state) => ({
+          ...state,
+          sightings: state.sightings!.map((item, index) =>
+            index === 0 ? { ...item, grams: item.grams + 1 } : item,
+          ),
+        }));
+        await store.save();
+        const switched = (
+          await algod.getApplicationBoxes(appId).do()
+        ).boxes.map(({ name: box }) => classifyBoxName(box));
+        expect(switched).toContainEqual({
+          kind: "list-meta",
+          path: "sightings",
+          layout: "superbox",
+        });
+        expect(
+          switched.some(
+            (box) =>
+              box.kind.startsWith("list-") &&
+              "layout" in box &&
+              box.layout === "packedlist",
+          ),
+        ).toBe(false);
+        const superboxCompiled = new CompiledSchema(superboxSchema);
+        expect(
+          plain(await fromBoxes(algod, appId, { schema: superboxCompiled })),
+        ).toEqual(plain(store.state));
+
+        const address = store.client!.appAddress;
+        await store.destroy(store.state);
+        expect(store.appId).toBeNull();
+        expect((await algod.accountInformation(address).do()).amount).toBe(0n);
       },
     );
   },

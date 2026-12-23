@@ -5,7 +5,9 @@ import { ALGOD_CLIENT_REQUIRED, APPLICATION_ID_REQUIRED } from "./errors.js";
 import type { KeyValue, StateDelta } from "./type.js";
 import type { CompiledSchema } from "./schema/index.js";
 import { arc4FromTransport } from "./schema/codec.js";
-import { classifyBoxName, decodeRecords, readList } from "./packed.js";
+import { classifyBoxName, decodeRecords } from "./packed.js";
+import { listRecords, readListAny } from "./lists.js";
+import { readBlob } from "./blob.js";
 
 export interface BoxPageRequest {
   limit(limit: number): BoxPageRequest;
@@ -230,14 +232,18 @@ export async function fromBoxes<T>(
   const data = await fromBoxesRaw(algorand, appId, opts);
   // A record list is already decoded and has no box of its own to unpack.
   const lists = new Set(opts.schema?.packedPaths() ?? []);
+  const blobs = new Set(opts.schema?.blobPaths() ?? []);
   const kvs: KeyValue[] = Object.entries(data)
-    .filter(([k]) => !lists.has(k))
+    .filter(([k]) => !lists.has(k) && !blobs.has(k))
     .map(([k, v]) => [
       `${PREFIX}${k}`,
       pack(v, { schema: opts.schema, path: k }),
     ]);
   const state = assemble<T>(kvs, { schema: opts.schema });
   for (const path of lists) {
+    if (path in data) setIn(state as object, toSegments(path), data[path]);
+  }
+  for (const path of blobs) {
     if (path in data) setIn(state as object, toSegments(path), data[path]);
   }
   return state;
@@ -273,7 +279,7 @@ export async function fromBoxesRaw(
     names.push(
       ...page.boxes
         .map((box) => box.name)
-        .filter((name) => !classifyBoxName(name).kind.startsWith("list-")),
+        .filter((name) => classifyBoxName(name).kind === "field"),
     );
     nextToken = page.nextToken;
   } while (nextToken !== undefined);
@@ -293,14 +299,37 @@ export async function fromBoxesRaw(
     data[key] = decodeBoxValue(key, values[idx], opts);
   }
 
-  // Each array that the schema marks as packed is one entry: its records.
+  // Each array that the schema marks as a list is one entry: its records.
   if (opts.schema) {
     for (const path of opts.schema.packedPaths()) {
-      const list = await readList(algorand, appId, path);
-      if (list) data[path] = decodeRecords(opts.schema, path, list.bytes);
+      const layout = opts.schema.packed(path)?.layout;
+      if (!layout) continue;
+      const list = await readListAny(algorand, appId, path, layout);
+      if (list)
+        data[path] = decodeRecords(
+          opts.schema,
+          path,
+          joinRecords(listRecords(list)),
+        );
+    }
+    for (const path of opts.schema.blobPaths()) {
+      const blob = await readBlob(algorand, appId, path);
+      if (blob) data[path] = new TextDecoder().decode(blob.bytes);
     }
   }
   return data;
+}
+
+function joinRecords(records: readonly Uint8Array[]): Uint8Array {
+  const bytes = new Uint8Array(
+    records.reduce((length, record) => length + record.length, 0),
+  );
+  let at = 0;
+  for (const record of records) {
+    bytes.set(record, at);
+    at += record.length;
+  }
+  return bytes;
 }
 
 /**

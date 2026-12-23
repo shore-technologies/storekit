@@ -6,6 +6,7 @@ import type {
   CompiledStruct,
   JSONSchema,
   StoreBoxStrategy,
+  StoreListLayout,
 } from "./types.js";
 
 /**
@@ -51,6 +52,18 @@ export function compile(
   const path = opts.path ?? "";
   const box: StoreBoxStrategy =
     schema["x-storekit-box"] ?? opts.inheritedBox ?? "leaves";
+  if (box === "blob" && schema.type !== "string") {
+    throw new SchemaCompileError(
+      'x-storekit-box: "blob" is only supported on string fields',
+      path,
+    );
+  }
+  if (box === "blob" && path.includes("[*]")) {
+    throw new SchemaCompileError(
+      'x-storekit-box: "blob" is not supported inside arrays',
+      path,
+    );
+  }
 
   switch (schema.type) {
     case "integer": {
@@ -76,6 +89,12 @@ export function compile(
     }
 
     case "string": {
+      if (box === "blob" && opts.inheritedBox === "whole") {
+        throw new SchemaCompileError(
+          'a blob field cannot be inside a "whole" box',
+          path,
+        );
+      }
       const isStatic =
         typeof schema.minLength === "number" &&
         typeof schema.maxLength === "number" &&
@@ -95,8 +114,25 @@ export function compile(
       if (!schema.items) {
         throw new SchemaCompileError("array requires 'items'", path);
       }
-      if (schema["x-storekit-packed"]) {
-        return compilePacked(schema, path, opts.inheritedBox);
+      if ("x-storekit-packed" in schema) {
+        throw new SchemaCompileError(
+          "x-storekit-packed is no longer supported; use x-storekit-list to choose a list layout",
+          path,
+        );
+      }
+      if (schema["x-storekit-list"] !== undefined) {
+        const layout = schema["x-storekit-list"];
+        if (
+          layout !== "packedlist" &&
+          layout !== "superbox" &&
+          layout !== "orderedlist"
+        ) {
+          throw new SchemaCompileError(
+            `x-storekit-list must be "packedlist", "superbox" or "orderedlist" (got '${layout}')`,
+            path,
+          );
+        }
+        return compileList(schema, path, opts.inheritedBox, layout);
       }
       const items = compile(schema.items, {
         path: `${path}[*]`,
@@ -146,27 +182,44 @@ export function compile(
 
 /** Whether every value of the node has the same number of bytes. */
 export function isFixedSize(node: CompiledNode): boolean {
+  return fixedSize(node) !== null;
+}
+
+/** The encoded size of a fixed-size node, or `null` when it is dynamic. */
+export function fixedSize(node: CompiledNode): number | null {
   switch (node.kind) {
     case "uint":
+      return (node.bits ?? 0) / 8;
     case "bool":
-      return true;
+      return 1;
     case "string":
-      return node.staticLength !== undefined;
-    case "array":
-      return node.staticLength !== undefined && isFixedSize(node.items);
-    case "struct":
-      return node.fields.every((field) => isFixedSize(field.node));
+      return node.staticLength ?? null;
+    case "array": {
+      if (node.staticLength === undefined) return null;
+      const itemSize = fixedSize(node.items);
+      return itemSize === null ? null : node.staticLength * itemSize;
+    }
+    case "struct": {
+      let size = 0;
+      for (const field of node.fields) {
+        const fieldSize = fixedSize(field.node);
+        if (fieldSize === null) return null;
+        size += fieldSize;
+      }
+      return size;
+    }
   }
 }
 
 /**
- * Compile an array marked `x-storekit-packed`. The array is one unit to the
+ * Compile an array marked `x-storekit-list`. The array is one unit to the
  * path helpers, as a `whole` subtree is, but it is stored as a record list.
  */
-function compilePacked(
+function compileList(
   schema: Extract<JSONSchema, { type: "array" }>,
   path: string,
   inheritedBox: StoreBoxStrategy | undefined,
+  layout: StoreListLayout,
 ): CompiledArray {
   if (path === "") {
     throw new SchemaCompileError("the root cannot be a packed array", path);
@@ -196,9 +249,17 @@ function compilePacked(
     path: `${path}[*]`,
     inheritedBox: "whole",
   });
-  if (!isFixedSize(items)) {
+  const recordSize = fixedSize(items);
+  if (recordSize === null) {
     throw new SchemaCompileError(
-      `the items of a packed array must have a fixed size (got '${items.arc4}')`,
+      `the items of a ${layout} array must have a fixed size (got '${items.arc4}')`,
+      path,
+    );
+  }
+  const maxRecordSize = layout === "orderedlist" ? 2046 : 2048;
+  if (recordSize < 1 || recordSize > maxRecordSize) {
+    throw new SchemaCompileError(
+      `a ${layout} record must be between 1 and ${maxRecordSize} bytes (got ${recordSize})`,
       path,
     );
   }
@@ -207,6 +268,6 @@ function compilePacked(
     items,
     arc4: `${items.arc4}[]`,
     box: "whole",
-    packed: true,
+    layout,
   };
 }

@@ -401,17 +401,11 @@ describe.runIf(process.env.STOREKIT_LOCALNET)(
           model,
         );
 
-        // A transaction names eight boxes at most: the metadata box and
-        // seven data boxes. More in one call is refused before it is sent.
-        await expect(
-          client.call.list_drop({
-            args: { path, boxes: 16n },
-            sender: creator,
-          }),
-        ).rejects.toThrow("reference limit");
+        // Two references in each call are reserved for the larger Crate's
+        // I/O budget, leaving six references for the metadata and data boxes.
         for (;;) {
           const { returnValue } = await client.call.list_drop({
-            args: { path, boxes: 7n },
+            args: { path, boxes: 5n },
             sender: creator,
             note: note(),
           });

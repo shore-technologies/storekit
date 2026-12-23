@@ -20,9 +20,9 @@
  * listener follow a store without the Crate ABI, and let a reader check a
  * replayed write against what the contract logged.
  *
- * Record lists ({@link replayLists}, {@link fetchListsAtRound}): the packed
- * arrays of a store are not in its `o_` boxes. They are replayed from the
- * `list_*` calls, and pass to {@link stateFromBoxes} as `lists`.
+ * Record lists ({@link replayLists}, {@link fetchListsAtRound}): Superbox
+ * arrays are replayed from `list_*` calls, or fetched at a round. PackedList
+ * arrays are not replayed by this module; read their current boxes from algod.
  *
  * Detection ({@link inspectStoreApp}): a store declares itself with the
  * `protocol` global (`storekit/1`); older stores are inferred from the ABI
@@ -41,7 +41,7 @@
  */
 import algosdk from "algosdk";
 import { sha256 } from "js-sha256";
-import { PACKED_PREFIX, PREFIX } from "@store-kit/objects";
+import { PREFIX, SUPERBOX_PREFIX } from "@store-kit/objects";
 import {
   assemble,
   classifyBoxName,
@@ -954,8 +954,8 @@ export async function fetchBoxesAtRound(
 }
 
 /**
- * The store's record lists at the end of `round`, read from algod like
- * {@link fetchBoxesAtRound}: the boxes whose names start with `p_`.
+ * The store's Superbox record lists at the end of `round`, read from algod
+ * like {@link fetchBoxesAtRound}: the boxes whose names start with `s_`.
  */
 export async function fetchListsAtRound(
   ep: AlgodEndpoint,
@@ -965,7 +965,7 @@ export async function fetchListsAtRound(
 ): Promise<StoreLists> {
   const metas = new Map<string, ReturnType<typeof decodeListMeta>>();
   const data = new Map<string, Map<number, Uint8Array>>();
-  const prefix = `b64:${b64(new TextEncoder().encode(PACKED_PREFIX))}`;
+  const prefix = `b64:${b64(new TextEncoder().encode(SUPERBOX_PREFIX))}`;
   let next: string | undefined;
   do {
     const q = new URLSearchParams({
@@ -983,9 +983,9 @@ export async function fetchListsAtRound(
     for (const box of page.boxes ?? []) {
       const found = classifyBoxName(toBytes(box.name));
       const value = toBytes(box.value ?? "");
-      if (found.kind === "list-meta") {
+      if (found.kind === "list-meta" && found.layout === "superbox") {
         metas.set(found.path, decodeListMeta(value));
-      } else if (found.kind === "list-data") {
+      } else if (found.kind === "list-data" && found.layout === "superbox") {
         if (!data.has(found.path)) data.set(found.path, new Map());
         data.get(found.path)!.set(found.box, value);
       }

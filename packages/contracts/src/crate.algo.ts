@@ -27,6 +27,10 @@ import {
   sbGetMeta,
 } from "./superbox/superbox.algo";
 import { sbDataBoxRef } from "./superbox/utils.algo";
+import * as packedlist from "./packedlist/index.algo";
+import * as orderedlist from "./orderedlist/index.algo";
+import * as ordered from "./orderedlist/order.algo";
+import * as blob from "./blob/index.algo";
 
 /**
  * Largest data box of a record list. Two box references cover one data box,
@@ -52,12 +56,9 @@ type Removed = { path: string };
  * the bytes that the call wrote; `Removed(string)` carries the path of a box
  * that the call deleted. The values themselves are in the call arguments.
  *
- * A crate also holds record lists: fixed-size records packed into a few
- * large boxes instead of one box per field (Superbox, `@d13co/superbox`).
- * The list of `path` is the metadata box `p_<path>.meta` and the data boxes
- * `p_<path>[0]`, `p_<path>[1]` and so on: the notation of ARC-87 with the
- * prefix `p_`. A record has no key name, so it is found by index only, and
- * a list logs no events.
+ * A crate also holds fixed-size record lists and blobs. Superbox uses `s_`,
+ * PackedList uses `p_`, OrderedList uses `q_`, and BlobStorage uses `b_`.
+ * These layouts are read from their boxes rather than logged as events.
  */
 export class Crate extends Contract {
   /**
@@ -311,7 +312,7 @@ export class Crate extends Contract {
       record_size > 0 && record_size <= LIST_BOX_SIZE,
       "record_size must be between 1 and 2048",
     );
-    sbCreate("p_" + path, LIST_BOX_SIZE, record_size, record_type);
+    sbCreate("s_" + path, LIST_BOX_SIZE, record_size, record_type);
   }
 
   /**
@@ -321,7 +322,7 @@ export class Crate extends Contract {
   @abimethod({ name: "list_append" })
   listAppend(path: string, records: bytes): uint64 {
     this.onlyNamedCreator();
-    const name = "p_" + path;
+    const name = "s_" + path;
     this.budgetFor(name, 450, 1);
     return sbAppend(name, records);
   }
@@ -330,7 +331,7 @@ export class Crate extends Contract {
   @abimethod({ name: "list_set" })
   listSet(path: string, index: uint64, record: bytes): void {
     this.onlyNamedCreator();
-    const name = "p_" + path;
+    const name = "s_" + path;
     assert(
       record.length === sbGetMeta(name).valueSize.asUint64(),
       "the record has the wrong size",
@@ -347,7 +348,7 @@ export class Crate extends Contract {
   @abimethod({ name: "list_delete" })
   listDelete(path: string, index: uint64): uint64 {
     this.onlyNamedCreator();
-    const name = "p_" + path;
+    const name = "s_" + path;
     this.budgetFor(name, 220, 24);
     return sbDeleteIndex(name, index);
   }
@@ -360,7 +361,8 @@ export class Crate extends Contract {
   @abimethod({ name: "list_drop" })
   listDrop(path: string, boxes: uint64): uint64 {
     this.onlyNamedCreator();
-    const name = "p_" + path;
+    assert(boxes <= 5, "list_drop is limited to five data boxes per call");
+    const name = "s_" + path;
     const meta = clone(sbGetMeta(name));
     let total: uint64 = meta.totalByteLength.asUint64();
     let left: uint64 = boxes;
@@ -378,6 +380,205 @@ export class Crate extends Contract {
       sbDeleteSuperbox(name);
     }
     return total;
+  }
+
+  /** Create an empty PackedList for fixed-size records. Creator only. */
+  @abimethod({ name: "packedlist_create" })
+  packedlistCreate(
+    path: string,
+    record_size: uint64,
+    record_type: string,
+  ): void {
+    this.onlyNamedCreator();
+    assert(
+      record_size > 0 && record_size <= LIST_BOX_SIZE,
+      "record_size must be between 1 and 2048",
+    );
+    packedlist.create(path, LIST_BOX_SIZE, record_size, record_type);
+  }
+
+  /** Append whole PackedList records and return the new slot high-water mark. */
+  @abimethod({ name: "packedlist_append" })
+  packedlistAppend(path: string, records: bytes): uint64 {
+    this.onlyNamedCreator();
+    const meta = packedlist.meta(path);
+    const count: uint64 = records.length / meta.valueSize;
+    const touched: uint64 =
+      ((meta.high % meta.valuesPerBox) + count + meta.valuesPerBox - 1) /
+      meta.valuesPerBox;
+    ensureBudget(1000 + 500 * touched, OpUpFeeSource.GroupCredit);
+    return packedlist.append(path, records);
+  }
+
+  /** Replace one live PackedList slot. Creator only. */
+  @abimethod({ name: "packedlist_set" })
+  packedlistSet(path: string, index: uint64, record: bytes): void {
+    this.onlyNamedCreator();
+    ensureBudget(1200, OpUpFeeSource.GroupCredit);
+    packedlist.set(path, index, record);
+  }
+
+  /** Mark one PackedList slot deleted without shifting any later slot. */
+  @abimethod({ name: "packedlist_remove" })
+  packedlistRemove(path: string, index: uint64): uint64 {
+    this.onlyNamedCreator();
+    ensureBudget(1600, OpUpFeeSource.GroupCredit);
+    return packedlist.remove(path, index);
+  }
+
+  /** Trim deleted PackedList slots at the end. Creator only. */
+  @abimethod({ name: "packedlist_trim" })
+  packedlistTrim(path: string, boxes: uint64): uint64 {
+    this.onlyNamedCreator();
+    ensureBudget(2500 + 500 * boxes, OpUpFeeSource.GroupCredit);
+    return packedlist.trim(path, boxes);
+  }
+
+  /** Delete a PackedList in bounded steps; returns boxes left. */
+  @abimethod({ name: "packedlist_drop" })
+  packedlistDrop(path: string, boxes: uint64): uint64 {
+    this.onlyNamedCreator();
+    ensureBudget(2500 + 350 * boxes, OpUpFeeSource.GroupCredit);
+    return packedlist.drop(path, boxes);
+  }
+
+  /** Create an empty fixed-size OrderedList for records of `record_size` bytes. */
+  @abimethod({ name: "orderedlist_create" })
+  orderedlistCreate(
+    path: string,
+    record_size: uint64,
+    record_type: string,
+  ): void {
+    this.onlyNamedCreator();
+    assert(
+      record_size > 0 && record_size <= 2047,
+      "record_size must be 1..2047",
+    );
+    orderedlist.create(path, record_size, record_type);
+  }
+
+  /** Insert whole records before `pos`, reusing the supplied free slot ids first. */
+  @abimethod({ name: "orderedlist_insert" })
+  orderedlistInsert(
+    path: string,
+    pos: uint64,
+    records: bytes,
+    reuse: bytes,
+  ): void {
+    this.onlyNamedCreator();
+    const h = ordered.readHeader(Global.currentApplicationId.id, path);
+    const n: uint64 = records.length / h.recordSize;
+    const reused: uint64 = reuse.length / h.idWidth;
+    ensureBudget(
+      1000 + 28 * h.pageCount + 20 * n + 300 * reused,
+      OpUpFeeSource.GroupCredit,
+    );
+    orderedlist.insert(path, pos, records, reuse);
+  }
+
+  /** Replace one live OrderedList record by its stable id. */
+  @abimethod({ name: "orderedlist_set" })
+  orderedlistSet(path: string, id: uint64, record: bytes): void {
+    this.onlyNamedCreator();
+    ensureBudget(900, OpUpFeeSource.GroupCredit);
+    orderedlist.set(path, id, record);
+  }
+
+  /** Remove a run of records from an OrderedList. */
+  @abimethod({ name: "orderedlist_remove" })
+  orderedlistRemove(path: string, pos: uint64, n: uint64): uint64 {
+    this.onlyNamedCreator();
+    const h = ordered.readHeader(Global.currentApplicationId.id, path);
+    ensureBudget(2000 + 28 * h.pageCount, OpUpFeeSource.GroupCredit);
+    const result = orderedlist.remove(path, pos, n);
+    return result;
+  }
+
+  /** Move a run of records without rewriting their slots. */
+  @abimethod({ name: "orderedlist_move" })
+  orderedlistMove(path: string, from: uint64, to: uint64, n: uint64): void {
+    this.onlyNamedCreator();
+    const h = ordered.readHeader(Global.currentApplicationId.id, path);
+    ensureBudget(2400 + 56 * h.pageCount, OpUpFeeSource.GroupCredit);
+    orderedlist.move(path, from, to, n);
+  }
+
+  /** Drop an OrderedList in bounded steps. */
+  @abimethod({ name: "orderedlist_drop" })
+  orderedlistDrop(path: string, max_boxes: uint64): uint64 {
+    this.onlyNamedCreator();
+    let left: uint64 = max_boxes;
+    let rest: uint64 = 1;
+    while (rest > 0) {
+      const boxes: uint64 = left > 4 ? 4 : left;
+      ensureBudget(1200 + 500 * boxes, OpUpFeeSource.GroupCredit);
+      rest = orderedlist.drop(path, boxes);
+      left -= boxes;
+      if (left === 0) break;
+    }
+    return rest;
+  }
+
+  private blobBudgetFor(path: string, size: uint64): void {
+    ensureBudget(400, OpUpFeeSource.GroupCredit);
+    let chunks: uint64 = size / blob.chunkSize(path) + 2;
+    if (chunks > 130) chunks = 130;
+    ensureBudget(500 + 200 * chunks, OpUpFeeSource.GroupCredit);
+  }
+
+  /** Create an empty blob with chunks of `chunk_size` bytes. */
+  @abimethod({ name: "blob_create" })
+  blobCreate(path: string, chunk_size: uint64): void {
+    this.onlyNamedCreator();
+    blob.create(path, chunk_size);
+  }
+
+  /** Append bytes to a blob. */
+  @abimethod({ name: "blob_append" })
+  blobAppend(path: string, data: bytes): uint64 {
+    this.onlyNamedCreator();
+    this.blobBudgetFor(path, data.length);
+    return blob.append(path, data);
+  }
+
+  /** Overwrite bytes in a blob without changing its length. */
+  @abimethod({ name: "blob_write" })
+  blobWrite(path: string, offset: uint64, data: bytes): void {
+    this.onlyNamedCreator();
+    this.blobBudgetFor(path, data.length);
+    blob.write(path, offset, data);
+  }
+
+  /** Truncate a blob in bounded steps. */
+  @abimethod({ name: "blob_truncate" })
+  blobTruncate(path: string, length: uint64, max_boxes: uint64): uint64 {
+    this.onlyNamedCreator();
+    let left: uint64 = max_boxes;
+    let now: uint64 = blob.length(path);
+    while (left > 0 && now > length) {
+      const boxes: uint64 = left > 8 ? 8 : left;
+      ensureBudget(700 + 150 * boxes, OpUpFeeSource.GroupCredit);
+      now = blob.truncate(path, length, boxes);
+      left -= boxes;
+    }
+    if (now < length) return blob.truncate(path, length, 0);
+    return now;
+  }
+
+  /** Delete a blob in bounded steps; returns 0 when it is gone. */
+  @abimethod({ name: "blob_drop" })
+  blobDrop(path: string, max_boxes: uint64): uint64 {
+    this.onlyNamedCreator();
+    let left: uint64 = max_boxes;
+    let rest: uint64 = 1;
+    while (rest > 0) {
+      const boxes: uint64 = left > 8 ? 8 : left;
+      ensureBudget(700 + 150 * boxes, OpUpFeeSource.GroupCredit);
+      rest = blob.drop(path, boxes);
+      left -= boxes;
+      if (left === 0) break;
+    }
+    return rest;
   }
 
   /** Send `amount` microAlgo from the app account to the creator. Creator only. */

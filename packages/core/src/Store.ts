@@ -17,20 +17,23 @@ import {
   fromBoxes,
   fromBoxesRaw,
   getIn,
-  listDataBoxName,
-  listMBR,
-  listMetaBoxName,
-  listMetaMBR,
+  freshListMBR,
+  listDeposit,
   normalizePath,
   packWire,
   planList,
   readList,
+  readListAny,
   setIn,
   toChunks,
   toJsonSafe,
   toPaths,
   toSegments,
   wireByteLength,
+  planBlob,
+  readBlob,
+  blobDeposit,
+  type BlobOp,
   type ListOp,
 } from "@store-kit/objects";
 import {
@@ -670,6 +673,23 @@ export class Store<TState extends object>
     const prev = this.schema;
     if (prev === compiled) return this;
     this.schema = compiled;
+    for (const path of compiled?.packedPaths() ?? []) {
+      const descendants = Array.from(this.deltas.keys()).filter((key) => {
+        const deltaPath = key.slice(PREFIX.length);
+        return (
+          deltaPath === path ||
+          deltaPath.startsWith(`${path}.`) ||
+          deltaPath.startsWith(`${path}[`)
+        );
+      });
+      const layoutChanged =
+        prev?.packed(path)?.layout !== compiled?.packed(path)?.layout;
+      if (descendants.length === 0 && !(this.appId !== null && layoutChanged)) {
+        continue;
+      }
+      for (const key of descendants) this.removeDelta(key);
+      this.recordDelta(`${PREFIX}${path}`, getIn(this.state, toSegments(path)));
+    }
     this.schemaVersion = (this.schemaVersion + 1) | 0;
     this.touch();
     return this;
@@ -768,7 +788,11 @@ export class Store<TState extends object>
     return this.getStorageMBR(this.state);
   }
 
-  protected getStorageMBR(state: any, lists?: Map<string, bigint>): bigint {
+  protected getStorageMBR(
+    state: any,
+    lists?: Map<string, bigint>,
+    blobs?: Map<string, bigint>,
+  ): bigint {
     if (typeof state === "undefined") {
       return BigInt(MIN_BALANCE);
     }
@@ -786,7 +810,26 @@ export class Store<TState extends object>
         const exact = lists?.get(normalizePath(path!));
         if (exact !== undefined) return acc + exact;
         const count = Array.isArray(value) ? value.length : 0;
-        return acc + listMBR(path!, count, shape.recordSize, shape.recordType);
+        return acc + freshListMBR(path!, count, shape);
+      }
+      const normalizedPath = normalizePath(path!);
+      if (this.schema?.blob(normalizedPath)) {
+        const exact = blobs?.get(normalizedPath);
+        if (exact !== undefined) return acc + exact;
+        if (value === undefined) return acc;
+        if (typeof value !== "string") {
+          throw new TypeError(
+            `BlobStorage value at ${normalizedPath} must be a string`,
+          );
+        }
+        const bytes = new TextEncoder().encode(value);
+        return (
+          acc +
+          blobDeposit(normalizedPath, {
+            meta: { chunkSize: 2048, length: bytes.length, dropping: false },
+            bytes,
+          })
+        );
       }
       // Use `packWire` so schema-typed paths contribute the raw ARC4
       // byte length and untyped paths contribute the JSON string length,
@@ -1722,16 +1765,20 @@ export class Store<TState extends object>
     const listDeposits = new Map<string, bigint>();
     const listCalls: Array<{ path: string; op: ListOp }> = [];
     const listPaths = new Set(this.schema?.packedPaths() ?? []);
+    const blobPaths = new Set(this.schema?.blobPaths() ?? []);
+    const blobDeposits = new Map<string, bigint>();
+    const blobCalls: Array<{ path: string; op: BlobOp }> = [];
     const pendingLists = new Map(
       deltas
         .map(([k, data]) => [k.replace(PREFIX, ""), data] as const)
         .filter(([key]) => listPaths.has(key)),
     );
     for (const key of listPaths) {
-      const current = await readList(this.algod!, appId, key);
+      const shape = this.schema!.packed(key)!;
+      const current = await readListAny(this.algod!, appId, key, shape.layout);
       const pending = pendingLists.get(key);
       if (!pending) {
-        listDeposits.set(key, current ? listMetaMBR(key, current.meta) : 0n);
+        listDeposits.set(key, current ? listDeposit(key, current) : 0n);
         continue;
       }
       if (pending.v !== undefined && !Array.isArray(pending.v)) {
@@ -1743,12 +1790,39 @@ export class Store<TState extends object>
         pending.v === undefined
           ? null
           : encodeRecords(this.schema!, key, pending.v),
-        this.schema!.packed(key)!,
+        shape,
       );
-      listDeposits.set(key, plan.meta ? listMetaMBR(key, plan.meta) : 0n);
+      listDeposits.set(key, plan.deposit);
       for (const op of plan.ops) listCalls.push({ path: key, op });
       console.log(
         `${TAG} 🧾 Record list ${key}: ${plan.ops.length} call(s)`,
+        plan.ops.map((op) => op.kind),
+      );
+    }
+    const pendingBlobs = new Map(
+      deltas
+        .map(([k, data]) => [k.replace(PREFIX, ""), data] as const)
+        .filter(([key]) => blobPaths.has(key)),
+    );
+    for (const key of blobPaths) {
+      const current = await readBlob(this.algod!, appId, key);
+      const pending = pendingBlobs.get(key);
+      if (!pending) {
+        blobDeposits.set(key, current ? blobDeposit(key, current) : 0n);
+        continue;
+      }
+      if (pending.v !== undefined && typeof pending.v !== "string") {
+        throw new TypeError(`BlobStorage value at ${key} must be a string`);
+      }
+      const plan = planBlob(
+        key,
+        current,
+        pending.v === undefined ? null : new TextEncoder().encode(pending.v),
+      );
+      blobDeposits.set(key, plan.deposit);
+      for (const op of plan.ops) blobCalls.push({ path: key, op });
+      console.log(
+        `${TAG} 🧾 Blob ${key}: ${plan.ops.length} call(s)`,
         plan.ops.map((op) => op.kind),
       );
     }
@@ -1758,13 +1832,26 @@ export class Store<TState extends object>
     // that take space go last.
     type Write =
       | { path: string; data: { v: any } }
-      | { path: string; op: ListOp };
-    const frees = (op: ListOp) => op.kind === "drop" || op.kind === "delete";
+      | { path: string; op: ListOp }
+      | { path: string; blobOp: BlobOp };
+    const frees = (op: ListOp) =>
+      op.kind === "drop" || (op.layout === "superbox" && op.kind === "delete");
+    const freesBlob = (op: BlobOp) =>
+      op.kind === "drop" || op.kind === "truncate";
     const writes: Write[] = [
       ...listCalls.filter(({ op }) => frees(op)),
+      ...blobCalls
+        .filter(({ op }) => freesBlob(op))
+        .map(({ path, op }) => ({ path, blobOp: op })),
       ...deltas
-        .filter(([k]) => !listPaths.has(k.replace(PREFIX, "")))
+        .filter(([k]) => {
+          const path = k.replace(PREFIX, "");
+          return !listPaths.has(path) && !blobPaths.has(path);
+        })
         .map(([path, data]) => ({ path, data })),
+      ...blobCalls
+        .filter(({ op }) => !freesBlob(op))
+        .map(({ path, op }) => ({ path, blobOp: op })),
       ...listCalls.filter(({ op }) => !frees(op)),
     ];
 
@@ -1776,7 +1863,11 @@ export class Store<TState extends object>
     // No safety buffer here: any over-funding becomes stranded on the app
     // account. The composer simulates each group and adjusts fees for inner
     // transactions, so funding to exactly the required MBR is safe.
-    const requiredMbr = this.getStorageMBR(committedState, listDeposits);
+    const requiredMbr = this.getStorageMBR(
+      committedState,
+      listDeposits,
+      blobDeposits,
+    );
     const needsFunding = balance < requiredMbr;
     // When boxes have been removed (or state otherwise shrinks), the app
     // account may hold more than the post-save MBR. Reclaim the excess
@@ -1834,6 +1925,10 @@ export class Store<TState extends object>
       for (const write of chunk) {
         if ("op" in write) {
           this._appendListCall(atc, write.path, write.op);
+          continue;
+        }
+        if ("blobOp" in write) {
+          this._appendBlobCall(atc, write.path, write.blobOp);
           continue;
         }
         const { path, data } = write;
@@ -1966,18 +2061,134 @@ export class Store<TState extends object>
     op: ListOp,
   ): void {
     const common = {
-      // The metadata box and the data boxes that the call touches. The
-      // composer adds what a call needs beyond these.
-      boxes: [
-        { appIndex: 0, name: listMetaBoxName(path) },
-        ...op.touched.map((box) => ({
-          appIndex: 0,
-          name: listDataBoxName(path, box),
-        })),
-      ],
+      boxes: op.boxNames.map((name) => ({ appIndex: 0, name })),
       sender: this.deployer!,
     };
     const params = this.client!.params;
+    if (op.layout === "packedlist") {
+      switch (op.kind) {
+        case "create":
+          atc.addMethodCall(
+            params.packedlist_create({
+              args: {
+                path,
+                record_size: BigInt(op.recordSize),
+                record_type: op.recordType,
+              },
+              ...common,
+            }),
+          );
+          break;
+        case "append":
+          atc.addMethodCall(
+            params.packedlist_append({
+              args: { path, records: op.records },
+              ...common,
+            }),
+          );
+          break;
+        case "set":
+          atc.addMethodCall(
+            params.packedlist_set({
+              args: { path, index: BigInt(op.index), record: op.record },
+              ...common,
+            }),
+          );
+          break;
+        case "remove":
+          atc.addMethodCall(
+            params.packedlist_remove({
+              args: { path, index: BigInt(op.index) },
+              ...common,
+            }),
+          );
+          break;
+        case "trim":
+          atc.addMethodCall(
+            params.packedlist_trim({
+              args: { path, boxes: BigInt(op.boxes) },
+              ...common,
+            }),
+          );
+          break;
+        case "drop":
+          atc.addMethodCall(
+            params.packedlist_drop({
+              args: { path, boxes: BigInt(op.boxes) },
+              ...common,
+            }),
+          );
+          break;
+      }
+      return;
+    }
+    if (op.layout === "orderedlist") {
+      switch (op.kind) {
+        case "create":
+          atc.addMethodCall(
+            params.orderedlist_create({
+              args: {
+                path,
+                record_size: BigInt(op.recordSize),
+                record_type: op.recordType,
+              },
+              ...common,
+            }),
+          );
+          break;
+        case "insert":
+          atc.addMethodCall(
+            params.orderedlist_insert({
+              args: {
+                path,
+                pos: BigInt(op.pos),
+                records: op.records,
+                reuse: op.reuse,
+              },
+              ...common,
+            }),
+          );
+          break;
+        case "set":
+          atc.addMethodCall(
+            params.orderedlist_set({
+              args: { path, id: BigInt(op.id), record: op.record },
+              ...common,
+            }),
+          );
+          break;
+        case "remove":
+          atc.addMethodCall(
+            params.orderedlist_remove({
+              args: { path, pos: BigInt(op.pos), n: BigInt(op.count) },
+              ...common,
+            }),
+          );
+          break;
+        case "move":
+          atc.addMethodCall(
+            params.orderedlist_move({
+              args: {
+                path,
+                from: BigInt(op.from),
+                to: BigInt(op.to),
+                n: BigInt(op.count),
+              },
+              ...common,
+            }),
+          );
+          break;
+        case "drop":
+          atc.addMethodCall(
+            params.orderedlist_drop({
+              args: { path, max_boxes: BigInt(op.boxes) },
+              ...common,
+            }),
+          );
+          break;
+      }
+      return;
+    }
     switch (op.kind) {
       case "create":
         atc.addMethodCall(
@@ -2019,6 +2230,61 @@ export class Store<TState extends object>
         atc.addMethodCall(
           params.list_drop({
             args: { path, boxes: BigInt(op.boxes) },
+            ...common,
+          }),
+        );
+        break;
+    }
+  }
+
+  private _appendBlobCall(
+    atc: TransactionComposer,
+    path: string,
+    op: BlobOp,
+  ): void {
+    const common = {
+      boxes: op.boxNames.map((name) => ({ appIndex: 0, name })),
+      sender: this.deployer!,
+    };
+    const params = this.client!.params;
+    switch (op.kind) {
+      case "create":
+        atc.addMethodCall(
+          params.blob_create({
+            args: { path, chunk_size: BigInt(op.chunkSize) },
+            ...common,
+          }),
+        );
+        break;
+      case "append":
+        atc.addMethodCall(
+          params.blob_append({ args: { path, data: op.bytes }, ...common }),
+        );
+        break;
+      case "write":
+        atc.addMethodCall(
+          params.blob_write({
+            args: { path, offset: BigInt(op.offset), data: op.bytes },
+            ...common,
+          }),
+        );
+        break;
+      case "truncate":
+        atc.addMethodCall(
+          params.blob_truncate({
+            args: {
+              path,
+              length: BigInt(op.length),
+              max_boxes: BigInt(op.boxes),
+            },
+            ...common,
+          }),
+        );
+        break;
+      case "drop":
+        atc.addMethodCall(
+          params.blob_drop({
+            args: { path, max_boxes: BigInt(op.boxes) },
             ...common,
           }),
         );
@@ -2138,15 +2404,33 @@ export class Store<TState extends object>
     if (delta.length > 0) {
       for (const [path, value] of delta) {
         const key = path.replace(PREFIX, "");
+        if (this.schema?.blob(key)) {
+          if (value !== undefined && typeof value !== "string") {
+            throw new TypeError(`BlobStorage value at ${key} must be a string`);
+          }
+          const plan = planBlob(
+            key,
+            await readBlob(this.algod!, this.client!.appId, key),
+            value === undefined ? null : new TextEncoder().encode(value),
+          );
+          for (const op of plan.ops) this._appendBlobCall(atc, key, op);
+          continue;
+        }
         if (this.schema?.packed(key)) {
           // A record list is several calls planned against the chain.
+          const shape = this.schema.packed(key)!;
           const plan = planList(
             key,
-            await readList(this.algod!, this.client!.appId, key),
+            await readListAny(
+              this.algod!,
+              this.client!.appId,
+              key,
+              shape.layout,
+            ),
             value === undefined
               ? null
               : encodeRecords(this.schema, key, value as unknown[]),
-            this.schema.packed(key)!,
+            shape,
           );
           for (const op of plan.ops) this._appendListCall(atc, key, op);
           continue;
@@ -2266,14 +2550,38 @@ export class Store<TState extends object>
               ),
             );
           } else if (found.kind === "list-meta") {
-            const list = await readList(this.algod, appId, found.path);
-            const plan = planList(found.path, list, null, {
-              recordSize: list?.meta.recordSize ?? 1,
-              recordType: list?.meta.recordType ?? "",
-            });
+            const list = await readList(
+              this.algod,
+              appId,
+              found.path,
+              found.layout,
+            );
+            if (!list) continue;
+            const shape =
+              list.layout === "packedlist"
+                ? {
+                    layout: list.layout,
+                    recordSize: list.meta.valueSize,
+                    recordType: list.meta.valueSchema,
+                  }
+                : {
+                    layout: list.layout,
+                    recordSize: list.meta.recordSize,
+                    recordType: list.meta.recordType,
+                  };
+            const plan = planList(found.path, list, null, shape);
             for (const op of plan.ops) {
               removals.push((composer) =>
                 this._appendListCall(composer, found.path, op),
+              );
+            }
+          } else if (found.kind === "blob-meta") {
+            const current = await readBlob(this.algod, appId, found.path);
+            if (!current) continue;
+            const plan = planBlob(found.path, current, null);
+            for (const op of plan.ops) {
+              removals.push((composer) =>
+                this._appendBlobCall(composer, found.path, op),
               );
             }
           } else if (found.kind === "unknown") {

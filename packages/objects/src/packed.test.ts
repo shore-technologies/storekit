@@ -14,12 +14,11 @@ import {
   listMetaMBR,
   listMetaSize,
   locateRecord,
-  planList,
-  readList,
   splitRecords,
   toPaths,
   type ListMeta,
 } from "./index.js";
+import { planList, readList } from "./packed.js";
 import { CompiledSchema, SchemaCompileError } from "./schema/index.js";
 import type { JSONSchema } from "./schema/types.js";
 
@@ -41,7 +40,7 @@ const schema = new CompiledSchema({
       properties: {
         sightings: {
           type: "array",
-          "x-storekit-packed": true,
+          "x-storekit-list": "superbox",
           items: sighting,
         },
       },
@@ -61,6 +60,7 @@ describe("packed arrays in a schema", () => {
     expect(schema.packed(PATH)).toEqual({
       recordSize: 8 + 2 + 1 + 4,
       recordType: "(uint64,uint16,bool,byte[4])",
+      layout: "superbox",
     });
     expect(schema.packed("name")).toBeNull();
     expect(schema.packed("bear")).toBeNull();
@@ -88,7 +88,7 @@ describe("packed arrays in a schema", () => {
     const packedOf = (items: JSONSchema): JSONSchema => ({
       type: "object",
       properties: {
-        list: { type: "array", "x-storekit-packed": true, items },
+        list: { type: "array", "x-storekit-list": "superbox", items },
       },
     });
     for (const items of [
@@ -113,13 +113,13 @@ describe("packed arrays in a schema", () => {
           items: { type: "integer", format: "uint32" },
         }),
       ).packed("list"),
-    ).toEqual({ recordSize: 12, recordType: "uint32[3]" });
+    ).toEqual({ recordSize: 12, recordType: "uint32[3]", layout: "superbox" });
   });
 
   test("a packed array has a place of its own", () => {
     const packed = {
       type: "array",
-      "x-storekit-packed": true,
+      "x-storekit-list": "superbox",
       items: { type: "boolean" },
     } as JSONSchema;
     // Not the root, not inside an array, not inside a `whole` box, not of
@@ -172,32 +172,68 @@ describe("packed arrays in a schema", () => {
 
 describe("the boxes of a record list", () => {
   test("names", () => {
-    expect(text(listMetaBoxName("a.b"))).toBe("p_a.b.meta");
-    expect(text(listDataBoxName("a.b", 12))).toBe("p_a.b[12]");
-    expect(classifyBoxName("p_a.b.meta")).toEqual({
+    expect(text(listMetaBoxName("a.b"))).toBe("s_a.b.meta");
+    expect(text(listDataBoxName("a.b", 12))).toBe("s_a.b[12]");
+    expect(classifyBoxName("s_a.b.meta")).toEqual({
       kind: "list-meta",
       path: "a.b",
+      layout: "superbox",
     });
     expect(classifyBoxName(listDataBoxName("a_b", 3))).toEqual({
       kind: "list-data",
       path: "a_b",
       box: 3,
+      layout: "superbox",
     });
     // A list whose own name ends like a box suffix.
-    expect(classifyBoxName("p_a.meta.meta")).toEqual({
+    expect(classifyBoxName("s_a.meta.meta")).toEqual({
       kind: "list-meta",
       path: "a.meta",
+      layout: "superbox",
     });
-    expect(classifyBoxName("p_a[0][7]")).toEqual({
+    expect(classifyBoxName("s_a[0][7]")).toEqual({
       kind: "list-data",
       path: "a[0]",
       box: 7,
+      layout: "superbox",
     });
     expect(classifyBoxName("o_a.b")).toEqual({ kind: "field", path: "a.b" });
     expect(classifyBoxName("p_a[01]").kind).toBe("unknown");
     expect(classifyBoxName("p_a").kind).toBe("unknown");
+    expect(classifyBoxName("p_a.free[2]")).toEqual({
+      kind: "list-free",
+      path: "a",
+      box: 2,
+      layout: "packedlist",
+    });
+    expect(classifyBoxName("q_a.meta")).toEqual({
+      kind: "list-meta",
+      path: "a",
+      layout: "orderedlist",
+    });
+    expect(classifyBoxName("q_a.order[12]")).toEqual({
+      kind: "list-data",
+      path: "a",
+      box: 12,
+      layout: "orderedlist",
+    });
+    expect(classifyBoxName("q_a.slots[3]")).toEqual({
+      kind: "list-data",
+      path: "a",
+      box: 3,
+      layout: "orderedlist",
+    });
+    expect(classifyBoxName("b_a.meta")).toEqual({
+      kind: "blob-meta",
+      path: "a",
+    });
+    expect(classifyBoxName("b_a[12]")).toEqual({
+      kind: "blob-data",
+      path: "a",
+      box: 12,
+    });
     expect(classifyBoxName("reg_x").kind).toBe("unknown");
-    // `p_` and `.meta` leave 57 bytes for the path.
+    // `s_` and `.meta` leave 57 bytes for the path.
     expect(() => listMetaBoxName("x".repeat(58))).toThrow(/limit is 64/);
     expect(listMetaBoxName("x".repeat(57)).length).toBe(64);
   });
@@ -267,15 +303,15 @@ describe("the boxes of a record list", () => {
     // An empty list is its metadata box alone.
     expect(listMBR(PATH, 0, 15, "(uint64)")).toBe(
       2500n +
-        400n * BigInt(`p_${PATH}.meta`.length + listMetaSize(0, "(uint64)")),
+        400n * BigInt(`s_${PATH}.meta`.length + listMetaSize(0, "(uint64)")),
     );
   });
 
   test("reads a list through an Algod client", async () => {
     const boxes = new Map<string, Uint8Array>([
-      ["p_l.meta", META_TYPE.encode([[4, 0, 2], 6n, 4n, 2n, "uint16"])],
-      ["p_l[0]", new Uint8Array([0, 1, 0, 2])],
-      ["p_l[2]", new Uint8Array([0, 3])],
+      ["s_l.meta", META_TYPE.encode([[4, 0, 2], 6n, 4n, 2n, "uint16"])],
+      ["s_l[0]", new Uint8Array([0, 1, 0, 2])],
+      ["s_l[2]", new Uint8Array([0, 3])],
     ]);
     const reader = {
       getApplicationBoxes: () => {

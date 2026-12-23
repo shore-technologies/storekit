@@ -77,10 +77,30 @@ segments. This is a deliberate clean break: boxes written by earlier
 experimental deployments are not read by the current packages, and no legacy
 fallback or migration tool is provided. See the [ARC-87 notes](https://storekit.io/arc-87/).
 
-A schema can mark an array of fixed-size records as packed. Such an array is
-kept as a record list in boxes named `p_<path>.meta` and `p_<path>[n]`, on
-[Superbox](https://github.com/tasosbit/puya-ts-superbox). It costs less than
-one box per field and has no key names, so it is outside ARC-87. See
+A schema can mark an array of fixed-size records with
+`x-storekit-list: "packedlist"`, `"superbox"` or `"orderedlist"`. These
+layouts keep records in list-specific boxes instead of one box per field, so
+the list is outside ARC-87. PackedList uses `p_<path>.meta` and `p_<path>[n]`
+boxes; Superbox uses `s_<path>.meta` and `s_<path>[n]`; OrderedList uses
+`q_<path>.meta`, order pages and stable-id slot boxes. The choice is explicit:
+an array without the keyword keeps its normal per-path storage, and changing
+layouts drops and recreates the list.
+
+`orderedlist` currently supports fixed-size records of 1–2,046 bytes through
+the Store API (the 2-byte ABI length prefix must fit in the 2,048-byte app
+argument limit) and needs AVM 13. The combined Crate enables five extra program pages, adding 0.3 ALGO
+to the creator's minimum balance for each Store; deleting the Store refunds
+that balance.
+
+For a string field that can be larger than one box, set
+`x-storekit-box: "blob"`. StoreKit writes its UTF-8 bytes to
+`b_<path>.meta` and `b_<path>[n]` chunks; `""` is an empty blob, while an
+undefined value removes it. Blob fields cannot be nested inside a `whole`
+box.
+
+The Store reads current OrderedList and BlobStorage values from their boxes;
+the history package does not replay their calls yet. These experimental layouts are
+available on the canary channel. See
 [Packed arrays](https://storekit.io/get-started/#packed-arrays).
 
 ## 🧰 Development

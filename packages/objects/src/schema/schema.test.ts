@@ -13,6 +13,148 @@ import { arc4FromTransport, arc4ToTransport } from "./codec.js";
 import { SchemaCompileError } from "./compile.js";
 
 describe("storekit/objects/schema/compile", () => {
+  test("list layouts are explicit and returned with the record shape", () => {
+    for (const layout of ["packedlist", "superbox"] as const) {
+      const schema = new CompiledSchema({
+        type: "object",
+        properties: {
+          rows: {
+            type: "array",
+            "x-storekit-list": layout,
+            items: { type: "integer", format: "uint64" },
+          },
+        },
+      });
+      expect(schema.packed("rows")).toEqual({
+        recordSize: 8,
+        recordType: "uint64",
+        layout,
+      });
+    }
+  });
+
+  test("the old boolean keyword is rejected with a migration hint", () => {
+    expect(
+      () =>
+        new CompiledSchema({
+          type: "object",
+          properties: {
+            rows: {
+              type: "array",
+              "x-storekit-packed": false,
+              items: { type: "integer", format: "uint64" },
+            },
+          },
+        }),
+    ).toThrow("use x-storekit-list");
+  });
+
+  test("unknown list layouts are rejected", () => {
+    expect(() =>
+      compile({
+        type: "object",
+        properties: {
+          rows: {
+            type: "array",
+            "x-storekit-list": "unknown",
+            items: { type: "integer", format: "uint64" },
+          },
+        },
+      } as any),
+    ).toThrow(
+      'x-storekit-list must be "packedlist", "superbox" or "orderedlist"',
+    );
+  });
+
+  test("compiles the orderedlist layout for fixed-size array records", () => {
+    const schema = new CompiledSchema({
+      type: "object",
+      properties: {
+        rows: {
+          type: "array",
+          "x-storekit-list": "orderedlist",
+          items: { type: "integer", format: "uint64" },
+        },
+      },
+    });
+    expect(schema.packed("rows")).toMatchObject({
+      recordSize: 8,
+      recordType: "uint64",
+      layout: "orderedlist",
+    });
+    expect(schema.packedPaths()).toEqual(["rows"]);
+  });
+
+  test("limits OrderedList records to the ABI argument size", () => {
+    expect(
+      () =>
+        new CompiledSchema({
+          type: "object",
+          properties: {
+            rows: {
+              type: "array",
+              "x-storekit-list": "orderedlist",
+              items: { type: "string", minLength: 2047, maxLength: 2047 },
+            },
+          },
+        }),
+    ).toThrow("between 1 and 2046 bytes");
+  });
+
+  test("accepts blob storage only on string fields", () => {
+    const schema = new CompiledSchema({
+      type: "object",
+      properties: {
+        body: { type: "string", "x-storekit-box": "blob" },
+      },
+    });
+    expect(schema.blob("body")).toBe(true);
+    expect(schema.blobPaths()).toEqual(["body"]);
+    expect(
+      () =>
+        new CompiledSchema({
+          type: "object",
+          properties: {
+            count: {
+              type: "integer",
+              format: "uint64",
+              "x-storekit-box": "blob",
+            },
+          },
+        }),
+    ).toThrow('x-storekit-box: "blob" is only supported on string fields');
+    expect(
+      () =>
+        new CompiledSchema({
+          type: "object",
+          properties: {
+            rows: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  body: { type: "string", "x-storekit-box": "blob" },
+                },
+              },
+            },
+          },
+        }),
+    ).toThrow('x-storekit-box: "blob" is not supported inside arrays');
+  });
+
+  test("record lists reject records larger than one Crate box", () => {
+    expect(() =>
+      compile(
+        {
+          type: "array",
+          "x-storekit-list": "packedlist",
+          items: { type: "string", minLength: 2049, maxLength: 2049 },
+        },
+        { path: "players" },
+      ),
+    ).toThrow("between 1 and 2048 bytes");
+  });
+
   test("integer requires format", () => {
     expect(() =>
       // @ts-expect-error intentionally invalid for the test

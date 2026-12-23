@@ -20,7 +20,8 @@
  *
  * Vendor extension
  * ----------------
- * - `x-storekit-box`: `"whole" | "leaves"` (default `"leaves"`).
+ * - `x-storekit-box`: `"whole" | "leaves" | "blob"` (default `"leaves"`).
+ * - `x-storekit-list`: `"packedlist" | "superbox" | "orderedlist"` on a fixed-size array.
  *   - `whole`: pack the entire subtree (object / array / scalar) into a
  *             single box, ARC4-encoded as the corresponding type.
  *   - `leaves`: descend into the subtree and box each leaf path individually
@@ -31,7 +32,7 @@
  * Array indices in `leaves` subtrees are flattened to `parent.0`, `parent.1`,
  * ..., one box per index, matching the existing store-kit behaviour.
  */
-export type StoreBoxStrategy = "whole" | "leaves";
+export type StoreBoxStrategy = "whole" | "leaves" | "blob";
 
 export interface JSONSchemaBase {
   /** Optional vendor extension controlling box granularity for this subtree. */
@@ -69,17 +70,17 @@ export interface JSONSchemaString extends JSONSchemaBase {
 export interface JSONSchemaArray extends JSONSchemaBase {
   type: "array";
   items: JSONSchema;
-  /**
-   * Keep the array as a record list: its items, which must have a fixed
-   * size, are packed into a few large boxes instead of one box per field.
-   * The array is then outside ARC-87: it has no key names.
-   */
+  /** Select the on-chain record-list layout for a fixed-size item array. */
+  "x-storekit-list"?: StoreListLayout;
+  /** @deprecated Use `x-storekit-list` to choose a list layout. */
   "x-storekit-packed"?: boolean;
   /** When equal to `maxItems`, the array is encoded as ARC4 `T[N]`. */
   minItems?: number;
   /** When equal to `minItems`, the array is encoded as ARC4 `T[N]`. */
   maxItems?: number;
 }
+
+export type StoreListLayout = "packedlist" | "superbox" | "orderedlist";
 
 export interface JSONSchemaObject extends JSONSchemaBase {
   type: "object";
@@ -129,8 +130,8 @@ export interface CompiledArray extends CompiledNodeBase {
   items: CompiledNode;
   /** Set when the schema fixes the element count (encoded as `T[N]`). */
   staticLength?: number;
-  /** The array is kept as a record list (`x-storekit-packed`). */
-  packed?: boolean;
+  /** The array is kept as a record list with this layout. */
+  layout?: StoreListLayout;
 }
 
 export interface CompiledStruct extends CompiledNodeBase {

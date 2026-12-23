@@ -10,11 +10,9 @@ import {
   encodeRecords,
   listDataBoxName,
   listMetaBoxName,
-  planList,
   splitRecords,
-  type ListMeta,
-  type ListOp,
 } from "./index.js";
+import { planList, type ListMeta, type ListOp } from "./packed.js";
 import { CompiledSchema } from "./schema/index.js";
 
 const META_TYPE = algosdk.ABIType.from(
@@ -26,7 +24,7 @@ const schema = new CompiledSchema({
   properties: {
     rows: {
       type: "array",
-      "x-storekit-packed": true,
+      "x-storekit-list": "superbox",
       items: {
         type: "object",
         properties: {
@@ -232,11 +230,13 @@ describe("record lists (fuzz)", () => {
           expect(classifyBoxName(listMetaBoxName(path))).toEqual({
             kind: "list-meta",
             path,
+            layout: "superbox",
           });
           expect(classifyBoxName(listDataBoxName(path, box))).toEqual({
             kind: "list-data",
             path,
             box,
+            layout: "superbox",
           });
           const bytes = META_TYPE.encode([
             lengths,
